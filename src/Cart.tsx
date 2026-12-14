@@ -1,0 +1,308 @@
+import { useReducedMotion } from './preference'
+import { Thumbnail } from './Composition'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
+import {
+  add,
+  keyOf,
+  maxQuantity,
+  lineName,
+  lineImage,
+  lineDetails,
+  zones,
+  area,
+  restore,
+  rupiah,
+  totals,
+  unit,
+  type Line,
+} from './order'
+import { Button, inOut, out, usePageScroll } from './motion'
+import { Icon } from './Icons'
+import { Seal } from './brand'
+import './shop.css'
+
+const storageKey = 'bara-cart-v1'
+const CartContext = createContext<{
+  zone: string
+  setZone: (name: string) => void
+  delivery: boolean
+  setDelivery: (value: boolean) => void
+  items: Line[]
+  open: boolean
+  show: (open: boolean) => void
+  put: (item: Line, source?: HTMLElement | null) => void
+  clear: () => void
+}>(null!)
+export const useCart = () => useContext(CartContext)
+
+type Flight = { image: string; x: number; y: number; size: number; dx: number; dy: number }
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<Line[]>(() => {
+    try {
+      return restore(localStorage.getItem(storageKey))
+    } catch {
+      return []
+    }
+  })
+  const [zone, setZone] = useState(zones[0].name)
+  const [delivery, setDelivery] = useState(true)
+  const [open, show] = useState(false)
+  const [flight, setFlight] = useState<Flight | null>(null)
+  const reduced = useReducedMotion()
+  usePageScroll(open)
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items))
+    } catch {
+      /* Storage may be disabled. Keep the in-memory order. */
+    }
+  }, [items])
+  function put(item: Line, source?: HTMLElement | null) {
+    setItems((current) => add(current, item))
+    const target = document.querySelector('[data-cart]')?.getBoundingClientRect()
+    if (source && target && !reduced) {
+      const { left: x, top: y, width: size } = source.getBoundingClientRect()
+      setFlight({
+        image: lineImage(item, 'small'),
+        x,
+        y,
+        size,
+        dx: target.left + target.width / 2 - x - size / 2,
+        dy: target.top + target.height / 2 - y - size / 2,
+      })
+    } else show(true)
+  }
+  function update(item: Line, qty: number) {
+    setItems((list) =>
+      qty === 0 ? list.filter((l) => l !== item) : list.map((l) => (l === item ? { ...l, qty } : l)),
+    )
+  }
+  return (
+    <CartContext.Provider
+      value={{
+        items,
+        open,
+        show,
+        put,
+        zone,
+        setZone,
+        delivery,
+        setDelivery,
+        clear: () => {
+          setItems([])
+          setDelivery(true)
+          setZone(zones[0].name)
+        },
+      }}
+    >
+      {children}
+      {flight && (
+        <motion.img
+          className="fixed z-50 pointer-events-none"
+          alt=""
+          src={flight.image}
+          style={{ left: flight.x, top: flight.y, width: flight.size }}
+          width={1600}
+          height={1600}
+          initial={{ scale: 1, rotate: 0, x: 0, y: 0 }}
+          animate={{ x: flight.dx, y: [0, flight.dy * 0.8 - 85, flight.dy], rotate: 156, scale: 0.055 }}
+          transition={{ duration: 0.68, ease: inOut }}
+          onAnimationComplete={() => {
+            setFlight(null)
+            show(true)
+          }}
+        />
+      )}
+      <AnimatePresence>{open && <Drawer update={update} />}</AnimatePresence>
+    </CartContext.Provider>
+  )
+}
+
+export function Stepper({ qty, change, name }: { qty: number; change: (qty: number) => void; name: string }) {
+  return (
+    <div className="stepper">
+      <button
+        type="button"
+        className="icon-button"
+        data-less
+        disabled={qty === 1}
+        onClick={() => change(qty - 1)}
+        aria-label={'Kurangi ' + name}
+      >
+        <Icon name="minus" size={16} />
+      </button>
+      <span aria-live="polite">{qty}</span>
+      <button
+        type="button"
+        className="icon-button"
+        data-more
+        disabled={qty >= maxQuantity}
+        onClick={() => change(qty + 1)}
+        aria-label={'Tambah jumlah ' + name}
+      >
+        <Icon name="plus" size={16} />
+      </button>
+    </div>
+  )
+}
+
+export function Zone() {
+  const { zone, setZone } = useCart()
+  const z = area(zone)
+  return (
+    <div className="zone-info">
+      <label>
+        <img src="/img/area-pin.webp" alt="" width="256" height="256" />
+        Area antar{' '}
+        <select name="zone" value={zone} onChange={(e) => setZone(e.target.value)}>
+          {zones.map((z) => (
+            <option key={z.name}>{z.name}</option>
+          ))}
+        </select>
+      </label>
+      <p aria-live="polite">
+        {rupiah(z.fee)} · {z.eta} menit
+      </p>
+    </div>
+  )
+}
+export function Prices({
+  items,
+  delivery = true,
+  zone,
+}: {
+  items: Line[]
+  delivery?: boolean
+  zone: string
+}) {
+  const { subtotal, fee, total } = totals(items, delivery, zone)
+  return (
+    <dl className="prices">
+      <div>
+        <dt>Subtotal</dt>
+        <dd>{rupiah(subtotal)}</dd>
+      </div>
+      <div>
+        <dt>{delivery ? 'Ongkos antar' : 'Ambil sendiri'}</dt>
+        <dd>{fee ? rupiah(fee) : 'Gratis'}</dd>
+      </div>
+      <div>
+        <dt>Total</dt>
+        <dd>{rupiah(total)}</dd>
+      </div>
+    </dl>
+  )
+}
+export function LineInfo({ item }: { item: Line }) {
+  return (
+    <>
+      <strong>{lineName(item)}</strong>
+      <p className="desc">{lineDetails(item)}</p>
+    </>
+  )
+}
+const accessibleLine = (item: Line) => lineName(item) + ', ' + lineDetails(item)
+function Drawer({ update }: { update: (item: Line, qty: number) => void }) {
+  const { items, show, delivery, zone } = useCart()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const reduced = useReducedMotion()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const node = dialog.current!
+    node.showModal()
+    return () => node.close()
+  }, [])
+  function go(path: string) {
+    // Release native modal focus before the next route receives keyboard input.
+    dialog.current?.close()
+    show(false)
+    navigate(path)
+  }
+  return (
+    <motion.dialog
+      data-lenis-prevent
+      ref={dialog}
+      aria-labelledby="cart-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.24 }}
+      onCancel={(e) => {
+        e.preventDefault()
+        show(false)
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) show(false)
+      }}
+    >
+      <motion.div
+        className="drawer"
+        initial={{ x: reduced ? 0 : '100%' }}
+        animate={{ x: 0 }}
+        exit={{ x: reduced ? 0 : '100%' }}
+        transition={{ ease: out, duration: 0.45 }}
+      >
+        <div className="flex items-center justify-between">
+          <h2 id="cart-title">Keranjang</h2>
+          <button
+            className="icon-button"
+            data-close-cart
+            aria-label="Tutup keranjang"
+            onClick={() => show(false)}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        {!items.length ? (
+          <div className="empty">
+            <Seal className="w-32 text-ember -rotate-12" />
+            <h3>Belum ada pizza.</h3>
+            <p>Mulai dari satu Margherita?</p>
+            <Button onClick={() => go('/#menu')}>
+              Lihat menu <Icon name="arrow" />
+            </Button>
+          </div>
+        ) : (
+          <>
+            <ul className="cart-lines">
+              <AnimatePresence initial={false}>
+                {items.map((item) => (
+                  <motion.li
+                    layout="position"
+                    key={keyOf(item)}
+                    exit={{ scale: reduced ? 1 : 0.9, opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                  >
+                    <Thumbnail item={item} />
+                    <div>
+                      <LineInfo item={item} />
+                      <Stepper qty={item.qty} change={(q) => update(item, q)} name={accessibleLine(item)} />
+                    </div>
+                    <div className="flex flex-col justify-between items-end">
+                      <button
+                        className="icon-button"
+                        data-remove
+                        aria-label={'Hapus ' + accessibleLine(item)}
+                        onClick={() => update(item, 0)}
+                      >
+                        <Icon name="trash" size={18} />
+                      </button>
+                      <strong className="amount">{rupiah(unit(item) * item.qty)}</strong>
+                    </div>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ul>
+            {delivery && <Zone />}
+            <Prices items={items} delivery={delivery} zone={zone} />
+            <Button onClick={() => go('/checkout')}>
+              Checkout <Icon name="arrow" />
+            </Button>
+          </>
+        )}
+      </motion.div>
+    </motion.dialog>
+  )
+}
