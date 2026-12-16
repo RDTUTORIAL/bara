@@ -178,7 +178,8 @@ export async function accessBrowser(t, base, db, config) {
   await page.locator('summary').filter({ hasText: 'Margherita Bedugul' }).click()
   await page.locator('[name=margherita-28]').scrollIntoViewIfNeeded()
   await size(360, 'price')
-  const buyer = await browser.newPage({ viewport: { width: 360, height: 820 }, reducedMotion: 'reduce' })
+  const buyers = await browser.newContext({ viewport: { width: 360, height: 820 }, reducedMotion: 'reduce' })
+  const buyer = await buyers.newPage()
   buyer.setDefaultTimeout(9000)
   buyer.on('pageerror', (error) => errors.push(error.message))
   buyer.on('console', (msg) => {
@@ -357,13 +358,48 @@ export async function accessBrowser(t, base, db, config) {
   await buyer.locator('[name=time]').selectOption('ASAP')
   await next.click()
   await buyer.getByText(/Berlaku sampai/).waitFor()
+  const submitted = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await buyer.route(
+    '**/api/v1/orders',
+    async (route) => {
+      const response = await route.fetch()
+      submitted.resolve(response.status())
+      await release.promise
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
   await next.click()
+  const timeout = setTimeout(() => submitted.reject(new Error('Missing order response')), 9000)
+  assert.equal(await submitted.promise, 201)
+  clearTimeout(timeout)
+  const shopping = await buyer.context().newPage()
+  shopping.setDefaultTimeout(9000)
+  try {
+    await shopping.goto(config.shopOrigin + '/racik')
+    await shopping.locator('[data-recipe]').click()
+    await shopping.locator('dialog [data-remove]').nth(1).waitFor()
+  } finally {
+    release.resolve()
+  }
+  await buyer.bringToFront()
   await buyer.waitForURL('**/pesanan/*')
   await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
   assert.match(await buyer.locator('main').innerText(), /Keju ganda/)
   assert.match(await buyer.locator('main').innerText(), /214[.]000/)
   assert.equal(await db.order.count(), 2)
-  await buyer.close()
+  await shopping.reload()
+  const remaining = await shopping.evaluate(() => JSON.parse(localStorage.getItem('bara-cart-v1')))
+  assert.equal(
+    remaining.length,
+    1,
+    'A different tab added a pizza that was never part of the confirmed order',
+  )
+  assert.equal(remaining[0].qty, 1)
+  assert.deepEqual(remaining[0].recipe.toppings, [])
+  await shopping.close()
+  await buyers.close()
   await page.bringToFront()
   const second = await ctx.newPage()
   await second.goto(config.staffOrigin + '/staf')

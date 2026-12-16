@@ -23,6 +23,13 @@ import { Seal } from './brand'
 import './shop.css'
 
 const storageKey = 'bara-cart-v1'
+function readCart() {
+  try {
+    return restore(localStorage.getItem(storageKey))
+  } catch {
+    return undefined
+  }
+}
 const CartContext = createContext<{
   zone: string
   setZone: (name: string) => void
@@ -39,13 +46,9 @@ export const useCart = () => useContext(CartContext)
 
 type Flight = { image: string; x: number; y: number; size: number; dx: number; dy: number }
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Line[]>(() => {
-    try {
-      return restore(localStorage.getItem(storageKey))
-    } catch {
-      return []
-    }
-  })
+  const [items, setItems] = useState(() => readCart() ?? [])
+  const latest = useRef(items)
+  const memoryOnly = useRef(false)
   const { zones, available } = useMenu()
   const [zone, setZone] = useState(zones[0]?.name ?? '')
   const [delivery, setDelivery] = useState(true)
@@ -54,15 +57,33 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion()
   usePageScroll(open)
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(items))
-    } catch {
-      /* Storage may be disabled. Keep the in-memory order. */
+    function sync(event: StorageEvent) {
+      if (memoryOnly.current || (event.key !== storageKey && event.key !== null)) return
+      const next = readCart()
+      if (next) {
+        latest.current = next
+        setItems(next)
+      }
     }
-  }, [items])
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+  function changeCart(change: (cart: Line[]) => Line[]) {
+    // A confirmation can arrive before another tab's storage event.
+    const current = memoryOnly.current ? latest.current : (readCart() ?? latest.current)
+    const next = change(current)
+    latest.current = next
+    setItems(next)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+      memoryOnly.current = false
+    } catch {
+      memoryOnly.current = true
+    }
+  }
   function put(item: Line, source?: HTMLElement | null) {
     if (!available(item)) return
-    setItems((current) => add(current, item))
+    changeCart((current) => add(current, item))
     const target = document.querySelector('[data-cart]')?.getBoundingClientRect()
     if (source && target && !reduced) {
       const { left: x, top: y, width: size } = source.getBoundingClientRect()
@@ -77,8 +98,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } else show(true)
   }
   function update(item: Line, qty: number) {
-    setItems((list) =>
-      qty === 0 ? list.filter((l) => l !== item) : list.map((l) => (l === item ? { ...l, qty } : l)),
+    const key = keyOf(item)
+    changeCart((list) =>
+      qty === 0
+        ? list.filter((l) => keyOf(l) !== key)
+        : list.map((l) => (keyOf(l) === key ? { ...l, qty } : l)),
     )
   }
   return (
@@ -93,11 +117,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         delivery,
         setDelivery,
         complete: (lines) => {
-          setItems((current) => subtractOrdered(current, lines))
+          changeCart((current) => subtractOrdered(current, lines))
           show(false)
         },
         clear: () => {
-          setItems([])
+          changeCart(() => [])
           setDelivery(true)
           setZone(zones[0]?.name ?? '')
         },
