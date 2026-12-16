@@ -14,6 +14,7 @@ model StoreSettings {
   timeZone       String  @default("Asia/Makassar") @map("time_zone")
   opensAtMinute  Int     @map("opens_at_minute")
   closesAtMinute Int     @map("closes_at_minute")
+  prepMinutes    Int     @default(10) @map("prep_minutes")
   paused         Boolean @default(true)
   version        Int     @default(1)
 
@@ -29,6 +30,7 @@ model Product {
   image       String
   active      Boolean         @default(true)
   version     Int             @default(1)
+  limits      DailyLimit[]
   variants    Variant[]
   options     ProductOption[]
 
@@ -126,6 +128,7 @@ model User {
 
 model Session {
   id                String    @id @default(uuid())
+  quotes            Quote[]
   tokenHash         String    @unique @map("token_hash")
   staff             Boolean
   userId            String?   @map("user_id")
@@ -176,4 +179,35 @@ model AuditLog {
 
   @@index([actorId, at])
   @@map("audit_logs")
+}
+
+model ServiceSlot {
+  startsAt DateTime @id @map("starts_at") @db.Timestamptz(3)
+  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+  capacity Int
+
+  @@map("service_slots")
+}
+
+model DailyLimit {
+  productSlug String   @map("product_slug")
+  product     Product  @relation(fields: [productSlug], references: [slug], onDelete: Restrict)
+  localDate   DateTime @map("local_date") @db.Date
+  capacity    Int
+
+  @@id([localDate, productSlug])
+  @@map("daily_limits")
+}
+
+model Quote {
+  id        String   @id @default(uuid())
+  sessionId String   @map("session_id")
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  selection Json
+  snapshot  Json
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@index([sessionId])
+  @@map("quotes")
 }
