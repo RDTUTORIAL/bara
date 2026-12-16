@@ -13,6 +13,7 @@ const states = {
   CONFIRMED: 'Dana sudah dikembalikan',
 }
 const labels: Record<string, string> = {
+  EXTERNAL_REFUND: 'Pengembalian langsung oleh penyedia',
   OVERPAYMENT: 'Kelebihan bayar',
   LATE_PAYMENT: 'Dana masuk setelah batas bayar atau pembatalan',
   ORDER_CANCELLED: 'Pesanan dibatalkan',

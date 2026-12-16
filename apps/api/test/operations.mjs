@@ -6,7 +6,7 @@ export async function operationsTests(
   t,
   { base, db, clock, now, owner, cook, cashier, record, set, notify, tick, held },
 ) {
-  const buyer = client(base)
+  let buyer = client(base)
   await buyer.begin()
   const orders = '/staff/orders',
     tickets = '/staff/tickets'
@@ -168,13 +168,13 @@ export async function operationsTests(
       (c) => c.transactionId === o.r.transaction_id && c.kind === 'REVERSAL',
     )
   }
-  const decide = (issue, decision, status = 200, handover) =>
+  const decide = (issue, decision, status = 200, handover, headers = key()) =>
     owner.call(
       'POST',
       '/staff/payments/cases/' + issue.id + '/resolutions',
       { decision, evidence: 'CHECK-9857', handover },
       status,
-      key(),
+      headers,
     )
   await t.test(
     'a dispute freezes kitchen work, owner can restore the verified stage, reversal consumes used quota',
@@ -246,4 +246,54 @@ export async function operationsTests(
       assert.equal((await get(owner, '/staff/reports/daily?date=2026-12-17')).orders, 1)
     },
   )
+  buyer = client(base)
+  await buyer.begin()
+  await t.test('external full refund counts once on the confirmation day without dispatch', async () => {
+    start()
+    const o = await make()
+    await move(cashier, o, 'ACCEPT')
+    const before = await get(owner, daily)
+    await notify(set({ ...o.r, transaction_status: 'refund', refund_amount: o.total + '.00' }))
+    await tick()
+    const issue = (await get(owner, '/staff/payments/cases')).items.find(
+      (c) => c.transactionId === o.r.transaction_id,
+    )
+    const headers = key()
+    await decide(issue, 'REVERSED', 200, undefined, headers)
+    await decide(issue, 'REVERSED', 200, undefined, headers)
+    assert.equal((await get(buyer, '/orders/' + o.id)).paymentStatus, 'REFUNDED')
+    const report = await get(owner, daily)
+    assert.equal(report.refunded, before.refunded + o.total)
+    assert.equal(report.gross, before.gross)
+    const refund = await db.refund.findUniqueOrThrow({ where: { attemptId: o.r.transaction_id } })
+    assert.equal(refund.state, 'CONFIRMED')
+    assert.equal(refund.sentAt, null)
+    assert.equal(refund.evidence, 'CHECK-9857')
+  })
+  await t.test('two primary incidents allow closing one while retaining the kitchen hold', async () => {
+    start()
+    const o = await make()
+    await move(cook, await move(cashier, o, 'ACCEPT'), 'PREPARE')
+    const first = await dispute(o, 'partial_chargeback')
+    set({ ...o.r, fraud_status: 'challenge' })
+    clock.set('17:04')
+    await tick()
+    const other = (await get(owner, '/staff/payments/cases')).items.find(
+      (c) => c.transactionId === o.r.transaction_id && c.kind === 'SUSPICIOUS',
+    )
+    assert.ok(other)
+    set(o.r)
+    clock.set('17:05')
+    await tick()
+    await decide(first, 'RESTORE', 409)
+    await decide(other, 'CHECKED')
+    const heldTicket = (await get(cook, tickets)).items.find((t) => t.id === o.id)
+    assert.equal(heldTicket.onHold, true)
+    await action(cook, heldTicket, 'BAKE', 409)
+    await decide(first, 'CHECKED', 409)
+    await decide(first, 'RESTORE')
+    const restored = await get(owner, orders + '/' + o.id)
+    assert.equal(restored.fulfillmentStatus, 'PREPARING')
+    await move(cook, restored, 'BAKE')
+  })
 }

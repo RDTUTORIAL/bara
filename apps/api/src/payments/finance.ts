@@ -210,13 +210,32 @@ export class Finance {
         return issue.evidence === body.evidence && body.decision === 'CHECKED' ? { ok: true } : blocked()
       const now = this.now(),
         actor = req.current.userId!
+      const otherBlocker = (primaryId: string) =>
+        tx.paymentCase.findFirst({
+          where: {
+            reference: issue.reference,
+            transactionId: { in: ['', primaryId] },
+            id: { not: id },
+            resolvedAt: null,
+            kind: { in: ['MISMATCH', 'REVERSAL', 'SUSPICIOUS', 'IDENTITY_MISMATCH'] },
+          },
+          select: { id: true },
+        })
       if (body.decision === 'CHECKED') {
-        if (
+        if (p?.status === 'REVIEW' && p.order.fulfillmentStatus !== 'CANCELLED') {
+          // Closing a secondary issue never releases the payment hold. Keep
+          // the last primary case for a verified RESTORE or REVERSED decision.
+          if (
+            !p.primaryId ||
+            (issue.transactionId && issue.transactionId !== p.primaryId) ||
+            !(await otherBlocker(p.primaryId))
+          )
+            return blocked()
+        } else if (
           p &&
-          ((p.status === 'REVIEW' && p.order.fulfillmentStatus !== 'CANCELLED') ||
-            (await tx.refund.count({
-              where: { attempt: { orderId: p.orderId }, state: { not: 'CONFIRMED' } },
-            })))
+          (await tx.refund.count({
+            where: { attempt: { orderId: p.orderId }, state: { not: 'CONFIRMED' } },
+          }))
         )
           return blocked()
       } else if (
@@ -259,15 +278,7 @@ export class Finance {
             a.refund ||
             a.status !== 'settlement' ||
             (a.fraud && a.fraud !== 'accept') ||
-            (await tx.paymentCase.count({
-              where: {
-                reference: issue.reference,
-                transactionId: { in: ['', a.id] },
-                id: { not: id },
-                resolvedAt: null,
-                kind: { in: ['MISMATCH', 'REVERSAL', 'SUSPICIOUS', 'IDENTITY_MISMATCH'] },
-              },
-            }))
+            (await otherBlocker(a.id))
           )
             return blocked()
           await transition(
@@ -282,6 +293,22 @@ export class Finance {
           )
         } else {
           if (!['chargeback', 'refund'].includes(a.status)) return blocked()
+          if (a.status === 'refund') {
+            // The provider has already returned the whole amount. This is
+            // evidence for the report only, never a request to send funds.
+            if (a.refund || a.amount !== p.amount) return blocked()
+            await tx.refund.create({
+              data: {
+                attemptId: a.id,
+                amount: a.amount,
+                reason: 'EXTERNAL_REFUND',
+                state: 'CONFIRMED',
+                createdAt: now,
+                confirmedAt: now,
+                evidence: body.evidence,
+              },
+            })
+          }
           const stage = p.order.fulfillmentStatus
           if (stage === 'OUT_FOR_DELIVERY' && !body.handover) return blocked()
           const delivered =
@@ -293,7 +320,7 @@ export class Finance {
             tx,
             p.orderId,
             now,
-            'PAYMENT_CLOSED',
+            a.status === 'refund' ? 'REFUND_CONFIRMED' : 'PAYMENT_CLOSED',
             a.status === 'refund' ? 'REFUNDED' : 'CANCELLED',
             delivered ? 'COMPLETED' : 'CANCELLED',
             undefined,
