@@ -26,6 +26,12 @@ Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AE
 
 `guest_access` memakai pasangan sesi dan pesanan. `access_links` hanya menyimpan hash token, tenggat dan waktu penukaran. Penggantian tautan tidak mencabut akses yang sudah ditukar. Riwayat akun memakai pemilik di `orders`. Login dari sesi tamu memindahkan hak ke sesi baru tanpa menulis pemilik di pesanan lama. Logout mencabut sesi. Jadwal pembersihan data pribadi, tautan dan kunci serta uji beban masih diperlukan sebelum rilis.
 
+## Pembayaran sandbox yang sudah dimigrasikan
+
+[Migrasi fase 5](../../apps/api/prisma/migrations/20261216040000_midtrans/migration.sql) menambah data sesi dan jadwal kerja ke `payments`. Tagihan fase 4 tetap tanpa referensi merchant. UUID sewa kerja membatasi penerapan hasil setelah pemulihan. Alamat Snap disimpan terenkripsi selama sesi terbuka. Referensi transaksi utama terikat ke pesanan yang sama lewat kunci asing gabungan.
+
+`payment_events` menyimpan sidik peristiwa dan pengenal minimum. `payment_attempts` menyimpan ID transaksi unik, kanal dan fakta hasil verifikasi IDR. `payment_cases` menampung selisih termasuk referensi tak dikenal. `refunds.attempt_id` unik. ID refund menjadi kunci permintaan tetap. Kuota `HELD` dan `COMMITTED` sama-sama dihitung. Pekerja tidak menahan kunci gerai selama panggilan jaringan.
+
 ## 1. Pelanggan, katalog dan kapasitas
 
 ```mermaid

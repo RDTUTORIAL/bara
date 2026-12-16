@@ -1,6 +1,6 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Pada fase 4, checkout lokal menyimpan pesanan di PostgreSQL, menahan kuota dan menyediakan bukti untuk tamu maupun pelanggan. Gunakan data contoh. Pembayaran, pengantaran dan tiket dapur belum aktif. Build publik tetap demo.
+Situs pizza kayu bakar di Canggu. Pada fase 5, checkout lokal menyimpan pesanan di PostgreSQL, menahan kuota dan menyediakan bukti untuk tamu maupun pelanggan. Gunakan data contoh. Midtrans Sandbox bersifat opsional. Uang asli, pengantaran dan tiket dapur belum aktif. Build publik tetap demo.
 
 ## Menjalankan aplikasi
 
@@ -22,7 +22,7 @@ npm run start:api
 
 `db:setup` menjalankan PostgreSQL 17 di `127.0.0.1:54329`, menerapkan migrasi Prisma, membangun API dan mengisi data contoh. Saat pertama dijalankan, skrip membuat `apps/api/.env` dari [templat](apps/api/.env.example) dengan sandi acak. File ini diabaikan Git. Simpan bersama volume lokal. Mengganti sandi di file saja tidak mengubah sandi di volume yang sudah ada.
 
-Konfigurasi API hanya mengizinkan lingkungan `development` dengan database `bara` atau `test` dengan `bara_test`, host `127.0.0.1`, pengguna `bara` dan `PAYMENTS_MODE=disabled`. Biarkan variabel tersebut serta `DATABASE_URL` dari proyek lain tidak aktif di terminal. Jika port bentrok, ganti `API_PORT` atau port pada URL lokal di `apps/api/.env`, kemudian jalankan kembali dua perintah di atas.
+Konfigurasi API hanya mengizinkan lingkungan `development` dengan database `bara` atau `test` dengan `bara_test`, host `127.0.0.1`, pengguna `bara` dan nilai awal `PAYMENTS_MODE=disabled`. Sandbox hanya bisa diaktifkan pada `development`. Biarkan variabel tersebut serta `DATABASE_URL` dari proyek lain tidak aktif di terminal. Jika port bentrok, ganti `API_PORT` atau port pada URL lokal di `apps/api/.env`, kemudian jalankan kembali dua perintah di atas.
 
 Setiap lokasi checkout memiliki nama proyek Compose sendiri. Jika menjalankan dua salinan sekaligus, beri keduanya port PostgreSQL dan API yang berbeda. Sebelum memindahkan checkout, catat nama proyek dari `docker compose ls`. Untuk memakai kembali volume setelah pindah, pertahankan file konfigurasi dan tetapkan `BARA_DB_PROJECT` ke nama lama di file tersebut. Instalasi awal dengan volume `bara-local_postgres_data` memakai `BARA_DB_PROJECT=bara-local`. Jangan bagikan nama proyek yang sama antara dua instalasi aktif.
 
@@ -69,7 +69,7 @@ Buka tautan undangan dan masukkan kunci penyiapan ke aplikasi autentikator TOTP.
 
 Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur dapat memeriksa sesi dan keluar. Antrean dan layar kerja lengkap dijadwalkan pada fase 6.
 
-## Mencoba fase 4
+## Mencoba pesanan tanpa gateway
 
 1. Masuk lewat [layar staf](http://127.0.0.1:5174/staf) sebagai pemilik atau admin. Untuk instalasi baru, ikuti bagian **Pemilik dan staf** di atas.
 2. Buka **Gerai dan menu → Jam dan kuota hari ini**. Pilih jam buka dan tutup, lalu isi jumlah pizza yang bisa mulai dibuat tiap jam dan batas tiap menu. Contoh uji pukul 17.01 WITA memakai kuota 3 pada jam 17 dan 18, batas 6 untuk Margherita serta 5 untuk racikan. Pilih **Simpan jadwal**, lalu **Buka layanan**. Kuota harus diisi kembali setiap hari. Tanpa kuota, gerai tidak memberi penawaran.
@@ -81,6 +81,21 @@ Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau meng
 8. **Pizza dan racikan** juga bisa menutup satu produk atau bahan. **Area antar** mengatur tarif, durasi dan status zona. Jika data berubah di perangkat lain, pilih **Muat ulang data** lalu ulangi perubahan. Pembaruan pelanggan terjadi saat halaman aktif setiap 30 detik atau saat kembali ke tab. Server selalu memeriksa ulang sebelum menyetujui.
 
 Di luar jam layanan, `CHROMIUM_PATH=/usr/bin/chromium npm run test:access` bisa memperagakan alur otomatis pada gerai uji sementara dengan jam tetap. Sesuaikan jalur Chromium jika perlu. Pengujian tidak membuka gerai lokal dan tidak memerlukan akun nyata.
+
+## Fase 5 · Midtrans Sandbox
+
+Tanpa akun merchant, jalankan `npm run test:integration` dan `CHROMIUM_PATH=/usr/bin/chromium npm run test:access`. Keduanya memakai PostgreSQL sementara dan respons Midtrans buatan. Tes web menahan pengalihan Snap di Chromium dan memeriksa bahwa klaim sukses dari URL tidak mengubah bukti.
+
+### Uji dengan akun merchant sandbox
+
+1. Jalankan `npm run db:migrate` dan `npm run build:api`. Di `apps/api/.env` privat ubah **satu** baris `PAYMENTS_MODE` menjadi `sandbox`. Isi `MIDTRANS_MERCHANT_ID`, `MIDTRANS_SERVER_KEY` (awalan `SB-Mid-server-`) dan `MIDTRANS_SIGNATURE_SECRET` sesuai [Access Keys](https://docs.midtrans.com/docs/access-keys) untuk merchant sandbox yang sama. Masukkan kunci tanda tangan secara eksplisit. Jangan menaruh nilai ini di web, Git atau log. Pertahankan `BARA_FACTOR_KEY` selama sesi aktif karena diperlukan untuk membuka alamat terenkripsi.
+2. Mulai ulang `npm run start:api`. Ikuti langkah gerai dan checkout di atas dengan **pesanan baru**. Tagihan lama tidak berubah. Klik **Lanjutkan pembayaran** di bukti. [Snap](https://docs.midtrans.com/reference/backend-integration) dibatasi ke QRIS dan virtual account BCA, BNI, BRI. Pilihan aktual bergantung pada akun. Gunakan simulator penyedia. Alamat kembali menggunakan browser di komputer pengembangan yang sama.
+3. Untuk menguji [notifikasi](https://docs.midtrans.com/docs/https-notification-webhooks), siapkan penerusan HTTPS khusus `POST /api/v1/webhooks/midtrans` ke API pada lingkungan uji terkontrol. Daftarkan URL itu di dashboard sandbox. Jangan mengekspos web, layanan staf, API lainnya atau database. Tanpa penerusan, pemeriksaan status berkala masih bisa diuji. Periksa juga URL kembali Snap pada akun merchant.
+4. Bandingkan nomor BARA, merchant, ID transaksi, rupiah, waktu dan status pada dashboard dengan bukti dan daftar staf. Uji pembayaran berhasil, gagal, lewat batas, pembatalan dan beberapa upaya. Tutup browser atau mulai ulang API selama pembayaran. Pastikan hanya satu pembayaran utama dan satu alokasi. Uji kirim ulang notifikasi dan jeda notifikasi. Periksa [GET Status](https://docs.midtrans.com/reference/get-transaction-status) bila hasil berbeda.
+5. Buka **Pembayaran dan pengembalian** di layar staf. Admin atau pemilik dapat membatalkan pesanan lunas yang masih menunggu gerai dan mengajukan pengembalian penuh. Kelebihan bayar dan dana terlambat membuat pengajuan otomatis. Pemilik mengonfirmasi identitas lalu menyetujui. QRIS menggunakan [Refund API](https://docs.midtrans.com/reference/refund-transaction). Bila hasilnya meragukan, cocokkan ke dashboard sebelum tindakan lain. Untuk transfer bank, catat referensi bukti setelah verifikasi manual. Jangan mengirim ulang dana hanya karena respons hilang.
+6. Setiap hari bandingkan seluruh transaksi dan pengembalian pada laporan sandbox dengan catatan BARA, termasuk kasus terbuka. Rekonsiliasi laporan merchant masih manual. Simpan hasil tanpa kunci, kontak ataupun URL Snap. Selesaikan transaksi terbuka sebelum mengubah mode kembali ke `disabled` dan memulai ulang API. Mode ini menghentikan koneksi ke Midtrans.
+
+Aktivasi uang asli berada di luar fase ini. Hasil tes lokal belum membuktikan kecocokan konfigurasi akun, kanal, masa berlaku, pengiriman webhook dari luar atau pengembalian di dashboard.
 
 ### Batas lingkungan lokal
 

@@ -223,3 +223,29 @@
 .manage .access-actions .back {
   margin-bottom: 0;
 }
+
+.finance > details > summary,
+.finance h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  font-weight: 700;
+  min-height: 44px;
+}
+.finance h3 {
+  margin-top: 1.5rem;
+}
+.finance :is(p, small) {
+  display: block;
+  line-height: 1.55;
+  margin-block: 0.4rem;
+}
+.finance small {
+  color: var(--muted);
+}
+.finance [role='status'] {
+  font-weight: 750;
+  color: var(--color-ember-dark);
+}
+.finance .fields {
+  margin-block: 1rem;
+}

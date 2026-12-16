@@ -2,9 +2,9 @@
 
 [Rencana produksi](../superpowers/specs/2026-12-16-bara-production-design.md) · [ERD](DATA.md) · [Alur transaksi](TRANSACTIONS.md) · [Peluncuran](ROADMAP.md)
 
-Akses, katalog, penawaran, pengaturan gerai, pesanan dan bukti sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+Akses, katalog, penawaran, pengaturan gerai, pesanan, bukti dan pembayaran sandbox sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
 
-## Implementasi lokal fase 2–4
+## Implementasi lokal fase 2–5
 
 [OpenAPI akses, menu dan pesanan](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
 
@@ -26,11 +26,18 @@ Akses, katalog, penawaran, pengaturan gerai, pesanan dan bukti sudah tersedia di
 ### Pesanan lokal
 
 - `POST /orders` dan `POST /orders/{id}/cancellations` menerima `Idempotency-Key` (gunakan 16 byte acak dalam 32 digit heksadesimal). Ruang kunci mencakup sesi dan operasi. Selama permintaan sama berlangsung, balasan 202 berisi `PROCESSING` dan header `Retry-After`. Pengulangan yang setara mengembalikan bukti terkini. Perubahan isi memakai kunci atau penawaran yang sudah digunakan menghasilkan 409. Kunci tidak memberikan izin membaca.
-- Gunakan UUID penawaran, `contact`, `paymentMethod: "SNAP"`, `address` hanya untuk antar dan `note` opsional. SNAP hanya menandai niat bayar. Tidak ada sesi pembayaran, tiket, tunai atau tombol bayar. Untuk membatalkan kirim `{"reason":"CHANGE_PLANS"}`. Status awal `AWAITING_PAYMENT` dan `PENDING`. Pembatalan menghasilkan `CANCELLED` pada keduanya. Ketika 15 menit berlalu, pesanan dibatalkan dengan status tagihan `EXPIRED`.
+- Gunakan UUID penawaran, `contact`, `paymentMethod: "SNAP"`, `address` hanya untuk antar dan `note` opsional. SNAP menandai niat bayar. Hanya konfigurasi sandbox lengkap memberi akses ke Snap pada pesanan baru. Untuk membatalkan kirim `{"reason":"CHANGE_PLANS"}`. Status awal `AWAITING_PAYMENT` dan `PENDING`. Pembatalan menghasilkan `CANCELLED` pada keduanya. Ketika 15 menit berlalu, pesanan dibatalkan dengan status tagihan `EXPIRED`.
 - `POST /quotes/{id}/resolve` tanpa badan menyelesaikan permintaan yang hasilnya belum pasti. Jika pesanan sudah tersimpan, gunakan `orderId` dari respons untuk membaca buktinya. Jika belum, server menutup penawaran itu di bawah kunci yang sama dengan pembuatan pesanan dan mengembalikan `orderId` bernilai null. Permintaan yang datang terlambat tidak bisa membuat pesanan. Riwayat kosong saja belum cukup untuk menyimpulkan hal ini.
 - `GET /orders` memakai parameter opsional `limit`, `cursor` dan `quoteId`. Filter penawaran hanya untuk pemilik. Gunakan `nextCursor` hingga bernilai null. Daftar tidak memuat kontak. `GET /orders/{id}` memuat rincian dan riwayat. Web memeriksa ulang bukti setiap 5 detik saat aktif. SSE menyusul.
 - `POST /orders/{id}/access-links` tanpa badan memberi `token` dan `expiresAt`. Kirim hanya melalui fragmen `/pesanan#akses=…`. Web menghapus fragmen dan menukar token dengan `POST /guest-access` dalam sesi tamu. Hak baca terikat sesi tersebut. Rincian pembaca menghilangkan kontak, catatan dan alamat serta mengembalikan `allowedActions: []`.
 - Contoh di bagian berikut menggambarkan target termasuk fase lanjutan. Untuk implementasi saat ini gunakan OpenAPI lokal.
+
+### Pembayaran sandbox
+
+- `GET /store` menampilkan `paymentMethods: ["SNAP"]` saat tersedia. Gunakan `allowedActions` dari bukti. `POST /orders/{id}/payment-session` membutuhkan sesi pemilik, CSRF dan `Idempotency-Key`. Respons 200 membawa URL sandbox dan tenggat. 202 dengan `PROCESSING` meminta klien menunggu. `checkingPayment` meliputi pembuatan yang belum pasti dan masa pemeriksaan sesudah tenggat. Pelanggan boleh melihat `additionalRefundStatus` tanpa memperoleh ID transaksi internal.
+- `POST /webhooks/midtrans` menerima JSON hingga 16 KiB tanpa sesi atau CSRF. Verifikasi tanda tangan SHA-512 atas gabungan teks asli `order_id`, `status_code`, `gross_amount` dan rahasia tanda tangan. Tolak tanda tangan salah dengan 403, balas 200 setelah penyimpanan termasuk duplikat atau karantina, 503 bila penyimpanan gagal. Hanya pemeriksaan status server yang menentukan uang masuk.
+- Pekerja memeriksa antrean setiap 5 detik, maksimal dua pemeriksaan paralel. Tagihan terbuka diperiksa tiap menit dan saat pemilik membaca bukti dengan jarak minimal 15 detik. Tagihan yang sudah mempunyai sesi mendapat masa pemeriksaan maksimal 5 menit. Waktu penyelesaian penyedia dibaca dalam WIB. Tanpa bukti waktu yang sah jangan lanjutkan pesanan. Status `PAID` mengunci kuota di `AWAITING_ACCEPTANCE`. Fase 6 akan menangani keputusan kasir.
+- Mutasi keuangan staf memakai CSRF dan `Idempotency-Key`. GET daftar refund menyertakan `eligible` untuk pesanan lunas yang masih menunggu keputusan. Alasan `ORDER_CANCELLED` membatalkan sekaligus mengajukan. Persetujuan 202 mengembalikan catatan refund. `SUBMITTED` masih menunggu konfirmasi. `MANUAL` membutuhkan bukti. Keputusan kasus `RESTORE` dan `REVERSED` memerlukan status resmi terbaru untuk transaksi utama. `CHECKED` tidak mengubah dana. Lihat [langkah uji](../../README.md#fase-5--midtrans-sandbox).
 
 ## 1. Aturan bersama
 

@@ -1,3 +1,4 @@
+import { Finance } from './Finance'
 import { ManageMenu } from './ManageMenu'
 import { useEffect, useState } from 'react'
 import { request, useAccess, useLetter, type Access, type Member } from './access'
@@ -101,6 +102,9 @@ export default function Staff() {
             {(role === 'OWNER' || role === 'ADMIN') && (
               <ManageMenu key={session.actor.id + '-store'} access={access} />
             )}
+            {(role === 'OWNER' || role === 'ADMIN') && (
+              <Finance key={session.actor.id + '-finance'} access={access} />
+            )}
             {role === 'OWNER' && <Members key={session.actor.id} access={access} />}
           </>
         )}
@@ -161,7 +165,8 @@ function Members({ access }: { access: Access }) {
       >
         <h2>Konfirmasi identitas</h2>
         <p>
-          Sebelum mengubah akses staf, masukkan sandi dan kode baru. Setiap kode hanya bisa digunakan sekali.
+          Konfirmasi sebelum menyetujui pengembalian, menutup kasus dana, atau mengubah akses staf. Gunakan
+          kode baru setiap kali.
         </p>
         <Credentials />
         <Button type="submit" disabled={busy}>

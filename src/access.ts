@@ -99,7 +99,7 @@ export async function request<K extends Operation>(
     body: method === 'GET' ? undefined : JSON.stringify(data),
   })
   const result = response.status === 204 ? undefined : await response.json()
-  if (!response.ok || (response.status === 202 && key))
+  if (!response.ok || (response.status === 202 && result?.code === 'PROCESSING'))
     throw new AccessError(result.message, result.code, result.fields?.[0]?.path, response.status)
   if (
     ['login', 'logout', 'recover', 'verify', 'staffLogin', 'staffLogout', 'activate', 'changeStaff'].includes(

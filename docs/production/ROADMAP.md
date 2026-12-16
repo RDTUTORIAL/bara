@@ -66,6 +66,13 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 
 **Batas fase 4.** Tagihan tersimpan tanpa penagihan eksternal. Belum ada sesi bayar, konfirmasi uang, tiket atau pengiriman. Fase 5 menghubungkan Midtrans sandbox. Stok yang dipakai masih berupa kuota pizza dan kapasitas per jam.
 
+### Fase 5 · Pembayaran sandbox
+
+- [x] Satu sesi Snap milik pemesan, alamat terenkripsi, dukungan mode nonaktif dan konfigurasi khusus sandbox.
+- [x] Notifikasi bertanda tangan, pemeriksaan aktif, pemulihan pekerja, tenggat dan beberapa transaksi per pesanan. Pengujian lokal memakai PostgreSQL dan respons gateway terkendali.
+- [x] Pengembalian penuh per transaksi, persetujuan pemilik, bukti manual dan penanganan kasus dana di layar staf.
+- [ ] [Uji akun merchant](../../README.md#fase-5--midtrans-sandbox) dengan koneksi sandbox, notifikasi HTTPS, dukungan kanal dan pencocokan laporan dashboard. Belum terverifikasi tanpa kredensial merchant.
+
 ## 3. Uji penerimaan dari ujung ke ujung
 
 | Kasus uji | Bukti yang dicari |

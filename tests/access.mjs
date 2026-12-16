@@ -1,3 +1,4 @@
+import { redirectUrl } from '../apps/api/test/payments.mjs'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -6,7 +7,7 @@ import { letter, password } from '../apps/api/test/access.mjs'
 import { code } from '../apps/api/test/staff.mjs'
 import { firstOwner } from '../apps/api/dist/access/staff.js'
 
-export async function accessBrowser(t, base, db, config) {
+export async function accessBrowser(t, base, db, config, settle) {
   const root = fileURLToPath(new URL('../', import.meta.url))
   for (const staff of [false, true]) {
     const server = await createServer({
@@ -277,7 +278,7 @@ export async function accessBrowser(t, base, db, config) {
   await reader.getByText('Hanya baca', { exact: true }).waitFor()
   assert.doesNotMatch(
     await reader.locator('main').innerText(),
-    /Wayan|Jalan Raya|Batalkan pesanan|Buat tautan/,
+    /Wayan|Jalan Raya|Batalkan pesanan|Buat tautan|Lanjutkan pembayaran/,
   )
   assert.ok(
     !(await reader.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).includes(
@@ -399,6 +400,45 @@ export async function accessBrowser(t, base, db, config) {
   assert.equal(remaining[0].qty, 1)
   assert.deepEqual(remaining[0].recipe.toppings, [])
   await shopping.close()
+  const receipt = buyer.url()
+  // Trap the entire host. No requests are sent outside this browser test.
+  let snapVisits = 0
+  await buyer.route('https://app.sandbox.midtrans.com/**', async (route) => {
+    assert.equal(route.request().url(), redirectUrl)
+    snapVisits++
+    await route.fulfill({
+      status: 302,
+      headers: { location: receipt + '?transaction_status=settlement&status_code=200' },
+    })
+  })
+  await buyer.getByRole('button', { name: 'Lanjutkan pembayaran' }).press('Enter')
+  await buyer.waitForURL('**/pesanan/*?transaction_status=*')
+  await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
+  assert.equal(snapVisits, 1)
+  assert.doesNotMatch(
+    await buyer.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+    /midtrans|vtweb|redirection/i,
+  )
+  await settle()
+  await buyer.reload()
+  await buyer.getByRole('heading', { name: 'Pembayaran diterima' }).waitFor()
+  assert.equal(await buyer.getByRole('button', { name: 'Lanjutkan pembayaran' }).count(), 0)
+  assert.equal(await buyer.getByRole('button', { name: 'Batalkan pesanan' }).count(), 0)
+  assert.ok(await buyer.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.BARA_CAPTURES)
+    await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/paid360.png', fullPage: true })
+  await page.bringToFront()
+  await page.getByText('Pembayaran dan pengembalian', { exact: true }).click()
+  await page.getByText(/Batalkan dan ajukan pengembalian/).click()
+  await page.getByLabel('Kembalikan seluruh pembayaran').check()
+  await button('Ajukan pengembalian')
+  await page.getByText('Menunggu persetujuan pemilik', { exact: true }).waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.BARA_CAPTURES)
+    await page.locator('.finance').screenshot({ path: process.env.BARA_CAPTURES + '/refund360.png' })
+  await buyer.bringToFront()
+  await buyer.reload()
+  await buyer.getByRole('heading', { name: 'Dana sedang dikembalikan' }).waitFor()
   await buyers.close()
   await page.bringToFront()
   const second = await ctx.newPage()

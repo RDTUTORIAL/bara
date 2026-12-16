@@ -1,3 +1,5 @@
+import { sandbox,redirectUrl } from './payments.mjs'
+import { PaymentWorker } from '../dist/payments/worker.js'
 import { historyTests } from './history.mjs'
 import { staffTests } from './staff.mjs'
 import { buyerTests } from './access.mjs'
@@ -47,7 +49,27 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   const clock = { set(value) { time=value } }
   const now = () => new Date('2026-12-16T'+time+':00+08:00')
   clock.now = now
-  const app = await createApp(config, now)
+  const browser = process.env.BARA_ACCESS_BROWSER==='1'
+  let settled=false, snap
+  if(browser)config.midtrans=sandbox
+  const transport=async(url,options)=>{
+    if(url.endsWith('/snap/v1/transactions')){
+      snap=JSON.parse(options.body).transaction_details
+      return Response.json({redirect_url:redirectUrl},{status:201})
+    }
+    if(settled && snap && url.endsWith('/status'))return Response.json({
+      status_code:'200',merchant_id:sandbox.merchantId,transaction_id:'txn-browser',order_id:snap.order_id,
+      gross_amount:snap.gross_amount+'.00',currency:'IDR',transaction_status:'settlement',
+      payment_type:'qris',settlement_time:'2026-12-16 16:01:00'
+    })
+    return Response.json({status_code:'404'},{status:404})
+  }
+  const app = await createApp(config, now,browser?transport:undefined)
+  async function settle(){
+    settled=true
+    clock.set('17:02')
+    await app.get(PaymentWorker).tick()
+  }
   const db = new Database(config.databaseUrl)
   t.after(async () => {
     await app.close()
@@ -122,7 +144,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   await db.deliveryZone.update({ where: zoneKey, data: { name: 'Canggu', fee: 15000 } })
   if (process.env.BARA_ACCESS_BROWSER === '1') {
     const { accessBrowser } = await import('../../../tests/access.mjs')
-    await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config))
+    await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config, settle))
     return
   }
   await buyerTests(t, base, db, config)

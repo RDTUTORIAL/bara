@@ -219,7 +219,7 @@ function Summary({
 
 export function Checkout() {
   const { items, clear, delivery, setDelivery, zone, setZone } = useCart()
-  const { zones, area, totals } = useMenu()
+  const { zones, area, totals, store } = useMenu()
   const [saved, setSaved] = useState<Address[]>([])
   const [accountNote, setAccountNote] = useState('')
   const useSavedProfile = localAccess && new URLSearchParams(location.search).get('akun') === '1'
@@ -604,7 +604,9 @@ export function Checkout() {
           <p className="desc my-5">
             {localAccess
               ? step === 3
-                ? 'Pesanan uji akan disimpan. Stok ditahan 15 menit. Pembayaran belum aktif.'
+                ? store?.paymentMethods.includes('SNAP')
+                ? 'Setelah pesanan dibuat, lanjutkan ke Midtrans Sandbox dalam 15 menit. Gunakan data uji saja.'
+                : 'Pesanan uji akan disimpan. Stok ditahan 15 menit. Pembayaran belum aktif.'
                 : 'Gunakan data contoh. Pesanan uji tidak ditagih atau diantar.'
               : 'Ini pesanan latihan. Pakai data contoh, ya. Kami tidak akan menagih atau mengantar pizza.'}
           </p>

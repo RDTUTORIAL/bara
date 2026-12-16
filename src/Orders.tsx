@@ -25,9 +25,99 @@ const day = new Intl.DateTimeFormat('id-ID', {
   month: 'long',
   year: 'numeric',
 })
+const titles = {
+  EXPIRED: 'Waktu pembayaran habis',
+  FAILED: 'Pembayaran gagal',
+  CANCELLED: 'Pesanan dibatalkan',
+  PENDING: 'Menunggu pembayaran',
+  PAID: 'Pembayaran diterima',
+  REVIEW: 'Pembayaran sedang diperiksa',
+  REFUND_PENDING: 'Dana sedang dikembalikan',
+  REFUNDED: 'Dana sudah dikembalikan',
+}
 function status(order: Page['items'][number]) {
-  if (order.paymentStatus === 'EXPIRED') return 'Waktu pembayaran habis'
-  return order.fulfillmentStatus === 'CANCELLED' ? 'Pesanan dibatalkan' : 'Menunggu pembayaran'
+  return titles[order.paymentStatus]
+}
+const events = {
+  ORDER_CREATED: 'Pesanan dibuat',
+  PAYMENT_EXPIRED: 'Tenggat berakhir',
+  CHANGE_PLANS: 'Dibatalkan pembeli',
+  PAYMENT_VERIFIED: 'Pembayaran diterima',
+  PAYMENT_REVIEW: 'Pembayaran diperiksa',
+  PAYMENT_CLOSED: 'Pembayaran ditutup',
+  REFUND_REQUESTED: 'Pengembalian dana diajukan',
+  REFUND_CONFIRMED: 'Dana dikembalikan',
+  ADDITIONAL_REFUND: 'Status kelebihan bayar diperbarui',
+  PAYMENT_RESTORED: 'Pembayaran dikonfirmasi ulang',
+}
+function paymentNote(order: Order) {
+  if (order.checkingPayment)
+    return 'Kami sedang memeriksa transaksi. Jangan bayar lagi. Bukti ini akan diperbarui otomatis.'
+  switch (order.paymentStatus) {
+    case 'PENDING':
+      return (
+        'Batas pembayaran pukul ' +
+        wita(order.payBy) +
+        ' WITA. ' +
+        (order.readOnly
+          ? 'Hanya pemesan yang bisa melanjutkan.'
+          : order.allowedActions.includes('OPEN_PAYMENT')
+            ? 'Gunakan Midtrans Sandbox dengan data uji. Tidak ada uang asli yang ditagih.'
+            : 'Pembayaran belum tersedia. Pesanan uji akan batal otomatis.')
+      )
+    case 'PAID':
+      return 'Lunas di Midtrans Sandbox. Pesanan menunggu konfirmasi gerai.'
+    case 'REVIEW':
+      return (
+        (order.fulfillmentStatus === 'CANCELLED' ? 'Pesanan dibatalkan. ' : '') +
+        'Gerai sedang memeriksa dana. Jangan bayar ulang.'
+      )
+    case 'REFUND_PENDING':
+      return 'Pesanan dibatalkan. Simpan nomor pesanan ini sampai pengembalian terkonfirmasi.'
+    case 'REFUNDED':
+      return 'Pesanan dibatalkan. Pengembalian penuh sudah dikonfirmasi.'
+    default:
+      return 'Kuota pizza sudah dilepas. Jika pembayaran masuk, gerai akan memeriksa dan mengembalikan dana.'
+  }
+}
+
+function Pay({ id, session }: { id: string; session: Session }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const key = useRef('')
+  async function pay() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      key.current ||= requestKey()
+      const { redirectUrl } = await request('paymentSession', undefined, session, id, undefined, key.current)
+      const url = new URL(redirectUrl)
+      if (
+        url.origin !== 'https://app.sandbox.midtrans.com' ||
+        !url.pathname.startsWith('/snap/') ||
+        url.username ||
+        url.password
+      )
+        throw new AccessError('Alamat pembayaran tidak valid.')
+      location.assign(url.href)
+    } catch (e) {
+      setError(problem(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="pay-action">
+      <button type="button" className="button" disabled={busy} onClick={() => void pay()}>
+        {busy ? 'Membuka Midtrans…' : 'Lanjutkan pembayaran'}
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 function problem(error: unknown) {
   return error instanceof AccessError ? error.message : 'Koneksi terputus. Periksa jaringanmu dan coba lagi.'
@@ -237,13 +327,24 @@ function Receipt({ id, session }: { id: string; session: Session }) {
         <h1 className="page-title" aria-live="polite">
           {status(order)}
         </h1>
-        <p className="orders-note">
-          {order.paymentStatus === 'PENDING'
-            ? 'Stok ditahan sampai ' +
-              wita(order.payBy) +
-              ' WITA. Pembayaran belum aktif. Pesanan uji ini akan batal otomatis.'
-            : 'Jatah pizza sudah dikembalikan. Tidak ada biaya yang ditagihkan.'}
-        </p>
+        <p className="orders-note">{paymentNote(order)}</p>
+        {order.additionalRefundStatus && (
+          <p className="orders-note" role="status">
+            {
+              {
+                REFUND_PENDING: 'Kelebihan pembayaran sedang dikembalikan.',
+                REFUNDED: 'Kelebihan pembayaran sudah dikembalikan.',
+                REVIEW: 'Gerai sedang memeriksa kelebihan pembayaran.',
+              }[order.additionalRefundStatus]
+            }
+          </p>
+        )}
+        {order.allowedActions.includes('OPEN_PAYMENT') && <Pay key={id} id={id} session={session} />}
+        {['EXPIRED', 'FAILED', 'CANCELLED'].includes(order.paymentStatus) && !order.readOnly && (
+          <Link className="back" to="/#menu">
+            Pesan ulang
+          </Link>
+        )}
         <h2>{delivery ? 'Antar ke ' + order.zoneName : 'Ambil di BARA'}</h2>
         <p>
           {day.format(new Date(order.startsAt))} · {windowLabel(order)} WITA
@@ -289,12 +390,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
         <ol aria-label="Riwayat status">
           {order.history.map((h) => (
             <li key={h.version}>
-              <time dateTime={h.at}>{wita(h.at)} WITA</time>{' '}
-              {h.reason === 'ORDER_CREATED'
-                ? 'Pesanan dibuat'
-                : h.reason === 'PAYMENT_EXPIRED'
-                  ? 'Tenggat berakhir'
-                  : 'Dibatalkan pembeli'}
+              <time dateTime={h.at}>{wita(h.at)} WITA</time> {events[h.reason]}
             </li>
           ))}
         </ol>
