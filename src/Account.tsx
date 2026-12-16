@@ -321,18 +321,7 @@ function AccountDetails({ access, fromCart }: { access: Access; fromCart: boolea
             </label>
             <label>
               Zona pengantaran
-              <select name="zone" required defaultValue={editing?.zone ?? zones[0]?.code ?? ''}>
-                {(!zones.length || (editing && !zones.some((z) => z.code === editing.zone))) && (
-                  <option value="" disabled>
-                    Pilih area aktif
-                  </option>
-                )}
-                {zones.map((zone) => (
-                  <option key={zone.code} value={zone.code}>
-                    {zone.name}
-                  </option>
-                ))}
-              </select>
+              <AddressZone initial={editing?.zone} />
             </label>
             <label>
               Alamat lengkap
@@ -357,5 +346,25 @@ function AccountDetails({ access, fromCart }: { access: Access; fromCart: boolea
         </>
       )}
     </AccessLayout>
+  )
+}
+
+function AddressZone({ initial }: { initial?: string }) {
+  const { zones } = useMenu()
+  const [code, setCode] = useState(initial ?? zones[0]?.code ?? '')
+  const selected = zones.some((z) => z.code === code) ? code : ''
+  return (
+    <select name="zone" required value={selected} onChange={(event) => setCode(event.target.value)}>
+      {!selected && (
+        <option value="" disabled>
+          {zones.length ? 'Pilih area aktif' : 'Belum ada area aktif'}
+        </option>
+      )}
+      {zones.map((zone) => (
+        <option key={zone.code} value={zone.code}>
+          {zone.name}
+        </option>
+      ))}
+    </select>
   )
 }

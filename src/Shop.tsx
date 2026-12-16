@@ -505,7 +505,7 @@ export function Checkout() {
                 {error('time')}
                 <small className="desc">
                   {localAccess
-                    ? 'Waktu tiba atau siap diambil hari ini.'
+                    ? 'Waktu tiba atau siap diambil hari ini. Untuk “Segera”, waktu muncul setelah harga dicek.'
                     : 'Di luar jam buka, “Segera” berarti saat tungku buka pukul 16.00 WITA.'}
                 </small>
               </label>

@@ -74,6 +74,21 @@ export async function accessBrowser(t, base, db, config) {
   await fill('address', 'Jalan Raya Canggu 15')
   await button('Simpan alamat')
   await page.getByText('Jalan Raya Canggu 15').waitFor()
+  const setCanggu = (active) => db.deliveryZone.update({ where: { code: 'canggu' }, data: { active } })
+  await setCanggu(false)
+  await page.reload()
+  await button('Ubah')
+  const area = page.locator('select[name=zone]')
+  assert.equal(
+    await area.inputValue(),
+    '',
+    'An inactive saved zone must not switch to the first remaining zone',
+  )
+  assert.equal(await area.evaluate((el) => el.checkValidity()), false)
+  await area.selectOption('berawa')
+  assert.equal(await area.inputValue(), 'berawa')
+  await button('Batal')
+  await setCanggu(true)
   await page.reload()
   await heading('Akun saya')
   await page.getByText('Jalan Raya Canggu 15').waitFor()
@@ -179,6 +194,7 @@ export async function accessBrowser(t, base, db, config) {
   await next.click()
   await buyer.locator('[name=address]').fill('Jalan Raya Canggu 1')
   await buyer.locator('[name=time]').selectOption('ASAP')
+  assert.equal(await buyer.locator('[name=time] option:checked').innerText(), 'Segera')
   await next.click()
   await buyer.getByText(/Berlaku sampai/).waitFor()
   const total = buyer.locator('form [data-quote-total]')
@@ -247,6 +263,17 @@ export async function accessBrowser(t, base, db, config) {
   await next.click()
   await buyer.getByText(/Berlaku sampai/).waitFor()
   assert.match(await total.innerText(), /107[.]000/)
+  await buyer.waitForLoadState('networkidle')
+  await setCanggu(false)
+  const refresh = buyer.waitForResponse((response) => response.url().endsWith('/api/v1/store'))
+  await buyer.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  assert.equal(
+    (await (await refresh).json()).zones.some((z) => z.code === 'canggu'),
+    false,
+  )
+  await buyer.waitForLoadState('networkidle')
+  assert.equal(await total.count(), 1, 'Pickup should ignore changes to a delivery zone')
+  await setCanggu(true)
   await buyer.locator('[data-cart]').click()
   await buyer.locator('dialog .stepper button').last().click()
   await buyer.keyboard.press('Escape')

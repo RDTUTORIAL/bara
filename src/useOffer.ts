@@ -25,7 +25,7 @@ export function useOffer(
   move: (n: number) => void,
 ) {
   const { area, store, hours, available } = useMenu()
-  const code = area(zone)?.code
+  const code = delivery ? area(zone)?.code : undefined
   const missing = delivery && !code
   const slots = useQuery({
     queryKey: ['slots', delivery, code, store?.version],
@@ -35,10 +35,7 @@ export function useOffer(
   const windows = slots.data?.items ?? []
   const options = localAccess
     ? windows.length
-      ? [
-          { id: 'ASAP', label: 'Segera · ' + windowLabel(windows[0]) },
-          ...windows.map((w) => ({ id: w.id, label: windowLabel(w) })),
-        ]
+      ? [{ id: 'ASAP', label: 'Segera' }, ...windows.map((w) => ({ id: w.id, label: windowLabel(w) }))]
       : []
     : times.map((id) => ({ id, label: id }))
   const [quote, setQuote] = useState<Quote>()
