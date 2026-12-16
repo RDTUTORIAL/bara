@@ -3,3 +3,14 @@ dist/
 .vite/
 *.log
 .env*
+!.env.example
+/apps/api/src/generated/
+/bara-web.git/
+/docs/tugas/
+/docs/*.docx
+/docs/build/
+/docs/reference/
+/docs/parity/
+/.remember/
+/Claude outputs/
+/.superpowers/
