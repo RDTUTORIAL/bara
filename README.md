@@ -1,10 +1,10 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Fase 1 menambahkan API lokal NestJS dan katalog PostgreSQL. Website masih memakai data demo. Pemesanan, pembayaran dan pelacakan tetap berupa simulasi di browser.
+Situs pizza kayu bakar di Canggu. Fase 2 menambahkan akun pelanggan dan staf ke API NestJS dan PostgreSQL lokal. Katalog web masih memakai data demo. Pemesanan, pembayaran dan pelacakan tetap berupa simulasi di browser.
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 24.11+ pada seri 24 atau Node.js 26 dan npm. Jalankan semua perintah dari root proyek. Web dapat berjalan sendiri tanpa Docker.
+Gunakan Node.js 24.11+ pada seri 24 atau Node.js 26 dan npm. Jalankan semua perintah dari root proyek. Web dapat menjalankan demo tanpa Docker. Fitur akun memerlukan API dan PostgreSQL.
 
 ```sh
 npm install
@@ -31,7 +31,7 @@ Setiap lokasi checkout memiliki nama proyek Compose sendiri. Jika menjalankan du
 | [Proses API](http://127.0.0.1:3000/health/live) | HTTP 200 selama proses melayani permintaan |
 | [Kesiapan database](http://127.0.0.1:3000/health/ready) | HTTP 200 bila API dapat membaca tabel pengaturan gerai. HTTP 503 bila koneksi atau migrasi belum siap. |
 
-Gerai dimulai dalam keadaan dijeda. Seed mengambil empat menu, racikan, varian, pilihan dan enam zona dari [data demo](src/order.ts). Mengulanginya menambahkan baris yang belum ada dan mempertahankan harga yang diubah. Belum ada endpoint publik untuk katalog, akun atau transaksi.
+Gerai dimulai dalam keadaan dijeda. Seed mengambil empat menu, racikan, varian, pilihan dan enam zona dari [data demo](src/order.ts). Mengulanginya menambahkan baris yang belum ada dan mempertahankan harga yang diubah. API akun tersedia di lokal. Katalog dan transaksi web masih mengikuti demo.
 
 | Perintah | Fungsi |
 | --- | --- |
@@ -44,6 +44,36 @@ Gerai dimulai dalam keadaan dijeda. Seed mengambil empat menu, racikan, varian, 
 Untuk berhenti, tekan Ctrl+C di terminal API dan web, lalu jalankan `npm run db:down`. Untuk mengecek pemulihan, biarkan API hidup saat menjalankan `db:down` dan `db:up`. Kesiapan harus kembali dari 503 ke 200 tanpa restart API.
 
 Lihat [peta jalan produksi](docs/production/ROADMAP.md) untuk batas setiap fase. Skema lokal menggunakan [Prisma dengan NestJS](https://docs.nestjs.com/recipes/prisma) dan [seed eksplisit](https://www.prisma.io/docs/orm/prisma-migrate/workflows/seeding). Lockfile membatasi dependensi `effect` milik `@prisma/config` karena [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw). Tinjau kembali saat memperbarui Prisma.
+
+## Mencoba fase 2
+
+Jika sebelumnya memakai fase 1, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambah tabel akses. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kehilangan kunci itu membuat faktor kedua staf yang sudah ada tidak bisa dibaca. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
+
+### Pelanggan dan tamu
+
+1. Buka [Akun saya](http://127.0.0.1:5173/akun) lewat ikon orang atau navigasi ponsel. Gunakan data uji. Pilih **Buat akun** dan masukkan email serta sandi 15–128 karakter.
+2. Jalankan `npm run mail:local` di terminal interaktif. Buka tautan verifikasi terbaru dan masukkan kembali sandi pendaftaran. Tautan berlaku 24 jam. Jika kedaluwarsa, daftar lagi dengan email yang sama. Akun yang sudah terverifikasi tidak akan ditimpa.
+3. Masuk, simpan profil dan alamat. Tambahkan pizza lalu pilih **Gunakan data akun** dan **Pakai data di checkout**. Pada tahap pengiriman pilih alamat tersimpan. Untuk memesan sebagai tamu, isi formulir checkout langsung tanpa membuka akun.
+4. Gunakan **Lupa sandi?** untuk mencoba pemulihan. Tautan terakhir berlaku 15 menit. Setelah berhasil, semua sesi akun tersebut berakhir.
+
+### Pemilik dan staf
+
+Jalankan `npm run dev:staff` di terminal lain. Untuk pertama kali, gunakan alamat uji milik pemilik yang belum pernah dipakai akun pelanggan.
+
+```sh
+npm run owner:invite -- pemilik@example.test
+npm run mail:local
+```
+
+Buka tautan undangan dan masukkan kunci penyiapan ke aplikasi autentikator TOTP. Pilih kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5174/staf).
+
+Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir, admin dan dapur dapat memeriksa sesi dan keluar. Antrean dan layar kerja lengkap dijadwalkan pada fase 6.
+
+### Batas lingkungan lokal
+
+- Pakai host `127.0.0.1` dan port web 5173 serta staf 5174. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
+- `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia dan kunci penyiapan undangan. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Sebelum staging, ganti kotak lokal dengan pengiriman terverifikasi dan pisahkan penyiapan faktor kedua dari kanal email.
+- Lihat [kontrak akses](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
 
 ## Pengujian
 
@@ -65,6 +95,7 @@ Biarkan server pratinjau berjalan. Di terminal kedua, pasang Chromium dan FFmpeg
 npx playwright install chromium
 export BARA_URL=http://127.0.0.1:4173
 npm run test:browser
+npm run test:access
 npm run test:experience
 npm run test:revision
 npm run test:performance

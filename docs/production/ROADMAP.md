@@ -2,7 +2,7 @@
 
 [Rancangan utama](../superpowers/specs/2026-12-16-bara-production-design.md) · [Transaksi](TRANSACTIONS.md) · [ERD](DATA.md) · [Kontrak API](API.md)
 
-**Fase 1 · Fondasi lokal.** Lihat [cara menjalankan dan menguji](../../README.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout web tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
+**Fase 2 · Akses lokal.** Lihat [cara menjalankan dan menguji](../../README.md), [rencana kerja fase 2](../superpowers/plans/2026-12-16-phase-2-access.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout web tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
 
 ## 1. Urutan dan syarat kelulusan
 
@@ -37,6 +37,15 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 - Dua kali migrasi dan seed pada PostgreSQL 17 tetap menghasilkan 1 gerai, 5 produk termasuk racikan, 9 varian, 14 opsi, 23 pasangan produk dan opsi serta 6 zona. Uji harga edit, pembatasan database, sandi salah dan hak peran terbatas lulus. Prisma tidak mendeteksi perbedaan skema.
 - Pengujian dua checkout dengan port berbeda membuktikan bahwa menghentikan database kedua tidak mengganggu instalasi pertama. Kode keenam zona ditetapkan independen dari nama tampilan. Perubahan tarif dan nama tetap tersimpan sesudah pengisian ulang.
 - Pada proses API yang sama, mematikan database mempertahankan respons 200 dari `/health/live`. Respons `/health/ready` berubah dari 200 menjadi 503 dan kembali ke 200 sesudah database dinyalakan. Akses pesanan dan pembayaran belum tersedia.
+
+### Fase 2 · Akses lokal, 16 Desember 2026
+
+- [x] Sesi tamu 7 hari, akun 30 hari, staf 8 jam. Origin terpisah, identitas server, cookie Secure/HttpOnly, CSRF, validasi, batas permintaan dan log tambah-saja.
+- [x] Pendaftaran, verifikasi, pemulihan sandi, logout, profil dan alamat privat. Email diterima di kotak surat lokal. Tamu dapat menyelesaikan checkout demo tanpa akun. Pelanggan dapat memakai data tersimpan.
+- [x] Pemilik awal lewat undangan, kode autentikator sekali pakai, konfirmasi ulang 5 menit, undangan anggota, perubahan peran, penonaktifan, perlindungan pemilik terakhir dan pencabutan sesi.
+- [x] Dua instalasi bersih pada Node 24.24.0 dan 26.8.2 memverifikasi tipe, kontrak, unit, PostgreSQL, build, Chromium untuk akses dan demo, serta audit npm tanpa kerentanan terlapor. Uji mencakup token paralel, penolakan akses alamat orang lain, reset lintas perangkat, perubahan versi serentak dan dua layar staf. Pemeriksaan CI dijalankan lokal.
+
+**Batas fase 2.** Lihat [langkah mencoba akses](../../README.md). Pemilik asli dan kredensial pihak luar belum dibuat. Sebelum staging, sediakan distribusi email dan penyiapan faktor kedua yang aman, retensi data serta HTTPS. Halaman publik tetap demo. Fase 3 menghubungkan menu, harga, zona, jam, dan penawaran. Pesanan termasuk akses bukti tamu mengikuti fase 4. Midtrans sandbox mengikuti fase 5.
 
 ## 3. Uji penerimaan dari ujung ke ujung
 

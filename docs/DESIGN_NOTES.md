@@ -34,12 +34,16 @@ Fraunces variabel dengan ukuran optik 130 dan SOFT 36 memberi judul ujung yang b
 └── Footer    Bagian dalam tutup kotak
 /racik        Pilih dasar, keju dan maksimal empat tambahan
 /menu/:slug   Pilihan ukuran, tambahan dan jumlah
+/akun         Akses lokal, profil dan alamat tersimpan
+/staf         Origin staf lokal, akses dan keanggotaan
 /checkout     Data diri → Pengiriman → Pembayaran
 /pesanan/:id  Bukti simulasi dan status
 *             404, termasuk slug atau bukti yang tidak tersedia
 ```
 
-Keranjang tersedia di semua halaman. Slug menu adalah `margherita`, `matah`, `pedas` dan `bianca`.
+Pada fase 2, ikon akun masuk ke deretan aksi desktop dan tautannya ke menu ponsel. Halaman akun mengikuti tata letak formulir checkout dengan satu kolom pada ponsel, dua kolom pada desktop. Foto Matah dan cap memakai aset lama. Framer Motion tetap menangani transisi rute dan tombol. Tidak ada animasi atau token baru. Staf memakai origin tersendiri. Pelanggan bisa memilih data profil dan alamat dari checkout tanpa kewajiban masuk bagi tamu. Bukti dan pembayaran tetap simulasi.
+
+Keranjang tersedia di semua halaman pelanggan. Slug menu adalah `margherita`, `matah`, `pedas` dan `bianca`.
 
 ### Bantuan dan pemulihan
 

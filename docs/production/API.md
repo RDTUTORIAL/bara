@@ -2,7 +2,15 @@
 
 [Rencana produksi](../superpowers/specs/2026-12-16-bara-production-design.md) · [ERD](DATA.md) · [Alur transaksi](TRANSACTIONS.md) · [Peluncuran](ROADMAP.md)
 
-Ini spesifikasi yang diusulkan untuk NestJS. Endpoint di bawah belum tersedia. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+Bagian akses sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+
+## Implementasi fase 2
+
+[OpenAPI akses](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
+
+- **Pelanggan.** Origin `http://127.0.0.1:5173`. Jalankan `GET /session` untuk memperoleh cookie `__Host-bara-shop` dan token CSRF. Aktor awal `GUEST`. Pendaftaran menerima email dan sandi, membalas 202. Verifikasi menerima token dan sandi pendaftaran. Login merotasi sesi menjadi `CUSTOMER`. Profil dan alamat diakses melalui `/me`. Alamat berisi `label`, `address` dan kode `zone`. Pengambilan kembali bukti tamu mengikuti implementasi pesanan fase 4.
+- **Staf.** Origin `http://127.0.0.1:5174`. Jalankan `GET /staff/session` untuk cookie `__Host-bara-staff` dan token CSRF. Aktor awal `ANONYMOUS`. `POST /staff/activations` menerima token undangan, sandi dan kode autentikator. Login, konfirmasi ulang dan logout ada di tabel bagian 3. Pemilik bisa membaca, mengundang dan memperbarui staf. Kirim nilai `version` di antara tanda kutip pada `If-Match` saat mengubah anggota. Peran valid adalah `KITCHEN`, `CASHIER`, `ADMIN` dan `OWNER`. Sesi yang dicabut ditolak pada akses berikutnya. Layar staf aktif memeriksa setiap 5 detik dan saat memperoleh fokus.
+- **Perlindungan lokal.** Batas JSON 16 KiB. Dalam satu menit per proses, maksimal 240 permintaan per IP. Operasi kredensial dan undangan dibatasi lagi per operasi, 30 per IP dan 10 per sesi serta per email jika dikirim. Kesalahan 429 menyertakan `Retry-After`. Data kontak dan token mentah tidak masuk log audit. Rujuk [panduan sesi OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) dan [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 ## 1. Aturan bersama
 

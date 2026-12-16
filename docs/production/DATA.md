@@ -4,6 +4,14 @@
 
 Model logis PostgreSQL untuk satu gerai. Nama kolom di bawah mengikat arti dan batas data. Penamaan Prisma, susunan migrasi dan pemetaan tipe final ditetapkan saat implementasi. Baca `||` sebagai satu, `o|` sebagai nol atau satu, `o{` sebagai nol atau lebih, dan `|{` sebagai satu atau lebih.
 
+## Akses yang sudah dimigrasikan
+
+[Migrasi fase 2](../../apps/api/prisma/migrations/20261216010000_access/migration.sql) menambah lima tabel akses tanpa mengubah data menu. Akun yang belum terverifikasi tidak dapat login. Hash sandi Argon2id memakai garam acak 16 byte, 19 MiB, dua iterasi dan satu jalur melalui [Node crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptoargon2algorithm-parameters-callback), mengikuti [panduan OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+
+Sesi dan token sekali pakai berasal dari 32 byte acak, disimpan sebagai hash SHA-256. Jenis token adalah `VERIFY`, `RESET` dan `INVITE`. Konsumsi mengunci pengguna dan memeriksa tenggat serta status di transaksi yang sama. Reset mencabut seluruh sesi akun. Lihat [rekomendasi pemulihan OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AES-256-GCM dan terikat ke email. Langkah waktu terakhir mencegah penggunaan ulang kode. Perubahan keanggotaan staf memakai kunci transaksi bersama, pemeriksaan pemilik terakhir dan versi. Trigger database menolak perubahan, penghapusan dan pengosongan log audit. Untuk peluncuran, pisahkan hak migrasi dan layanan, tetapkan retensi dan siapkan pemulihan faktor kedua serta kunci.
+
 ## 1. Pelanggan, katalog dan kapasitas
 
 ```mermaid
