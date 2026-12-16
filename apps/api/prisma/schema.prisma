@@ -461,7 +461,7 @@ model PaymentCase {
   resolvedBy    String?   @map("resolved_by")
   evidence      String?
 
-  @@unique([reference, transactionId, kind])
+  // Partial unique index payment_cases_open_key covers unresolved cases only.
   @@index([resolvedAt, createdAt])
   @@map("payment_cases")
 }

@@ -30,7 +30,7 @@ Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AE
 
 [Migrasi fase 5](../../apps/api/prisma/migrations/20261216040000_midtrans/migration.sql) menambah data sesi dan jadwal kerja ke `payments`. Tagihan fase 4 tetap tanpa referensi merchant. UUID sewa kerja membatasi penerapan hasil setelah pemulihan. Alamat Snap disimpan terenkripsi selama sesi terbuka. Referensi transaksi utama terikat ke pesanan yang sama lewat kunci asing gabungan.
 
-`payment_events` menyimpan sidik peristiwa dan pengenal minimum. `payment_attempts` menyimpan ID transaksi unik, kanal dan fakta hasil verifikasi IDR. `payment_cases` menampung selisih termasuk referensi tak dikenal. `refunds.attempt_id` unik. ID refund menjadi kunci permintaan tetap. Kuota `HELD` dan `COMMITTED` sama-sama dihitung. Pekerja tidak menahan kunci gerai selama panggilan jaringan.
+`payment_events` menyimpan sidik peristiwa dan pengenal minimum. `payment_attempts` menyimpan ID transaksi unik, kanal dan fakta hasil verifikasi IDR. `payment_cases` menampung selisih termasuk referensi tak dikenal. [Indeks unik parsial](../../apps/api/prisma/migrations/20261216043000_payment_case_history/migration.sql) membatasi kasus terbuka per referensi, transaksi dan jenis. Kasus baru tidak menimpa keputusan lama. `refunds.attempt_id` unik. ID refund menjadi kunci permintaan tetap. Kuota `HELD` dan `COMMITTED` sama-sama dihitung. Pekerja tidak menahan kunci gerai selama panggilan jaringan.
 
 ## 1. Pelanggan, katalog dan kapasitas
 

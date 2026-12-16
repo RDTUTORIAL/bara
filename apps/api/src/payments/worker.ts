@@ -6,7 +6,7 @@ import { CLOCK } from '../catalog/controller.js'
 import { Database } from '../database.js'
 import { lockInventory, expireOrders } from '../orders/inventory.js'
 import { Midtrans } from './midtrans.js'
-import { apply, verified, type Observation } from './verify.js'
+import { apply, settlementRank, verified, type Observation } from './verify.js'
 import { incident, review, transition } from './state.js'
 
 const minute = 60000
@@ -44,7 +44,7 @@ export class PaymentWorker {
           OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
         },
         orderBy: { nextCheckAt: 'asc' },
-        include: { attempts: true },
+        include: { attempts: true, order: { select: { createdAt: true } } },
       })
       if (!p?.reference) return null
       const events = await tx.paymentEvent.findMany({
@@ -98,7 +98,6 @@ export class PaymentWorker {
     const referenceMissing = missing
     missing = false
     for (const id of ids) if (!seen.has(id)) await check(id)
-    const retry = failed || missing
     missing = missing || referenceMissing
     const close: string[] = []
     const dispatch: Refund[] = []
@@ -108,10 +107,32 @@ export class PaymentWorker {
       const current = await tx.payment.findFirst({ where: { orderId: p.orderId, leaseId } })
       if (!current) return
       const where = { orderId: p.orderId }
+      // Resolve each event separately. An unrelated 404 must not starve new
+      // events or move a successfully verified attempt back to RETRY.
+      const results = { CHECKED: [] as string[], QUARANTINED: [] as string[], RETRY: [] as string[] }
+      for (const event of events) {
+        const id = event.transactionId
+        if (mismatches.includes(id ?? '')) results.QUARANTINED.push(event.fingerprint)
+        else if (id ? seen.has(id) : !referenceMissing && seen.size > 0)
+          results.CHECKED.push(event.fingerprint)
+        else results.RETRY.push(event.fingerprint)
+      }
+      for (const [result, fingerprints] of Object.entries(results)) {
+        if (fingerprints.length)
+          await tx.paymentEvent.updateMany({ where: { fingerprint: { in: fingerprints } }, data: { result } })
+      }
+      // This count, under the inventory lock, also includes notifications that
+      // arrived after we claimed the job, while GET Status was in flight.
+      const queued = await tx.paymentEvent.count({ where: { reference, result: 'QUEUED' } })
+      const retry = await tx.paymentEvent.count({ where: { reference, result: 'RETRY' } })
+      const moreAttempts = !!(queued || retry || failed || missing)
       if (current.sessionState === 'UNKNOWN') await incident(tx, reference, '', 'SESSION_UNKNOWN', now)
       for (const id of mismatches) await review(tx, current, id, 'MISMATCH', now)
-      for (const r of seen.values()) await apply(tx, p.orderId, r, now)
-      if (!failed && !mismatches.length) {
+      const ordered = [...seen.values()].sort(
+        (a, b) => settlementRank(a, p.order.createdAt, now) - settlementRank(b, p.order.createdAt, now),
+      )
+      for (const r of ordered) await apply(tx, p.orderId, r, now, moreAttempts)
+      if (!moreAttempts && !mismatches.length) {
         for (const r of seen.values()) {
           const refund = await prepareRefund(tx, p.orderId, r, now)
           if (refund) dispatch.push(refund)
@@ -119,7 +140,7 @@ export class PaymentWorker {
       }
       const latest = await tx.payment.findUniqueOrThrow({ where })
       const statuses = [...seen.values()].map((r) => r.transaction_status)
-      const complete = !failed && !missing && !mismatches.length && seen.size > 0
+      const complete = !moreAttempts && !mismatches.length && seen.size > 0
       if (
         latest.status === 'PENDING' &&
         complete &&
@@ -136,13 +157,6 @@ export class PaymentWorker {
       if (latest.status === 'CANCELLED' || latest.payBy <= now) {
         for (const r of seen.values()) if (r.transaction_status === 'pending') close.push(r.transaction_id)
       }
-      await tx.paymentEvent.updateMany({
-        where: { fingerprint: { in: events.map((e) => e.fingerprint) } },
-        data: {
-          result: retry ? 'RETRY' : mismatches.length ? 'QUARANTINED' : 'CHECKED',
-        },
-      })
-      const queued = await tx.paymentEvent.count({ where: { reference, result: 'QUEUED' } })
       const failures = failed || (missing && !seen.size) ? current.failures + 1 : 0
       if (failures === 5 && (failed || current.status !== 'PENDING'))
         await incident(tx, reference, '', 'STATUS_UNAVAILABLE', now)
@@ -154,13 +168,11 @@ export class PaymentWorker {
         if (r.sentAt && now.getTime() - r.sentAt.getTime() > 10 * minute)
           await incident(tx, reference, r.attemptId, 'REFUND_UNKNOWN', now)
       const delay =
-        pending || close.length || unconfirmed.length
+        pending || close.length || unconfirmed.length || latest.status === 'REVIEW'
           ? minute
           : failures
             ? Math.min(2 ** Math.min(failures, 10), 720) * minute
-            : latest.status === 'REFUND_PENDING' ||
-                latest.status === 'REVIEW' ||
-                latest.status === 'CANCELLED'
+            : latest.status === 'REFUND_PENDING' || latest.status === 'CANCELLED'
               ? minute * 5
               : minute * 1440
       const nextCheckAt = queued

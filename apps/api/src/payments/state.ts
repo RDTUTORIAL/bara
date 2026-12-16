@@ -3,11 +3,9 @@ type Tx = Prisma.TransactionClient
 
 export const grace = 300000
 export async function incident(tx: Tx, reference: string, transactionId: string, kind: string, now: Date) {
-  const key = { reference, transactionId, kind }
-  await tx.paymentCase.upsert({
-    where: { reference_transactionId_kind: key },
-    create: { ...key, createdAt: now },
-    update: { resolvedAt: null, resolvedBy: null, evidence: null },
+  await tx.paymentCase.createMany({
+    data: [{ reference, transactionId, kind, createdAt: now }],
+    skipDuplicates: true,
   })
 }
 

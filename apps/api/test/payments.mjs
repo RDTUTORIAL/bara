@@ -17,6 +17,7 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
   const calls = [],
     statuses = new Map()
   let lose = false
+  let duringStatus
   const transport = async (url, options) => {
     assert.ok(
       url.startsWith('https://app.sandbox.midtrans.com/') ||
@@ -35,6 +36,11 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
     }
     if (url.endsWith('/refund')) throw new Error('lost after send')
     const current = statuses.get(url.split('/').at(-2))
+    if (duringStatus && url.endsWith('/' + duringStatus.reference + '/status')) {
+      const f = duringStatus.run
+      duringStatus = undefined
+      await f()
+    }
     if (current) return Response.json(current)
     return Response.json({ status_code: '404' }, { status: 404 })
   }
@@ -330,6 +336,142 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
         key(),
       )
     })
+    const resolve = (issue, status = 200) =>
+      owner.call(
+        'POST',
+        cases + '/' + issue.id + '/resolutions',
+        { decision: 'REVERSED', evidence: 'BANK-7890' },
+        status,
+        key(),
+      )
+    const findCase = async (id) =>
+      (await owner.call('GET', cases, undefined, 200)).value.items.find(
+        (i) => i.transactionId === id && i.kind === 'REVERSAL',
+      )
+    await t.test(
+      'full proof after partial refund settles the reviewed obligation without sending again',
+      async () => {
+        const issue = await findCase(primary.transaction_id)
+        await resolve(issue, 409)
+        await notify(set({ ...primary, transaction_status: 'refund', refund_amount: primary.gross_amount }))
+        await tick()
+        await resolve(issue)
+        assert.equal((await read(first)).paymentStatus, 'REFUNDED')
+        assert.equal((await lookup(primary.transaction_id)).state, 'CONFIRMED')
+        assert.equal(await findCase(primary.transaction_id), undefined)
+        assert.equal(calls.filter((c) => c.url.endsWith('/refund')).length, 1)
+      },
+    )
+    buyer = client(base)
+    await buyer.begin()
+    const currentPaid = (o) => record(o, { settlement_time: '2026-12-16 16:45:00' })
+    await t.test('same chargeback does not reopen a resolved case or erase its evidence', async () => {
+      const o = await started(),
+        r = set(currentPaid(o))
+      await notify(r)
+      await tick()
+      await notify(set({ ...r, transaction_status: 'chargeback' }))
+      await tick()
+      const issue = await findCase(r.transaction_id)
+      await resolve(issue)
+      const version = (await read(o)).version
+      await db.payment.update({ where: { orderId: o.id }, data: { nextCheckAt: now() } })
+      await tick()
+      assert.equal((await read(o)).version, version)
+      assert.equal(
+        (await db.paymentCase.findUniqueOrThrow({ where: { id: issue.id } })).evidence,
+        'BANK-7890',
+      )
+      assert.equal(await findCase(r.transaction_id), undefined)
+      assert.equal(await held(o), 'RELEASED')
+      await notify(set({ ...r, transaction_status: 'partial_chargeback' }))
+      await tick()
+      assert.notEqual((await findCase(r.transaction_id)).id, issue.id)
+      assert.equal(
+        (await db.paymentCase.findUniqueOrThrow({ where: { id: issue.id } })).evidence,
+        'BANK-7890',
+      )
+    })
+    await t.test(
+      'a ninth queued attempt can fund the order before the first batch releases capacity',
+      async () => {
+        const o = await started()
+        for (let j = 0; j < 8; j++) {
+          const r = set(record(o, { transaction_status: 'expire' }))
+          await notify(r)
+          await db.paymentEvent.updateMany({
+            where: { transactionId: r.transaction_id },
+            data: { receivedAt: new Date(now().getTime() - 1000) },
+          })
+        }
+        const paid = currentPaid(o)
+        statuses.set(paid.transaction_id, paid)
+        await notify(paid)
+        await tick()
+        assert.equal((await read(o)).paymentStatus, 'PAID')
+        assert.equal(await held(o), 'COMMITTED')
+      },
+    )
+    await t.test(
+      'a webhook during GET is included before closing, 404 only retries the missing attempt',
+      async () => {
+        const o = await started(),
+          expired = set(record(o, { transaction_status: 'expire' }))
+        await notify(expired)
+        const paid = currentPaid(o)
+        statuses.set(paid.transaction_id, paid)
+        duringStatus = { reference: o.number, run: () => notify(paid) }
+        await tick()
+        assert.equal((await read(o)).paymentStatus, 'PAID')
+        const other = await started()
+        const missing = record(other),
+          good = set(currentPaid(other))
+        await notify(good)
+        await notify(missing)
+        await tick()
+        assert.equal(
+          (await db.paymentEvent.findFirstOrThrow({ where: { transactionId: good.transaction_id } })).result,
+          'CHECKED',
+        )
+        assert.equal(
+          (await db.paymentEvent.findFirstOrThrow({ where: { transactionId: missing.transaction_id } }))
+            .result,
+          'RETRY',
+        )
+      },
+    )
+    await t.test('on-time settlement takes priority over a late result from the reference', async () => {
+      const o = await started()
+      const good = record(o, { settlement_time: '2026-12-16 16:59:00' })
+      const late = set(record(o, { settlement_time: '2026-12-16 17:00:30' }))
+      statuses.set(good.transaction_id, good)
+      await notify(good)
+      clock.set('18:01')
+      await tick()
+      assert.equal((await read(o)).paymentStatus, 'PAID')
+      assert.equal((await lookup(late.transaction_id)).reason, 'OVERPAYMENT')
+      assert.equal(
+        (await db.payment.findUniqueOrThrow({ where: { orderId: o.id } })).primaryId,
+        good.transaction_id,
+      )
+    })
+    await t.test(
+      'pending charges expire at the provider and definitive failure releases the hold',
+      async () => {
+        const o = await started()
+        const r = set(record(o, { transaction_status: 'pending' }))
+        clock.set('18:16')
+        await tick()
+        assert.ok(calls.some((c) => c.url.endsWith('/' + r.transaction_id + '/expire')))
+        assert.equal(await held(o), 'HELD')
+        await notify(set({ ...r, transaction_status: 'expire' }))
+        await tick()
+        const result = await read(o)
+        assert.equal(result.paymentStatus, 'EXPIRED')
+        assert.equal(await held(o), 'RELEASED')
+        assert.equal(result.fulfillmentStatus, 'CANCELLED')
+      },
+    )
   } finally {
     clock.set('17:21')
     await app.close()

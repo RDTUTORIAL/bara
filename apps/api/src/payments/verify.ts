@@ -46,7 +46,21 @@ function paidTime(value: string | undefined) {
   return time
 }
 
-export async function apply(tx: Tx, orderId: string, r: Observation, now: Date) {
+// Provider reference order does not establish which attempt actually paid first.
+export function settlementRank(r: Observation, createdAt: Date, now: Date) {
+  const time = paidTime(r.settlement_time)
+  if (
+    r.transaction_status !== 'settlement' ||
+    (r.fraud_status && r.fraud_status !== 'accept') ||
+    !['qris', 'bank_transfer'].includes(r.payment_type) ||
+    !time ||
+    time > now ||
+    time.getTime() < Math.floor(createdAt.getTime() / 1000) * 1000
+  )
+    return Infinity
+  return time.getTime()
+}
+export async function apply(tx: Tx, orderId: string, r: Observation, now: Date, moreAttempts: boolean) {
   const p = await tx.payment.findUniqueOrThrow({ where: { orderId }, include: { order: true } })
   const { transaction_id: id, transaction_status: status, payment_type: channel } = r
   const old = await tx.paymentAttempt.findUnique({ where: { id }, include: { refund: true } })
@@ -70,6 +84,14 @@ export async function apply(tx: Tx, orderId: string, r: Observation, now: Date) 
     update: data,
   })
   if (fullRefund && old?.refund?.state === 'CONFIRMED') return
+  if (
+    old?.status === data.status &&
+    ['refund', 'chargeback'].includes(data.status) &&
+    (await tx.paymentCase.findFirst({
+      where: { reference: p.reference!, transactionId: id, kind: 'REVERSAL', resolvedAt: { not: null } },
+    }))
+  )
+    return
   if (fullRefund && old?.refund?.state === 'SUBMITTED' && old.refund.approvedBy)
     return confirmRefund(tx, orderId, old.refund, now, 'MIDTRANS-' + id)
   if (
@@ -103,6 +125,7 @@ export async function apply(tx: Tx, orderId: string, r: Observation, now: Date) 
   ) {
     return transition(tx, orderId, now, 'PAYMENT_VERIFIED', 'PAID', 'AWAITING_ACCEPTANCE', id)
   }
+  if (!extra && p.status === 'PENDING' && moreAttempts) return
   const reason = extra
     ? 'OVERPAYMENT'
     : p.order.fulfillmentStatus === 'CANCELLED' || expired || validTime

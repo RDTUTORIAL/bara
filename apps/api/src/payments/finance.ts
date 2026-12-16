@@ -205,6 +205,28 @@ export class Finance {
             })))
         )
           return blocked()
+      } else if (
+        p &&
+        body.decision === 'REVERSED' &&
+        issue.kind === 'REVERSAL' &&
+        p.merchantId === this.gateway.merchant &&
+        (await tx.refund.findFirst({ where: { attemptId: issue.transactionId, state: 'REVIEW' } }))
+      ) {
+        // A disputed refund can subsequently become a full refund externally.
+        // Never send money here. Require proof for this exact transaction.
+        const a = await tx.paymentAttempt.findFirst({
+          where: { id: issue.transactionId, orderId: p.orderId },
+          include: { refund: true },
+        })
+        if (
+          !a?.refund ||
+          a.status !== 'refund' ||
+          a.amount !== p.amount ||
+          a.verifiedAt < issue.createdAt ||
+          now.getTime() - a.verifiedAt.getTime() > minute
+        )
+          return blocked()
+        await confirmRefund(tx, p.orderId, a.refund, now, body.evidence, actor)
       } else {
         const a = p?.primary
         if (
