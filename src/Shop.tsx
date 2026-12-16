@@ -152,10 +152,9 @@ export function Detail() {
 }
 
 const steps = ['Data diri', 'Pengiriman', localAccess ? 'Penawaran' : 'Pembayaran']
-function actionLabel(step: number, pending: boolean, approved: boolean) {
+function actionLabel(step: number, pending: boolean) {
   if (pending) return 'Memeriksa…'
-  if (approved) return 'Disetujui'
-  if (step === 3) return localAccess ? 'Setujui total' : 'Buat pesanan'
+  if (step === 3) return 'Buat pesanan'
   return localAccess && step === 2 ? 'Cek harga' : 'Lanjut'
 }
 
@@ -231,8 +230,8 @@ export function Checkout() {
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
-  const offer = useOffer(items, delivery, zone, step, data.time, move)
-  const { quote } = offer
+  const offer = useOffer(items, delivery, zone, step, data, move)
+  const { quote, purchase } = offer
   useEffect(() => {
     if (!useSavedProfile) return
     let open = true
@@ -276,6 +275,37 @@ export function Checkout() {
       stop()
     }
   }, [useSavedProfile])
+  if (purchase.state) {
+    const checking = purchase.state === 'checking' || purchase.state === 'saving'
+    return (
+      <div className="shop wrap empty" aria-live="polite">
+        <Seal className="w-24 text-ember" />
+        <h1 className="page-title">
+          {checking
+            ? 'Memeriksa pesanan…'
+            : purchase.state === 'missing'
+              ? 'Pesanan belum ditemukan'
+              : 'Hasil pesanan belum pasti'}
+        </h1>
+        {!checking && (
+          <>
+            <p>Keranjangmu masih tersimpan. Periksa lagi sebelum memesan ulang.</p>
+            <button type="button" className="button" onClick={() => void purchase.recover()}>
+              Periksa pesanan
+            </button>
+            {purchase.state === 'missing' && (
+              <button type="button" className="back" onClick={() => purchase.resume(quote?.id)}>
+                Kembali ke checkout
+              </button>
+            )}
+            <Link className="back" to="/pesanan">
+              Riwayat pesanan
+            </Link>
+          </>
+        )}
+      </div>
+    )
+  }
   if (!items.length && !submitting)
     return (
       <div className="shop wrap empty">
@@ -530,11 +560,7 @@ export function Checkout() {
                   <small>{delivery ? 'Total termasuk ongkir' : 'Total · Ambil sendiri gratis'}</small>
                   <strong data-quote-total>{rupiah(quote.total)}</strong>
                 </div>
-                {offer.approved ? (
-                  <p role="status">Total disetujui. Belum ada pesanan atau tagihan.</p>
-                ) : (
-                  <p>Berlaku sampai {wita(quote.expiresAt)} WITA. Stok belum ditahan.</p>
-                )}
+                <p>Berlaku sampai {wita(quote.expiresAt)} WITA. Stok belum ditahan.</p>
               </div>
             )
           ) : (
@@ -562,7 +588,9 @@ export function Checkout() {
           )}
           <p className="desc my-5">
             {localAccess
-              ? 'Hanya pemeriksaan harga. Pesanan dan pembayaran belum dibuka.'
+              ? step === 3
+                ? 'Pesanan uji akan disimpan. Stok ditahan 15 menit. Pembayaran belum aktif.'
+                : 'Gunakan data contoh. Pesanan uji tidak ditagih atau diantar.'
               : 'Ini pesanan latihan. Pakai data contoh, ya. Kami tidak akan menagih atau mengantar pizza.'}
           </p>
           {offer.message && (
@@ -576,11 +604,8 @@ export function Checkout() {
                 <Icon name="arrow" size={18} className="rotate-180" /> Kembali
               </button>
             )}
-            <Button
-              type="submit"
-              disabled={submitting || offer.pending || offer.approved || (step === 2 && !!offer.issue)}
-            >
-              {actionLabel(step, offer.pending, offer.approved)}
+            <Button type="submit" disabled={submitting || offer.pending || (step === 2 && !!offer.issue)}>
+              {actionLabel(step, offer.pending)}
               <Icon name="arrow" />
             </Button>
           </div>

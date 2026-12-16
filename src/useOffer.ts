@@ -1,9 +1,10 @@
+import { usePurchase } from './usePurchase'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Input, Output } from '../apps/api/src/access/contracts'
 import { AccessError, localAccess, request } from './access'
 import { useMenu, refreshMenu, windowLabel } from './Menu'
-import { times, type Line } from './order'
+import { times, type Details, type Line } from './order'
 
 export type Quote = Output<'quote'>
 function choices(items: Line[]): Input<'quote'>['items'] {
@@ -21,9 +22,11 @@ export function useOffer(
   delivery: boolean,
   zone: string,
   step: number,
-  time: string,
+  data: Details,
   move: (n: number) => void,
 ) {
+  const purchase = usePurchase()
+  const { time } = data
   const { area, store, hours, available } = useMenu()
   const code = delivery ? area(zone)?.code : undefined
   const missing = delivery && !code
@@ -40,13 +43,11 @@ export function useOffer(
     : times.map((id) => ({ id, label: id }))
   const [quote, setQuote] = useState<Quote>()
   const [pending, setPending] = useState(false)
-  const [approved, setApproved] = useState(false)
   const [message, setMessage] = useState('')
   const attempt = useRef(0)
   const input = JSON.stringify([items, delivery, code, time])
   useEffect(() => {
     setMessage('')
-    setApproved(false)
     setQuote(undefined)
     setPending(false)
     if (localAccess && step === 3) move(2)
@@ -59,7 +60,6 @@ export function useOffer(
     setQuote(undefined)
     setPending(false)
     setMessage('')
-    setApproved(false)
     move(n)
   }
   function issue() {
@@ -74,7 +74,7 @@ export function useOffer(
     return 'Belum ada waktu tersedia hari ini.'
   }
   async function submit() {
-    if (pending || approved) return
+    if (pending || purchase.state) return
     const ticket = ++attempt.current
     setPending(true)
     setMessage('')
@@ -85,8 +85,7 @@ export function useOffer(
       let notice = ''
       if (step === 3 && quote) {
         try {
-          await request('confirmQuote', undefined, session, quote.id)
-          if (ticket === attempt.current) setApproved(true)
+          await purchase.place(session, quote.id, data)
           return
         } catch (e) {
           if (!(e instanceof AccessError) || !['PRICE_CHANGED', 'QUOTE_EXPIRED'].includes(e.code)) throw e
@@ -130,7 +129,7 @@ export function useOffer(
     issue: issue(),
     message,
     pending,
-    approved,
+    purchase,
     submit,
     back,
     retry: () => {

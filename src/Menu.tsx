@@ -1,3 +1,4 @@
+import { Routes, useMatch } from 'react-router-dom'
 import { createContext, useContext, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { Output } from '../apps/api/src/access/contracts'
@@ -102,8 +103,16 @@ export function refreshMenu() {
   return client.invalidateQueries({ queryKey: ['menu'] })
 }
 
-function LiveMenu({ children }: { children: ReactNode }) {
+type MenuProps = { children: ReactNode; ordersRoute: ReactNode }
+function LiveMenu({ children, ordersRoute }: MenuProps) {
+  const readingOrder = useMatch('/pesanan/:id?')
   const result = useQuery({ queryKey: ['menu'], queryFn: readMenu })
+  if (readingOrder && result.isError && !result.data)
+    return (
+      <main id="utama">
+        <Routes>{ordersRoute}</Routes>
+      </main>
+    )
   if (!result.data)
     return (
       <main className="shop wrap empty">
@@ -128,10 +137,10 @@ function LiveMenu({ children }: { children: ReactNode }) {
   )
 }
 
-export function MenuProvider({ children }: { children: ReactNode }) {
+export function MenuProvider({ children, ordersRoute }: MenuProps) {
   return (
     <QueryClientProvider client={client}>
-      {localAccess ? <LiveMenu>{children}</LiveMenu> : children}
+      {localAccess ? <LiveMenu ordersRoute={ordersRoute}>{children}</LiveMenu> : children}
     </QueryClientProvider>
   )
 }

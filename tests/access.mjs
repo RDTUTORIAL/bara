@@ -28,7 +28,7 @@ export async function accessBrowser(t, base, db, config) {
   ctx.on('page', (page) => {
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(msg.text())
+      if (msg.type() === 'error') errors.push(msg.text() + ' ' + msg.location().url.split('?')[0])
     })
   })
   const page = await ctx.newPage()
@@ -183,7 +183,7 @@ export async function accessBrowser(t, base, db, config) {
   buyer.on('pageerror', (error) => errors.push(error.message))
   buyer.on('console', (msg) => {
     if (msg.type() === 'error' && !/Failed to load resource: .*status of (409|503) /.test(msg.text()))
-      errors.push(msg.text())
+      errors.push(msg.text() + ' ' + msg.location().url.split('?')[0])
   })
   await buyer.goto(config.shopOrigin + '/menu/margherita')
   await buyer.locator('[data-add]').click()
@@ -214,12 +214,87 @@ export async function accessBrowser(t, base, db, config) {
     if (process.env.BARA_CAPTURES)
       await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/quote' + width + '.png', fullPage: true })
   }
-  await next.click()
-  await buyer.getByText(/Total disetujui/).waitFor()
-  assert.equal(await buyer.evaluate(() => sessionStorage.getItem('bara-receipt')), null)
+  // Commit the order but lose the response, then refresh before any manual retry.
+  let committed
+  await buyer.route(
+    '**/api/v1/orders',
+    async (route) => {
+      const response = await route.fetch()
+      committed = await response.json()
+      await route.fulfill({
+        response,
+        status: 503,
+        json: { code: 'UNAVAILABLE', message: 'Koneksi terputus.' },
+      })
+    },
+    { times: 1 },
+  )
+  await buyer.getByRole('button', { name: 'Buat pesanan' }).click()
+  await buyer.getByText(/Hasil pesanan belum pasti/).waitFor()
   assert.equal(await buyer.evaluate(() => JSON.parse(localStorage.getItem('bara-cart-v1')).length), 1)
+  assert.doesNotMatch(
+    await buyer.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+    /Wayan|081234567890|Jalan Raya/,
+  )
   await buyer.reload()
-  await buyer.locator('[name=name]').waitFor()
+  await buyer.waitForURL('**/pesanan/' + committed.id)
+  await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
+  assert.equal(await db.order.count(), 1)
+  assert.equal(await buyer.evaluate(() => sessionStorage.getItem('bara-receipt')), null)
+  assert.equal(await buyer.evaluate(() => JSON.parse(localStorage.getItem('bara-cart-v1')).length), 0)
+  await buyer.reload()
+  await buyer.getByText(committed.number, { exact: true }).waitFor()
+  await buyer.getByRole('button', { name: 'Buat tautan baca' }).click()
+  const link = buyer.getByLabel('Tautan sekali pakai')
+  await link.waitFor()
+  for (const width of [360, 768, 1024, 1440, 1920]) {
+    await buyer.setViewportSize({ width, height: 820 })
+    assert.ok(await buyer.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (process.env.BARA_CAPTURES)
+      await buyer.screenshot({
+        path: process.env.BARA_CAPTURES + '/receipt' + width + '.png',
+        fullPage: true,
+      })
+  }
+  const reader = await browser.newPage({ viewport: { width: 360, height: 820 }, reducedMotion: 'reduce' })
+  reader.setDefaultTimeout(9000)
+  reader.on('pageerror', (error) => errors.push(error.message))
+  const href = await link.inputValue()
+  await reader.route('**/api/v1/catalog', (route) =>
+    route.fulfill({
+      status: 503,
+      headers: {
+        'Access-Control-Allow-Origin': config.shopOrigin,
+        'Access-Control-Allow-Credentials': 'true',
+      },
+      json: { message: 'Menu belum tersedia.' },
+    }),
+  )
+  await reader.goto(href)
+  await reader.waitForURL('**/pesanan/' + committed.id)
+  assert.equal(new URL(reader.url()).hash, '')
+  await reader.getByText('Hanya baca', { exact: true }).waitFor()
+  assert.doesNotMatch(
+    await reader.locator('main').innerText(),
+    /Wayan|Jalan Raya|Batalkan pesanan|Buat tautan/,
+  )
+  assert.ok(
+    !(await reader.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).includes(
+      href.split('=')[1],
+    ),
+  )
+  await reader.close()
+  await buyer.getByRole('button', { name: 'Batalkan pesanan' }).click()
+  await buyer.getByRole('button', { name: 'Ya, batalkan' }).press('Enter')
+  await buyer.getByRole('heading', { name: 'Pesanan dibatalkan' }).waitFor()
+  await buyer.setViewportSize({ width: 360, height: 820 })
+  await buyer.getByRole('link', { name: 'Semua pesanan' }).click()
+  await buyer.getByRole('link', { name: new RegExp(committed.number) }).waitFor()
+  await buyer.locator('main article').waitFor({ state: 'detached' })
+  if (process.env.BARA_CAPTURES)
+    await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/history360.png', fullPage: true })
+  await buyer.goto(config.shopOrigin + '/menu/margherita')
+  await buyer.locator('[data-add]').click()
   await page.locator('details[open] [name=active]').uncheck()
   const save = page.waitForResponse(
     (response) =>
@@ -279,11 +354,23 @@ export async function accessBrowser(t, base, db, config) {
   await buyer.keyboard.press('Escape')
   await buyer.locator('[name=time]').waitFor()
   assert.equal(await total.count(), 0)
+  await buyer.locator('[name=time]').selectOption('ASAP')
+  await next.click()
+  await buyer.getByText(/Berlaku sampai/).waitFor()
+  await next.click()
+  await buyer.waitForURL('**/pesanan/*')
+  await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
+  assert.match(await buyer.locator('main').innerText(), /Keju ganda/)
+  assert.match(await buyer.locator('main').innerText(), /214[.]000/)
+  assert.equal(await db.order.count(), 2)
   await buyer.close()
   await page.bringToFront()
   const second = await ctx.newPage()
   await second.goto(config.staffOrigin + '/staf')
   await second.getByRole('heading', { name: 'Pemilik', exact: true }).waitFor()
+  // Revoke after both tabs have actually loaded their protected resources.
+  await second.getByText('Jam dan kuota hari ini', { exact: true }).waitFor()
+  await second.locator('.access-list summary').filter({ hasText: owner }).waitFor()
   await db.session.updateMany({ where: { staff: true }, data: { revokedAt: new Date() } })
   await Promise.all(
     [page, second].map(async (tab) => {

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Seal } from './brand'
 import { Button } from './motion'
-import { request, useAccess, useLetter, type Access, type Address, type Profile } from './access'
+import { staffSite, request, useAccess, useLetter, type Access, type Address, type Profile } from './access'
 
 export function AccessLayout({
   title,
@@ -23,6 +23,11 @@ export function AccessLayout({
       <div className="access-intro">
         <h1 className="page-title">{title}</h1>
         {intro && <p>{intro}</p>}
+        {!staffSite && (
+          <Link className="back mt-3" to="/pesanan">
+            Riwayat pesanan →
+          </Link>
+        )}
         {!signedIn && (
           <div className="access-art" aria-hidden="true">
             <img src="/img/small/pizza-matah.webp" width="640" height="640" alt="" />

@@ -4,6 +4,20 @@ import { endpoints } from './accessRoutes'
 
 export const localAccess = location.hostname === '127.0.0.1' && import.meta.env.DEV
 export const staffSite = localAccess && import.meta.env.MODE === 'staff'
+function readGuestLink() {
+  if (!localAccess || staffSite || location.pathname !== '/pesanan' || !location.hash.startsWith('#akses='))
+    return
+  const token = location.hash.slice(7)
+  history.replaceState(history.state, '', location.pathname + location.search)
+  return token
+}
+// Strip the fragment before the menu or the lazy page loads.
+let firstLink = readGuestLink()
+export function takeGuestLink() {
+  const token = readGuestLink() ?? firstLink
+  firstLink = undefined
+  return token
+}
 const changes =
   localAccess && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bara-access') : null
 
@@ -46,10 +60,14 @@ export class AccessError extends Error {
     message: string,
     readonly code = '',
     readonly field = '',
+    readonly status = 0,
   ) {
     super(message)
   }
 }
+
+export const requestKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
 
 export async function request<K extends Operation>(
   operation: K,
@@ -57,6 +75,7 @@ export async function request<K extends Operation>(
   session?: Session,
   id?: string,
   version?: number,
+  key?: string,
 ): Promise<Output<K>> {
   const [method, pattern] = endpoints[operation]
   const url =
@@ -74,12 +93,14 @@ export async function request<K extends Operation>(
     headers: {
       ...(method !== 'GET' && data !== undefined && { 'Content-Type': 'application/json' }),
       ...(session && method !== 'GET' && { 'X-CSRF-Token': session.csrfToken }),
+      ...(key && { 'Idempotency-Key': key }),
       ...(version && { 'If-Match': '"' + version + '"' }),
     },
     body: method === 'GET' ? undefined : JSON.stringify(data),
   })
   const result = response.status === 204 ? undefined : await response.json()
-  if (!response.ok) throw new AccessError(result.message, result.code, result.fields?.[0]?.path)
+  if (!response.ok || (response.status === 202 && key))
+    throw new AccessError(result.message, result.code, result.fields?.[0]?.path, response.status)
   if (
     ['login', 'logout', 'recover', 'verify', 'staffLogin', 'staffLogout', 'activate', 'changeStaff'].includes(
       operation,

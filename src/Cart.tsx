@@ -1,3 +1,4 @@
+import { localAccess } from './access'
 import { useMenu } from './Menu'
 import { useReducedMotion } from './preference'
 import { Thumbnail } from './Composition'
@@ -6,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import {
   add,
+  subtractOrdered,
   keyOf,
   maxQuantity,
   lineName,
@@ -30,6 +32,7 @@ const CartContext = createContext<{
   open: boolean
   show: (open: boolean) => void
   put: (item: Line, source?: HTMLElement | null) => void
+  complete: (lines: Line[]) => void
   clear: () => void
 }>(null!)
 export const useCart = () => useContext(CartContext)
@@ -89,6 +92,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setZone,
         delivery,
         setDelivery,
+        complete: (lines) => {
+          setItems((current) => subtractOrdered(current, lines))
+          show(false)
+        },
         clear: () => {
           setItems([])
           setDelivery(true)
@@ -269,6 +276,11 @@ function Drawer({ update }: { update: (item: Line, qty: number) => void }) {
             <Icon name="close" />
           </button>
         </div>
+        {localAccess && (
+          <button type="button" className="back self-start mb-0" onClick={() => go('/pesanan')}>
+            Riwayat pesanan →
+          </button>
+        )}
         {!items.length ? (
           <div className="empty">
             <Seal className="w-32 text-ember -rotate-12" />

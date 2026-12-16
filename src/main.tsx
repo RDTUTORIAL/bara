@@ -18,8 +18,20 @@ import { nav } from './nav'
 import { localAccess, staffSite } from './access'
 import './access.css'
 
+const Orders = lazy(() => import('./Orders'))
 const Account = lazy(() => import('./Account'))
 const Staff = lazy(() => import('./Staff'))
+
+const ordersRoute = (
+  <Route
+    path="/pesanan/:id?"
+    element={
+      <Suspense fallback={<p role="status">Membuka pesanan…</p>}>
+        <Orders />
+      </Suspense>
+    }
+  />
+)
 
 function Header() {
   const { items, open, show } = useCart()
@@ -148,7 +160,7 @@ function App() {
                 />
               )}
               <Route path="/checkout" element={<Checkout key={location.search} />} />
-              {!localAccess && <Route path="/pesanan/:id" element={<Confirmation />} />}
+              {localAccess ? ordersRoute : <Route path="/pesanan/:id" element={<Confirmation />} />}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </motion.div>
@@ -179,7 +191,7 @@ createRoot(document.getElementById('root')!).render(
           <Staff />
         </Suspense>
       ) : (
-        <MenuProvider>
+        <MenuProvider ordersRoute={ordersRoute}>
           <App />
         </MenuProvider>
       )}

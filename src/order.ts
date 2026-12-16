@@ -165,6 +165,14 @@ export function unit(item: Line) {
     toppings(item).reduce((sum, t) => sum + t.price, 0)
   )
 }
+export function subtractOrdered(cart: Line[], confirmed: Line[]) {
+  const counts = new Map(confirmed.map((item) => [keyOf(item), item.qty]))
+  return cart.flatMap((item) => {
+    const qty = item.qty - (counts.get(keyOf(item)) ?? 0)
+    return qty > 0 ? [{ ...item, qty }] : []
+  })
+}
+
 export function add(cart: Line[], item: Line) {
   const key = keyOf(item)
   const current = cart.find((l) => keyOf(l) === key)

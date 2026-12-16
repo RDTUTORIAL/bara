@@ -56,3 +56,13 @@ test('customer data and delivery requirements are validated at their own step', 
   assert.ok(validate(3, data).payment)
   assert.deepEqual(validate(3, { ...data, payment: 'QRIS' }), {})
 })
+
+test('a receipt removes only confirmed quantities including matching recipes', async () => {
+  const { custom, subtractOrdered } = await import('../src/order.ts')
+  const recipe = custom({ base: 'tomato', cheese: 'normal', toppings: ['basil', 'salami'] })
+  const other = line('matah', true)
+  const cart = [line('matah', false, [], 3), other, recipe]
+  const ordered = [line('matah'), recipe]
+  assert.deepEqual(subtractOrdered(cart, ordered), [line('matah', false, [], 2), other])
+  assert.equal(cart[0].qty, 3)
+})
