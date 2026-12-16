@@ -1,7 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
   importFileExtension = "js"
 }
 
@@ -10,12 +10,81 @@ datasource db {
 }
 
 model StoreSettings {
-  id            Int     @id @default(1)
-  timeZone      String  @default("Asia/Makassar") @map("time_zone")
-  opensAtMinute Int     @map("opens_at_minute")
-  closesAtMinute Int    @map("closes_at_minute")
-  paused        Boolean @default(true)
-  version       Int     @default(1)
+  id             Int     @id @default(1)
+  timeZone       String  @default("Asia/Makassar") @map("time_zone")
+  opensAtMinute  Int     @map("opens_at_minute")
+  closesAtMinute Int     @map("closes_at_minute")
+  paused         Boolean @default(true)
+  version        Int     @default(1)
 
   @@map("store_settings")
+}
+
+model Product {
+  slug        String          @id
+  name        String
+  ingredients String
+  filters     String[]
+  origins     String[]
+  image       String
+  active      Boolean         @default(true)
+  version     Int             @default(1)
+  variants    Variant[]
+  options     ProductOption[]
+
+  @@map("products")
+}
+
+model Variant {
+  productSlug String  @map("product_slug")
+  sizeCm      Int     @map("size_cm")
+  price       Int
+  product     Product @relation(fields: [productSlug], references: [slug], onDelete: Restrict)
+
+  @@id([productSlug, sizeCm])
+  @@map("variants")
+}
+
+enum OptionKind {
+  extra
+  base
+  cheese
+  topping
+}
+
+model Option {
+  kind     OptionKind
+  code     String
+  name     String
+  image    String?
+  products ProductOption[]
+
+  @@id([kind, code])
+  @@map("options")
+}
+
+model ProductOption {
+  productSlug String     @map("product_slug")
+  kind        OptionKind
+  code        String
+  price       Int
+  available   Boolean    @default(true)
+  product     Product    @relation(fields: [productSlug], references: [slug], onDelete: Restrict)
+  option      Option     @relation(fields: [kind, code], references: [kind, code], onDelete: Restrict)
+
+  @@id([productSlug, kind, code])
+  @@index([kind, code])
+  @@map("product_options")
+}
+
+model DeliveryZone {
+  code       String  @id
+  name       String
+  fee        Int
+  minMinutes Int     @map("min_minutes")
+  maxMinutes Int     @map("max_minutes")
+  active     Boolean @default(true)
+  version    Int     @default(1)
+
+  @@map("delivery_zones")
 }

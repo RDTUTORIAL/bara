@@ -10,6 +10,11 @@
   "scripts": {
     "build:api": "npm run build -w @bara/api",
     "start:api": "npm start -w @bara/api",
+    "db:up": "node infrastructure/db.mjs up",
+    "db:down": "node infrastructure/db.mjs down",
+    "db:migrate": "npm run db:migrate -w @bara/api",
+    "db:seed": "npm run db:seed -w @bara/api",
+    "db:setup": "npm run db:up && npm run db:migrate && npm run db:seed",
     "test:api": "npm test -w @bara/api",
     "test:integration": "npm run test:integration -w @bara/api",
     "typecheck": "tsc --noEmit && npm run typecheck -w @bara/api",
