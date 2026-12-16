@@ -125,6 +125,9 @@ export default function Account() {
   }
   return (
     <AccessLayout title={title} access={access} intro={intro}>
+      {letter && session?.actor.role === 'CUSTOMER' && (
+        <p>Melanjutkan akan mengakhiri sesi akun yang sedang terbuka di browser ini.</p>
+      )}
       <form key={mode} className="fields" onSubmit={submit(access, send)}>
         {!letter && (
           <label>

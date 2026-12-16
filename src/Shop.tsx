@@ -1,4 +1,4 @@
-import { localAccess, request, type Address } from './access'
+import { localAccess, request, watchSession, type Address } from './access'
 import { useReducedMotion } from './preference'
 import { Thumbnail } from './Composition'
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
@@ -207,7 +207,7 @@ export function Checkout() {
   useEffect(() => {
     if (!useSavedProfile) return
     let open = true
-    let owner: string | undefined
+    let previousToken: string | undefined
     const forget = () => {
       if (!open) return
       setSaved([])
@@ -215,33 +215,36 @@ export function Checkout() {
       setStep(1)
       setAccountNote('Data akun tidak tersedia. Kamu tetap bisa mengisi formulir sebagai tamu.')
     }
-    async function check() {
+    const stop = watchSession(async () => {
+      if (!open) return
       try {
-        const { actor } = await request('session', undefined)
+        const { actor, csrfToken } = await request('session', undefined)
         if (!open) return
-        if (owner && actor.id !== owner) {
+        if (actor.role !== 'CUSTOMER' || (previousToken && csrfToken !== previousToken)) {
           forget()
           open = false
-        } else if (!owner && actor.role === 'CUSTOMER') {
-          owner = actor.id
-          const [info, list] = await Promise.all([request('me', undefined), request('addresses', undefined)])
-          if (!open) return
-          setData((old) => ({ ...old, name: old.name || info.name, phone: old.phone || info.phone }))
-          setSaved(list.items)
-        } else if (!owner) {
-          forget()
-          open = false
+          return
         }
+        if (previousToken) return
+        previousToken = csrfToken
+        const [info, list] = await Promise.all([request('me', undefined), request('addresses', undefined)])
+        const confirmed = await request('session', undefined)
+        if (!open) return
+        if (confirmed.csrfToken !== previousToken) {
+          forget()
+          open = false
+          return
+        }
+        setData((old) => ({ ...old, name: old.name || info.name, phone: old.phone || info.phone }))
+        setSaved(list.items)
       } catch {
         forget()
         open = false
       }
-    }
-    void check()
-    window.addEventListener('focus', check)
+    })
     return () => {
       open = false
-      window.removeEventListener('focus', check)
+      stop()
     }
   }, [useSavedProfile])
   if (!items.length && !submitting)

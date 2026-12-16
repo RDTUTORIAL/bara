@@ -90,7 +90,42 @@ export async function accessBrowser(t, base, db, config) {
   await page.locator('form button[type=submit]').click()
   await page.locator('[name=saved]').selectOption({ label: 'Rumah' })
   assert.equal(await page.locator('[name=address]').inputValue(), 'Jalan Raya Canggu 15')
+  await page.locator('[data-cart]').click()
+  await button('Checkout')
+  await page.waitForURL('**/checkout')
+  await page.locator('[name=name]').waitFor()
+  assert.equal(await page.locator('[name=saved]').count(), 0)
+  assert.equal(await page.locator('[name=phone]').inputValue(), '')
+  await page.goto(config.shopOrigin + '/checkout?akun=1')
+  await page.waitForFunction(() => document.querySelector('[name=name]')?.value === 'Made')
+  await db.session.updateMany({ where: { staff: false }, data: { revokedAt: new Date() } })
+  await page.waitForFunction(() => document.querySelector('[name=name]')?.value === '')
+  assert.equal(await page.locator('[name=phone]').inputValue(), '')
   await page.goto(config.shopOrigin + '/akun')
+  await heading('Masuk ke BARA')
+  await fill('email', email)
+  await fill('password', password)
+  await button('Masuk')
+  await heading('Akun saya')
+  const other = await browser.newPage({ reducedMotion: 'reduce' })
+  other.setDefaultTimeout(8000)
+  await other.goto(config.shopOrigin + '/akun')
+  await other.getByRole('button', { name: 'Buat akun' }).click()
+  await other.locator('[name=email]').fill('second@example.org')
+  await other.locator('[name=password]').fill(password)
+  await other.getByRole('button', { name: 'Daftar' }).click()
+  await other.getByText(/Cek kotak surat/).waitFor()
+  await other.close()
+  await page.bringToFront()
+  await page.goto(letter(config.mailDir, 'second@example.org', 'verify').url)
+  await heading('Verifikasi email')
+  await fill('password', password)
+  await button('Verifikasi')
+  await heading('Masuk ke BARA')
+  assert.equal(await page.getByText(email).count(), 0)
+  await fill('email', email)
+  await fill('password', password)
+  await button('Masuk')
   await button('Keluar')
   await heading('Masuk ke BARA')
   await button('Lupa sandi?')
@@ -124,9 +159,30 @@ export async function accessBrowser(t, base, db, config) {
       await tab.getByRole('heading', { name: 'Masuk staf' }).waitFor()
     }),
   )
+  await delayedStaffCheck(await ctx.newPage(), config.staffOrigin)
   assert.deepEqual(errors, [])
   assert.equal(
     await page.evaluate(() => Object.keys(localStorage).some((k) => /session|token|password/i.test(k))),
     false,
   )
+}
+
+// A slow connection must not leave an old staff role visible indefinitely.
+export async function delayedStaffCheck(page, origin) {
+  let calls = 0
+  await page.route('**/api/v1/staff/session', async (route) => {
+    const loggedIn = ++calls === 1
+    if (!loggedIn) await new Promise((resolve) => setTimeout(resolve, 5600))
+    await route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' },
+      json: {
+        actor: { role: loggedIn ? 'CASHIER' : 'ANONYMOUS' },
+        csrfToken: loggedIn ? 'test-only-session' : 'replacement',
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      },
+    })
+  })
+  await page.goto(origin + '/staf')
+  await page.getByRole('heading', { name: 'Kasir' }).waitFor({ timeout: 5000 })
+  await page.getByRole('heading', { name: 'Masuk staf' }).waitFor({ timeout: 13000 })
 }

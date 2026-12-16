@@ -146,7 +146,7 @@ function App() {
                   }
                 />
               )}
-              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/checkout" element={<Checkout key={location.search} />} />
               <Route path="/pesanan/:id" element={<Confirmation />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -35,6 +35,13 @@ export async function consume(tx: Prisma.TransactionClient, token: string, kind:
   return user
 }
 
+async function endPresentingLogin(tx: Prisma.TransactionClient, req: AccessRequest) {
+  const id = req.current.userId
+  if (!id) return
+  await revoke(tx, req.current.id)
+  await audit(tx, req.requestId, 'LOGOUT', id, undefined, 'ACCOUNT_LINK')
+}
+
 @Controller('api/v1')
 @UseFilters(AccessErrors)
 @UseInterceptors(AccessBoundary)
@@ -48,6 +55,7 @@ export class Accounts {
 
   @Endpoint('register')
   async register(@Body() { email, password }: Input<'register'>) {
+    const deadline = Date.now() + 150
     const passwordHash = await hashPassword(password)
     const token = await this.db.$transaction(async tx => {
       const row = await tx.user.upsert({
@@ -59,8 +67,7 @@ export class Accounts {
       })
       if (result.count) return issueToken(tx, row.id, 'VERIFY')
     })
-    if (token) await deliver(this.config, email, 'verify', token)
-    return ok
+    return this.sendLetter(email, 'verify', token, deadline)
   }
 
   @Endpoint('verify')
@@ -69,6 +76,7 @@ export class Accounts {
       const user = await consume(tx, token, 'VERIFY')
       if (user.role !== 'CUSTOMER' || user.verifiedAt || !await matches(password, user.passwordHash)) badToken()
       await tx.user.update({ where: { id: user.id }, data: { verifiedAt: new Date() } })
+      await endPresentingLogin(tx, req)
       await audit(tx, req.requestId, 'VERIFIED', user.id)
     })
     return ok
@@ -83,7 +91,16 @@ export class Accounts {
       await lockUser(tx, user.id)
       return issueToken(tx, user.id, 'RESET')
     })
-    if (token) await deliver(this.config, email, 'reset', token)
+    return this.sendLetter(email, 'reset', token, deadline)
+  }
+
+  private async sendLetter(email: string, kind: 'verify' | 'reset', token: string | undefined, deadline: number) {
+    // A broken local inbox must not reveal which addresses have accounts.
+    try {
+      if (token) await deliver(this.config, email, kind, token)
+    } catch {
+      console.error('BARA gagal menyimpan surat lokal. Periksa izin direktori kotak surat.')
+    }
     await delay(Math.max(0, deadline - Date.now()))
     return ok
   }
@@ -96,6 +113,7 @@ export class Accounts {
       if (user.role !== 'CUSTOMER' || !user.verifiedAt) badToken()
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } })
       await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
+      if (user.id !== req.current.userId) await endPresentingLogin(tx, req)
       await audit(tx, req.requestId, 'PASSWORD_RESET', user.id)
     })
     return ok

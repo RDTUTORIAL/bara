@@ -118,7 +118,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config))
     return
   }
-  await buyerTests(t, base, db, config.mailDir)
+  await buyerTests(t, base, db, config)
   await staffTests(t, base, db, config)
   compose('stop', 'db')
   await probe('live', 200)

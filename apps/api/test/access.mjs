@@ -48,7 +48,8 @@ export function letter(dir, email, kind) {
   return { ...msg, token: new URLSearchParams(url.hash.slice(1)).get(kind) }
 }
 
-export async function buyerTests(t, base, db, mail) {
+export async function buyerTests(t, base, db, config) {
+  const mail = config.mailDir
   const a = client(base)
   const b = client(base)
   const email = 'test@example.org'
@@ -113,6 +114,34 @@ export async function buyerTests(t, base, db, mail) {
     await b.call('DELETE', '/sessions/current', undefined, 204)
     await b.call('GET', '/me', undefined, 401, { cookie: previous })
     assert.equal((await b.begin()).value.actor.role, 'GUEST')
+  })
+  await t.test('using another account’s letter ends any presenting login', async () => {
+    const presenter = client(base)
+    const other = 'third@example.org'
+    await presenter.begin()
+    await presenter.call('POST', '/sessions', credentials, 200)
+    const token = await register(b, other)
+    await presenter.call('POST', '/account-verifications', { token, password }, 200)
+    const afterVerify = await presenter.call('GET', '/me', undefined, null)
+    await presenter.begin()
+    await presenter.call('POST', '/sessions', credentials, 200)
+    await b.call('POST', '/password-resets', { email: other }, 202)
+    const reset = letter(mail, other, 'reset')
+    await presenter.call('POST', '/password-resets/confirm', { token: reset.token, password }, 200)
+    const afterReset = await presenter.call('GET', '/me', undefined, null)
+    assert.deepEqual([afterVerify.status, afterReset.status], [401, 401])
+  })
+  await t.test('unwritable inbox cannot disclose membership', async () => {
+    config.mailDir = mail + '/' + readdirSync(mail)[0]
+    try {
+      const request = email => b.call('POST', '/password-resets', { email }, null)
+      const known = await request(email)
+      const absent = await request('nobody@example.org')
+      assert.deepEqual([known.status, absent.status], [202, 202])
+      assert.deepEqual(known.value, absent.value)
+    } finally {
+      config.mailDir = mail
+    }
   })
   await t.test('reset is opaque, expires, single use and revokes every old session', async () => {
     await b.call('POST', '/sessions', credentials, 200)

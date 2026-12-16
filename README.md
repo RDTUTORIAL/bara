@@ -54,7 +54,7 @@ Jika sebelumnya memakai fase 1, hentikan API lama, ulangi `npm install` dan `npm
 1. Buka [Akun saya](http://127.0.0.1:5173/akun) lewat ikon orang atau navigasi ponsel. Gunakan data uji. Pilih **Buat akun** dan masukkan email serta sandi 15–128 karakter.
 2. Jalankan `npm run mail:local` di terminal interaktif. Buka tautan verifikasi terbaru dan masukkan kembali sandi pendaftaran. Tautan berlaku 24 jam. Jika kedaluwarsa, daftar lagi dengan email yang sama. Akun yang sudah terverifikasi tidak akan ditimpa.
 3. Masuk, simpan profil dan alamat. Tambahkan pizza lalu pilih **Gunakan data akun** dan **Pakai data di checkout**. Pada tahap pengiriman pilih alamat tersimpan. Untuk memesan sebagai tamu, isi formulir checkout langsung tanpa membuka akun.
-4. Gunakan **Lupa sandi?** untuk mencoba pemulihan. Tautan terakhir berlaku 15 menit. Setelah berhasil, semua sesi akun tersebut berakhir.
+4. Gunakan **Lupa sandi?** untuk mencoba pemulihan. Tautan terakhir berlaku 15 menit. Setelah berhasil, semua sesi akun tersebut berakhir. Menyelesaikan verifikasi atau reset juga mengakhiri sesi pelanggan lain yang sedang terbuka di browser yang sama.
 
 ### Pemilik dan staf
 
@@ -72,7 +72,7 @@ Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau meng
 ### Batas lingkungan lokal
 
 - Pakai host `127.0.0.1` dan port web 5173 serta staf 5174. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
-- `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia dan kunci penyiapan undangan. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Sebelum staging, ganti kotak lokal dengan pengiriman terverifikasi dan pisahkan penyiapan faktor kedua dari kanal email.
+- `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia dan kunci penyiapan undangan. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Jika surat pelanggan tidak muncul, periksa izin folder di terminal API. Respons web tetap sama saat pengiriman gagal agar status pendaftaran tidak terungkap. Sebelum staging, ganti kotak lokal dengan pengiriman terverifikasi dan pisahkan penyiapan faktor kedua dari kanal email.
 - Lihat [kontrak akses](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
 
 ## Pengujian

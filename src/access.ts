@@ -4,6 +4,38 @@ import { endpoints } from './accessRoutes'
 
 export const localAccess = location.hostname === '127.0.0.1' && import.meta.env.DEV
 export const staffSite = localAccess && import.meta.env.MODE === 'staff'
+const changes =
+  localAccess && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bara-access') : null
+
+// A slow check must be allowed to finish or time out before the next tick.
+export function watchSession(check: () => Promise<void>, interval = 5000) {
+  let pending = false
+  let stopped = false
+  async function tick() {
+    if (pending || stopped || document.hidden) return
+    pending = true
+    try {
+      await check()
+    } finally {
+      pending = false
+    }
+  }
+  void tick()
+  const timer = window.setInterval(tick, interval)
+  changes?.addEventListener('message', tick)
+  window.addEventListener('focus', tick)
+  window.addEventListener('pageshow', tick)
+  document.addEventListener('visibilitychange', tick)
+  return () => {
+    stopped = true
+    clearInterval(timer)
+    changes?.removeEventListener('message', tick)
+    window.removeEventListener('focus', tick)
+    window.removeEventListener('pageshow', tick)
+    document.removeEventListener('visibilitychange', tick)
+  }
+}
+
 export type Session = Output<'session'>
 export type Profile = Output<'me'>
 export type Address = Output<'addAddress'>
@@ -47,6 +79,13 @@ export async function request<K extends Operation>(
   })
   const result = response.status === 204 ? undefined : await response.json()
   if (!response.ok) throw new AccessError(result.message, result.code, result.fields?.[0]?.path)
+  if (
+    ['login', 'logout', 'recover', 'verify', 'staffLogin', 'staffLogout', 'activate', 'changeStaff'].includes(
+      operation,
+    )
+  ) {
+    changes?.postMessage('refresh')
+  }
   return result
 }
 
@@ -71,18 +110,10 @@ export function useAccess() {
     }
   }, [])
   useEffect(() => {
-    void refresh()
-    const focus = () => {
-      if (!document.hidden) void refresh()
-    }
-    window.addEventListener('focus', focus)
-    window.addEventListener('pageshow', focus)
-    const timer = window.setInterval(focus, staffSite ? 5000 : 30000)
+    const stop = watchSession(refresh, staffSite ? 5000 : 30000)
     return () => {
       revision.current++
-      clearInterval(timer)
-      window.removeEventListener('focus', focus)
-      window.removeEventListener('pageshow', focus)
+      stop()
     }
   }, [refresh])
 
