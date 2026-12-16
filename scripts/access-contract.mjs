@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
+import { requestKey } from '../apps/api/dist/access/order-contracts.js'
 import { routes, failure } from '../apps/api/dist/access/contracts.js'
 
 function json(schema) {
@@ -22,7 +23,7 @@ for (const [name, route] of Object.entries(routes)) {
     if (path.includes(':' + key))
       parameters.push({ name: key, in: 'path', required: true, schema: { type: 'string' } })
   }
-  if (method === 'GET' && input) {
+  if (name === 'slots') {
     const modes = json(input)['application/json'].schema.oneOf
     parameters.push(
       {
@@ -40,6 +41,19 @@ for (const [name, route] of Object.entries(routes)) {
       },
     )
   }
+  if (name === 'orders') {
+    const fields = json(input)['application/json'].schema.properties
+    for (const [name, schema] of Object.entries(fields))
+      parameters.push({ name, in: 'query', required: false, schema })
+  }
+  const repeatable = name === 'createOrder' || name === 'cancelOrder'
+  if (repeatable)
+    parameters.push({
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: true,
+      schema: json(requestKey)['application/json'].schema,
+    })
   if (method !== 'GET')
     parameters.push({ name: 'X-CSRF-Token', in: 'header', required: true, schema: { type: 'string' } })
   if ((method === 'PATCH' && path.startsWith('/staff/')) || method === 'PUT')
@@ -55,7 +69,18 @@ for (const [name, route] of Object.entries(routes)) {
     security: bootstrap || route.public ? [] : [{ [scope]: [] }],
     ...(input && method !== 'GET' && { requestBody: { required: true, content: json(input) } }),
     responses: {
-      [status]: { description: 'Berhasil', ...(output && { content: json(output) }) },
+      [status]: {
+        description: 'Berhasil',
+        ...(output && { content: json(output) }),
+        ...(name === 'createOrder' && { headers: { Location: { schema: { type: 'string' } } } }),
+      },
+      ...(repeatable && {
+        202: {
+          description: 'Sedang diproses',
+          headers: { 'Retry-After': { schema: { type: 'integer' } } },
+          content: json(failure),
+        },
+      }),
       default: { $ref: '#/components/responses/Error' },
     },
   }
@@ -64,7 +89,7 @@ for (const [name, route] of Object.entries(routes)) {
 client.push('} as const', '')
 const doc = {
   openapi: '3.1.0',
-  info: { title: 'BARA · Akses dan menu lokal', version: '1.1.0' },
+  info: { title: 'BARA · Akses, menu dan pesanan lokal', version: '1.2.0' },
   servers: [{ url: '/api/v1' }],
   paths,
   components: {

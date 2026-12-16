@@ -131,7 +131,13 @@ export class Accounts {
       if (!valid) badLogin()
       await revoke(tx, req.current.id)
       await audit(tx, req.requestId, 'LOGIN', user.id)
-      return newSession(tx, false, user.id)
+      const next = await newSession(tx, false, user.id)
+      if (!req.current.userId) {
+        await tx.guestAccess.updateMany({
+          where: { sessionId: req.current.id }, data: { sessionId: next.current.id },
+        })
+      }
+      return next
     })
     return attach(req, session)
   }

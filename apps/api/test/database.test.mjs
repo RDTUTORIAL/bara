@@ -1,3 +1,4 @@
+import { historyTests } from './history.mjs'
 import { staffTests } from './staff.mjs'
 import { buyerTests } from './access.mjs'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -44,7 +45,8 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   t.after(() => rmSync(config.mailDir, { recursive: true, force: true }))
   let time='17:01'
   const clock = { set(value) { time=value } }
-  const app = await createApp(config, () => new Date('2026-12-16T'+time+':00+08:00'))
+  const now = () => new Date('2026-12-16T'+time+':00+08:00')
+  const app = await createApp(config, now)
   const db = new Database(config.databaseUrl)
   t.after(async () => {
     await app.close()
@@ -124,6 +126,14 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   }
   await buyerTests(t, base, db, config)
   await staffTests(t, base, db, config, clock)
+  // Use a fresh API process boundary after the suite that deliberately exhausts login limits.
+  const fresh = await createApp(config, now)
+  try {
+    await fresh.listen(0, '127.0.0.1')
+    await historyTests(t, await fresh.getUrl(), db, clock)
+  } finally {
+    await fresh.close()
+  }
   compose('stop', 'db')
   await probe('live', 200)
   await probe('ready', 503)

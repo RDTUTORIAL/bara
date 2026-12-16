@@ -1,11 +1,13 @@
-import { Body, Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Inject, Param, Query, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import type { Prisma } from '../generated/prisma/client.js'
 import { Database } from '../database.js'
 import { CLOCK } from '../catalog/controller.js'
 import type { Input } from '../access/contracts.js'
-import { digest } from '../access/credentials.js'
-import { requestKey } from '../access/order-contracts.js'
+import { digest, randomToken } from '../access/credentials.js'
+import { requestKey, orderQuery } from '../access/order-contracts.js'
 import {
+  badToken,
+  denied,
   AccessBoundary,
   AccessErrors,
   type AccessRequest,
@@ -16,7 +18,7 @@ import {
 } from '../access/http.js'
 import { create, normalize } from './create.js'
 import { closeOrder, expireOrders, lockInventory } from './inventory.js'
-import { receipt, visible } from './receipt.js'
+import { overview, summary, receipt, visible } from './receipt.js'
 type Tx = Prisma.TransactionClient
 
 async function lockSession(tx: Tx, sessionId: string) {
@@ -41,6 +43,91 @@ export class Orders {
     @Inject(CLOCK) private now: () => Date,
   ) {}
 
+  @Endpoint('orders')
+  async list(@Req() req: AccessRequest, @Query() query: unknown) {
+    const parsed = orderQuery.safeParse(query)
+    if (!parsed.success) return fail(400, 'INVALID_INPUT', 'Periksa filter pesanan.')
+    const { limit, cursor, quoteId } = parsed.data
+    const take = Number(limit ?? 20)
+    await expireOrders(this.db, this.now())
+    return this.db.$transaction(
+      async (tx) => {
+        const scope = visible(req.current, Boolean(quoteId))
+        const after = cursor
+          ? await tx.order.findFirst({
+              where: { id: cursor, ...scope, quoteId },
+              select: { id: true, createdAt: true },
+            })
+          : null
+        if (cursor && !after) return missing()
+        const rows = await tx.order.findMany({
+          where: {
+            quoteId,
+            AND: [
+              scope,
+              ...(after
+                ? [
+                    {
+                      OR: [
+                        { createdAt: { lt: after.createdAt } },
+                        { createdAt: after.createdAt, id: { lt: after.id } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: take + 1,
+          include: overview,
+        })
+        return {
+          items: rows.slice(0, take).map(summary),
+          nextCursor: rows.length > take ? rows[take - 1].id : null,
+        }
+      },
+      { isolationLevel: 'RepeatableRead' },
+    )
+  }
+
+  @Endpoint('shareOrder')
+  share(@Req() req: AccessRequest, @Param('id') orderId: string) {
+    return this.db.$transaction(async (tx) => {
+      await lockSession(tx, req.current.id)
+      const original = await tx.guestAccess.findFirst({
+        where: { sessionId: req.current.id, orderId, readOnly: false, order: { userId: null } },
+      })
+      if (!original) return missing()
+      const token = randomToken()
+      const expiresAt = new Date(this.now().getTime() + 600000)
+      const data = { tokenHash: digest(token), expiresAt, consumedAt: null }
+      await tx.accessLink.upsert({ where: { orderId }, create: { orderId, ...data }, update: data })
+      return { token, expiresAt: expiresAt.toISOString() }
+    })
+  }
+
+  @Endpoint('guestAccess')
+  redeem(@Req() req: AccessRequest, @Body() { token }: Input<'guestAccess'>) {
+    if (req.current.userId) return denied()
+    return this.db.$transaction(async (tx) => {
+      const sessionId = req.current.id
+      await lockSession(tx, sessionId)
+      const now = this.now()
+      const [link] = await tx.accessLink.updateManyAndReturn({
+        where: { tokenHash: digest(token), expiresAt: { gt: now }, consumedAt: null },
+        data: { consumedAt: now },
+        select: { orderId: true },
+      })
+      if (!link) return badToken()
+      const { orderId } = link
+      await tx.guestAccess.upsert({
+        where: { sessionId_orderId: { sessionId, orderId } },
+        create: { sessionId, orderId, readOnly: true },
+        update: {},
+      })
+      return { id: orderId }
+    })
+  }
   @Endpoint('order')
   async get(@Req() req: AccessRequest, @Param('id') id: string) {
     await expireOrders(this.db, this.now())

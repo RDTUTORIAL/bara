@@ -65,7 +65,37 @@ const receipt = summary.extend({
     }),
   ),
 })
+export const orderQuery = z.strictObject({
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]\d?|100)$/)
+    .optional(),
+  cursor: z.uuid().optional(),
+  quoteId: z.uuid().optional(),
+})
 export const orderRoutes = {
+  orders: {
+    method: 'GET',
+    path: '/orders',
+    status: 200,
+    input: orderQuery,
+    output: z.strictObject({ items: z.array(summary), nextCursor: z.uuid().nullable() }),
+  },
+  shareOrder: {
+    method: 'POST',
+    path: '/orders/:id/access-links',
+    status: 201,
+    limited: true,
+    output: z.strictObject({ token, expiresAt: z.iso.datetime() }),
+  },
+  guestAccess: {
+    method: 'POST',
+    path: '/guest-access',
+    status: 200,
+    limited: true,
+    input: z.strictObject({ token }),
+    output: z.strictObject({ id: z.uuid() }),
+  },
   createOrder: { method: 'POST', path: '/orders', status: 201, input: create, output: receipt },
   order: { method: 'GET', path: '/orders/:id', status: 200, output: receipt },
   cancelOrder: {
