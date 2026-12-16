@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { readConfig } from '../apps/api/src/config.ts'
 
@@ -23,6 +23,10 @@ if (import.meta.main) {
     const local = template.replace('<LOCAL_PASSWORD>', randomBytes(24).toString('hex'))
     writeFileSync(envPath, local, { flag: 'wx', mode: 0o600 })
     console.log('Konfigurasi lokal dibuat di apps/api/.env.')
+  }
+  // Upgrade the phase-one file in place without changing the existing database password.
+  if (command === 'up' && !/^BARA_FACTOR_KEY=/m.test(readFileSync(envPath, 'utf8'))) {
+    appendFileSync(envPath, '\nBARA_FACTOR_KEY=' + randomBytes(32).toString('hex') + '\n')
   }
   process.loadEnvFile(envPath)
   const config = readConfig(process.env)

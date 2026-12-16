@@ -1,3 +1,5 @@
+import { Accounts } from './access/accounts.js'
+import { CONFIG, accessHttp } from './access/http.js'
 import { Controller, Get, Header, Inject, Module, ServiceUnavailableException } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { Config } from './config.js'
@@ -18,7 +20,7 @@ class HealthController {
   async ready() {
     try {
       // A reachable server with no BARA schema is not ready yet.
-      await this.db.storeSettings.findFirst({ select: { id: true } })
+      await this.db.$queryRaw`SELECT 1 FROM store_settings, sessions LIMIT 0`
       return { status: 'ok' }
     } catch {
       throw new ServiceUnavailableException({ status: 'unavailable' })
@@ -26,12 +28,14 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController] })
+@Module({ controllers: [HealthController, Accounts] })
 class AppModule {}
 
-export function createApp(config: Config) {
-  return NestFactory.create({
+export async function createApp(config: Config) {
+  const app = await NestFactory.create({
     module: AppModule,
-    providers: [{ provide: Database, useFactory: () => new Database(config.databaseUrl) }],
-  }, { logger: false, abortOnError: false })
+    providers: [{ provide: CONFIG, useValue: config }, { provide: Database, useFactory: () => new Database(config.databaseUrl) }],
+  }, { logger: false, abortOnError: false, bodyParser: false })
+  accessHttp(app, config)
+  return app
 }
