@@ -1,20 +1,58 @@
 # BARA
 
-Situs demo pizza kayu bakar di Canggu. Beranda memuat empat pizza, peracik di /racik, cerita pembuatan, peta bahan dan lokasi. Pemesanan, pembayaran dan pelacakan berlangsung di peramban sebagai simulasi.
+Situs pizza kayu bakar di Canggu. Fase 1 menambahkan API lokal NestJS dan katalog PostgreSQL. Website masih memakai data demo. Pemesanan, pembayaran dan pelacakan tetap berupa simulasi di browser.
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 22.13+ dan npm. Versi yang dipakai untuk verifikasi adalah Node.js 26.8.2.
+Gunakan Node.js 24.11+ pada seri 24 atau Node.js 26 dan npm. Jalankan semua perintah dari root proyek. Web dapat berjalan sendiri tanpa Docker.
 
 ```sh
 npm install
 npm run dev
 ```
 
-## Pengujian
+## API dan PostgreSQL lokal
+
+Pastikan Docker dengan Compose v2 atau lebih baru aktif. Setelah instalasi npm, buka terminal kedua.
 
 ```sh
+npm run db:setup
+npm run start:api
+```
+
+`db:setup` menjalankan PostgreSQL 17 di `127.0.0.1:54329`, menerapkan migrasi Prisma, membangun API dan mengisi data contoh. Saat pertama dijalankan, skrip membuat `apps/api/.env` dari [templat](apps/api/.env.example) dengan sandi acak. File ini diabaikan Git. Simpan bersama volume lokal. Mengganti sandi di file saja tidak mengubah sandi di volume yang sudah ada.
+
+Konfigurasi API hanya mengizinkan lingkungan `development` dengan database `bara` atau `test` dengan `bara_test`, host `127.0.0.1`, pengguna `bara` dan `PAYMENTS_MODE=disabled`. Biarkan variabel tersebut serta `DATABASE_URL` dari proyek lain tidak aktif di terminal. Jika port bentrok, ganti `API_PORT` atau port pada URL lokal di `apps/api/.env`, kemudian jalankan kembali dua perintah di atas.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| [Proses API](http://127.0.0.1:3000/health/live) | HTTP 200 selama proses melayani permintaan |
+| [Kesiapan database](http://127.0.0.1:3000/health/ready) | HTTP 200 bila API dapat membaca tabel pengaturan gerai. HTTP 503 bila koneksi atau migrasi belum siap. |
+
+Gerai dimulai dalam keadaan dijeda. Seed mengambil empat menu, racikan, varian, pilihan dan enam zona dari [data demo](src/order.ts). Mengulanginya menambahkan baris yang belum ada dan mempertahankan harga yang diubah. Belum ada endpoint publik untuk katalog, akun atau transaksi.
+
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run db:up` | Nyalakan kembali database, tunggu sampai sehat |
+| `npm run db:down` | Hentikan database tanpa menghapus volume |
+| `npm run db:migrate` | Terapkan migrasi tertunda |
+| `npm run db:seed` | Bangun API dan isi data lokal secara atomik |
+| `npm run build:api` | Hasilkan Prisma Client dan kompilasi API setelah perubahan |
+
+Untuk berhenti, tekan Ctrl+C di terminal API dan web, lalu jalankan `npm run db:down`. Untuk mengecek pemulihan, biarkan API hidup saat menjalankan `db:down` dan `db:up`. Kesiapan harus kembali dari 503 ke 200 tanpa restart API.
+
+Lihat [peta jalan produksi](docs/production/ROADMAP.md) untuk batas setiap fase. Skema lokal menggunakan [Prisma dengan NestJS](https://docs.nestjs.com/recipes/prisma) dan [seed eksplisit](https://www.prisma.io/docs/orm/prisma-migrate/workflows/seeding). Lockfile membatasi dependensi `effect` milik `@prisma/config` karena [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw). Tinjau kembali saat memperbarui Prisma.
+
+## Pengujian
+
+Gunakan `npm ci` untuk instalasi bersih dengan lockfile. Tes integrasi membutuhkan Docker serta Compose dengan opsi `--wait`. Tes membuat proyek Compose dengan nama, kredensial, port dan volume sementara sendiri. Hanya volume tes itu yang dihapus saat selesai.
+
+```sh
+npm run typecheck
 npm test
+npm run test:api
+npm run test:integration
+npm audit --audit-level=high
 npm run build
 npm run preview -- --host 127.0.0.1
 ```

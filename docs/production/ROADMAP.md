@@ -2,7 +2,7 @@
 
 [Rancangan utama](../superpowers/specs/2026-12-16-bara-production-design.md) · [Transaksi](TRANSACTIONS.md) · [ERD](DATA.md) · [Kontrak API](API.md)
 
-**Posisi saat ini — fase 0.** Daftar ini adalah rencana kerja. Kotak hanya ditandai setelah ada bukti uji. Persetujuan rancangan membuka pengembangan lokal. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
+**Fase 1 · Fondasi lokal.** Lihat [cara menjalankan dan menguji](../../README.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout web tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
 
 ## 1. Urutan dan syarat kelulusan
 
@@ -24,11 +24,18 @@
 
 Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama, API baru dan database lokal tanpa layanan berbayar.
 
-- [ ] **1A · Rekam kondisi awal.** Pastikan sumber kerja berada di checkout yang memuat seluruh web, pengujian dan dokumen. Saat ditinjau, root tidak memiliki `.git` dan `bara-web.git` merupakan repositori bare terpisah dengan isi berbeda. Identifikasi sumber dan cabang untuk rilis, simpan salinan aman, dan buat titik pemulihan sebelum migrasi. Jangan memasukkan salinan bare atau berkas tugas berisi data pribadi ke paket deploy.
-- [ ] **1B · Uji dahulu.** Catat hasil `npm test`, `npm run build` dan alur browser demo. Siapkan tes integrasi yang mengharapkan `GET /health/live` memberi 200 dan `GET /health/ready` memberi 503 ketika PostgreSQL tidak tersedia, 200 setelah siap. Tes harus gagal sebelum fungsi tersedia.
-- [ ] **1C · Siapkan dasar.** Pakai npm workspaces dan pertahankan perintah root. Tempatkan API di `apps/api`, migrasi Prisma di `apps/api/prisma` dan konfigurasi Docker lokal di `infrastructure`. Uji versi Node yang kompatibel untuk seluruh workspace. Sediakan contoh nama variabel tanpa nilai rahasia. Log dan health check tidak memuat string koneksi.
-- [ ] **1D · Buktikan migrasi.** Mulai dari konfigurasi gerai, katalog, opsi dan zona. Masukkan contoh data lokal memakai slug dan kode stabil. Uji constraint, pengisian berulang dan perilaku saat konfigurasi hilang. Server harus menolak pembukaan transaksi bila mode atau kredensial salah.
-- [ ] **1E · Buktikan integrasi.** CI menjalankan instalasi bersih, pemeriksaan tipe, unit, integrasi PostgreSQL nyata sementara dan build. Hasil untuk ditinjau berupa panduan memulai, bukti migrasi kosong dan pengulangan, respons health check dan uji regresi web. Fase ini belum membutuhkan Midtrans, VPS publik atau domain final.
+- [x] **1A · Rekam kondisi awal.** Pastikan sumber kerja berada di checkout yang memuat seluruh web, pengujian dan dokumen. Pada pemeriksaan awal, root tidak memiliki `.git` dan `bara-web.git` merupakan repositori bare terpisah dengan isi berbeda. Identifikasi sumber dan cabang untuk rilis, simpan salinan aman, dan buat titik pemulihan sebelum migrasi. Jangan memasukkan salinan bare atau berkas tugas berisi data pribadi ke paket deploy.
+- [x] **1B · Uji dahulu.** Catat hasil `npm test`, `npm run build` dan alur browser demo. Siapkan tes integrasi yang mengharapkan `GET /health/live` memberi 200 dan `GET /health/ready` memberi 503 ketika PostgreSQL tidak tersedia, 200 setelah siap. Tes harus gagal sebelum fungsi tersedia.
+- [x] **1C · Siapkan dasar.** Pakai npm workspaces dan pertahankan perintah root. Tempatkan API di `apps/api`, migrasi Prisma di `apps/api/prisma` dan konfigurasi Docker lokal di `infrastructure`. Uji versi Node yang kompatibel untuk seluruh workspace. Sediakan contoh nama variabel tanpa nilai rahasia. Log dan health check tidak memuat string koneksi.
+- [x] **1D · Buktikan migrasi.** Mulai dari konfigurasi gerai, katalog, opsi dan zona. Masukkan contoh data lokal memakai slug dan kode stabil. Uji constraint, pengisian berulang dan perilaku saat konfigurasi hilang. Server harus menolak pembukaan transaksi bila mode atau kredensial salah.
+- [x] **1E · Buktikan integrasi.** CI menjalankan instalasi bersih, pemeriksaan tipe, unit, integrasi PostgreSQL nyata sementara dan build. Hasil untuk ditinjau berupa panduan memulai, bukti migrasi kosong dan pengulangan, respons health check dan uji regresi web. Fase ini belum membutuhkan Midtrans, VPS publik atau domain final.
+
+### Bukti fase 1 pada 16 Desember 2026
+
+- Kondisi demo awal lulus 8 tes, build dan alur Chromium. Riwayat lokal dimulai dari `main` pada `0940d5f`. Salinan sebelum perubahan ada di `backup/pre-phase-1` pada `3f356a4` beserta bundle lokal yang diverifikasi. Cabang kerja `feature/phase-1-foundation` belum dipublikasikan.
+- Dua instalasi bersih memakai Node 24.24.0 dan 26.8.2. Pemeriksaan tipe, 8 tes web, 2 tes API, 1 skenario integrasi PostgreSQL, build web dan alur Chromium lulus pada keduanya. Perintah CI diuji lokal. Eksekusi di GitHub Actions masih menunggu publikasi cabang.
+- Dua kali migrasi dan seed pada PostgreSQL 17 tetap menghasilkan 1 gerai, 5 produk termasuk racikan, 9 varian, 14 opsi, 23 pasangan produk dan opsi serta 6 zona. Uji harga edit, pembatasan database, sandi salah dan hak peran terbatas lulus. Prisma tidak mendeteksi perbedaan skema.
+- Pada proses API yang sama, mematikan database mempertahankan respons 200 dari `/health/live`. Respons `/health/ready` berubah dari 200 menjadi 503 dan kembali ke 200 sesudah database dinyalakan. Akses pesanan dan pembayaran belum tersedia.
 
 ## 3. Uji penerimaan dari ujung ke ujung
 

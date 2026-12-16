@@ -27,20 +27,20 @@
 
 ### Task 1: Kondisi awal dan API
 
-- [ ] Bandingkan HEAD bare dengan file kerja memakai indeks terpisah. Verifikasi bundle dan periksa `npm test`, `npm run build`, `npm run test:browser`.
-- [ ] Tambah `apps/api/test/health.test.mjs`. Uji `GET /health/live` 200 dan `GET /health/ready` 503 pada URL lokal tak terhubung. Pastikan konfigurasi buruk ditolak tanpa memantulkan kata sandi.
-- [ ] Jalankan tes sebelum implementasi. Buat `apps/api/src/{config,app,main,database}.ts` dengan `createApp(config)`, konfigurasi tervalidasi, health check tanpa detail internal dan penutupan koneksi. Daftarkan workspace npm, build TypeScript dan pengaturan Prisma.
-- [ ] Jalankan `npm run test:api`, periksa 200/503 dan ketiadaan jalur order. Commit fondasi.
+- [x] Bandingkan HEAD bare dengan file kerja memakai indeks terpisah. Verifikasi bundle dan periksa `npm test`, `npm run build`, `npm run test:browser`.
+- [x] Tambah `apps/api/test/health.test.mjs`. Uji `GET /health/live` 200 dan `GET /health/ready` 503 pada URL lokal tak terhubung. Pastikan konfigurasi buruk ditolak tanpa memantulkan kata sandi.
+- [x] Jalankan tes sebelum implementasi. Buat `apps/api/src/{config,app,main,database}.ts` dengan `createApp(config)`, konfigurasi tervalidasi, health check tanpa detail internal dan penutupan koneksi. Daftarkan workspace npm, build TypeScript dan pengaturan Prisma.
+- [x] Jalankan `npm run test:api`, periksa 200/503 dan ketiadaan jalur order. Commit fondasi.
 
 ### Task 2: Database lokal
 
-- [ ] Tambah `apps/api/test/database.test.mjs` untuk PostgreSQL sementara dengan Compose. Sebelum migrasi, cek readiness gagal. Setelah migrasi periksa readiness 200 dan perubahan 200 → 503 → 200 saat DB diputus dan dipulihkan.
-- [ ] Uji dua kali deploy dan seed. Periksa 5 produk, 9 varian, pilihan racik/ekstra, 6 zona serta constraint dan harga edit. Amati kegagalan sebelum menambahkan migrasi dan seed.
-- [ ] Buat `infrastructure/compose.yaml`, skema, SQL migrasi dan seed di `apps/api/prisma`. Batasi bind, tetapkan kredensial per instalasi, gunakan fixture katalog dari `src/order.ts`.
-- [ ] Jalankan `npm run test:integration` dengan Docker terisolasi. Periksa migrasi dan constraint. Commit database dan pengujian.
+- [x] Tambah `apps/api/test/database.test.mjs` untuk PostgreSQL sementara dengan Compose. Sebelum migrasi, cek readiness gagal. Setelah migrasi periksa readiness 200 dan perubahan 200 → 503 → 200 saat DB diputus dan dipulihkan.
+- [x] Uji dua kali deploy dan seed. Periksa 5 produk, 9 varian, pilihan racik/ekstra, 6 zona serta constraint dan harga edit. Amati kegagalan sebelum menambahkan migrasi dan seed.
+- [x] Buat `infrastructure/compose.yaml`, skema, SQL migrasi dan seed di `apps/api/prisma`. Batasi bind, tetapkan kredensial per instalasi, gunakan fixture katalog dari `src/order.ts`.
+- [x] Jalankan `npm run test:integration` dengan Docker terisolasi. Periksa migrasi dan constraint. Commit database dan pengujian.
 
 ### Task 3: Integrasi dan bukti
 
-- [ ] Tambahkan `.github/workflows/ci.yml` dan petunjuk di `README.md`. Cegah artefak lokal masuk deployment.
-- [ ] Uji `npm ci`, pemeriksaan tipe, unit dan integrasi, build dan alur browser dari salinan bersih. Uji start, shutdown dan pemulihan pada instalasi lokal. Catat hasil di [peta jalan](../../production/ROADMAP.md).
+- [x] Tambahkan `.github/workflows/ci.yml` dan petunjuk di `README.md`. Cegah artefak lokal masuk deployment.
+- [x] Uji `npm ci`, pemeriksaan tipe, unit dan integrasi, build dan alur browser dari salinan bersih. Uji start, shutdown dan pemulihan pada instalasi lokal. Catat hasil di [peta jalan](../../production/ROADMAP.md).
 - [ ] Audit dependensi, tinjau diff terhadap salinan awal, commit perubahan, minta review independen, dan jalankan pemeriksaan akhir.
