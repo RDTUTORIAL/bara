@@ -2,11 +2,11 @@
 
 [Rencana produksi](../superpowers/specs/2026-12-16-bara-production-design.md) · [ERD](DATA.md) · [Alur transaksi](TRANSACTIONS.md) · [Peluncuran](ROADMAP.md)
 
-Akses, katalog, penawaran dan pengaturan gerai sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+Akses, katalog, penawaran, pengaturan gerai, pesanan dan bukti sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
 
-## Implementasi lokal fase 2 dan 3
+## Implementasi lokal fase 2–4
 
-[OpenAPI akses dan menu](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
+[OpenAPI akses, menu dan pesanan](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
 
 - **Pelanggan.** Origin `http://127.0.0.1:5173`. Jalankan `GET /session` untuk memperoleh cookie `__Host-bara-shop` dan token CSRF. Aktor awal `GUEST`. Pendaftaran menerima email dan sandi, membalas 202. Verifikasi menerima token dan sandi pendaftaran. Login merotasi sesi menjadi `CUSTOMER`. Profil dan alamat diakses melalui `/me`. Alamat berisi `label`, `address` dan kode `zone`. Pengambilan kembali bukti tamu mengikuti implementasi pesanan fase 4.
 - **Staf.** Origin `http://127.0.0.1:5174`. Jalankan `GET /staff/session` untuk cookie `__Host-bara-staff` dan token CSRF. Aktor awal `ANONYMOUS`. `POST /staff/activations` menerima token undangan, sandi dan kode autentikator. Login, konfirmasi ulang dan logout ada di tabel bagian 3. Pemilik bisa membaca, mengundang dan memperbarui staf. Kirim nilai `version` di antara tanda kutip pada `If-Match` saat mengubah anggota. Peran valid adalah `KITCHEN`, `CASHIER`, `ADMIN` dan `OWNER`. Sesi yang dicabut ditolak pada akses berikutnya. Layar staf dan checkout dengan profil memeriksa sesi saat aktif setiap 5 detik, saat memperoleh fokus dan saat tab lain memberi tahu perubahan sesi. Hanya satu pemeriksaan berkala berjalan pada satu waktu. Permintaan yang melewati 8 detik menutup tampilan privat.
@@ -22,6 +22,14 @@ Akses, katalog, penawaran dan pengaturan gerai sudah tersedia di lingkungan loka
 ```json
 {"plan":{"day":"2026-12-16","hours":[{"hour":17,"capacity":3}],"limits":[{"slug":"margherita","capacity":6}]}}
 ```
+
+### Pesanan lokal
+
+- `POST /orders` dan `POST /orders/{id}/cancellations` menerima `Idempotency-Key` (gunakan 16 byte acak dalam 32 digit heksadesimal). Ruang kunci mencakup sesi dan operasi. Selama permintaan sama berlangsung, balasan 202 berisi `PROCESSING` dan header `Retry-After`. Pengulangan yang setara mengembalikan bukti terkini. Perubahan isi memakai kunci atau penawaran yang sudah digunakan menghasilkan 409. Kunci tidak memberikan izin membaca.
+- Gunakan UUID penawaran, `contact`, `paymentMethod: "SNAP"`, `address` hanya untuk antar dan `note` opsional. SNAP hanya menandai niat bayar. Tidak ada sesi pembayaran, tiket, tunai atau tombol bayar. Untuk membatalkan kirim `{"reason":"CHANGE_PLANS"}`. Status awal `AWAITING_PAYMENT` dan `PENDING`. Pembatalan menghasilkan `CANCELLED` pada keduanya. Ketika 15 menit berlalu, pesanan dibatalkan dengan status tagihan `EXPIRED`.
+- `GET /orders` memakai parameter opsional `limit`, `cursor` dan `quoteId`. Filter penawaran hanya untuk pemilik. Gunakan `nextCursor` hingga bernilai null. Daftar tidak memuat kontak. `GET /orders/{id}` memuat rincian dan riwayat. Web memeriksa ulang bukti setiap 5 detik saat aktif. SSE menyusul.
+- `POST /orders/{id}/access-links` tanpa badan memberi `token` dan `expiresAt`. Kirim hanya melalui fragmen `/pesanan#akses=…`. Web menghapus fragmen dan menukar token dengan `POST /guest-access` dalam sesi tamu. Hak baca terikat sesi tersebut. Rincian pembaca menghilangkan kontak, catatan dan alamat serta mengembalikan `allowedActions: []`.
+- Contoh di bagian berikut menggambarkan target termasuk fase lanjutan. Untuk implementasi saat ini gunakan OpenAPI lokal.
 
 ## 1. Aturan bersama
 

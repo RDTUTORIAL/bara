@@ -16,7 +16,15 @@ Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AE
 
 [Migrasi fase 3](../../apps/api/prisma/migrations/20261216020000_catalog_quotes/migration.sql) menambah `prep_minutes` dengan nilai awal 10, `service_slots`, `daily_limits` dan `quotes`. Slot menyimpan satu jam produksi absolut. Tanggal kuota adalah hari di Bali. Saat belum ada baris, kapasitas efektif nol. Pengaturan jam dan kuota satu hari disimpan bersama dan menaikkan versi gerai. Perubahan tarif zona serta harga atau status produk punya versi masing-masing. Audit perubahan dan perubahan data memakai transaksi yang sama.
 
-`quotes.selection` menyimpan kombinasi ternormalisasi dan slot yang dijanjikan, termasuk hasil pemilihan “Segera”. `snapshot` menyimpan rincian harga, waktu janji dan versi yang diperiksa ulang. Penawaran mengacu langsung ke sesi. Kontak dan alamat checkout tidak disimpan di sana. Tenggat memiliki indeks dan diperiksa saat akses. Pembersihan otomatis dan retensi masih perlu ditetapkan sebelum staging. Penyimpanan pesanan serta reservasi pada model di bawah mengikuti fase 4.
+`quotes.selection` menyimpan kombinasi ternormalisasi dan slot yang dijanjikan, termasuk hasil pemilihan “Segera”. `snapshot` menyimpan rincian harga, waktu janji dan versi yang diperiksa ulang. Penawaran mengacu langsung ke sesi. Kontak dan alamat checkout tidak disimpan di sana. Tenggat memiliki indeks dan diperiksa saat akses. Pembersihan otomatis dan retensi masih perlu ditetapkan sebelum staging.
+
+## Pesanan yang sudah dimigrasikan
+
+[Migrasi fase 4](../../apps/api/prisma/migrations/20261216030000_orders/migration.sql) menambah sepuluh tabel tanpa mengisi pesanan contoh. `orders.quote_id` unik. `order_contacts` memisahkan nama, telepon, alamat dan catatan. `order_items` dan `item_options` adalah salinan tetap saat pembelian. Harga satuan dan jumlah tersimpan dalam rupiah. Total pesanan dan nilai tagihan menggunakan bigint dengan batas aman untuk JSON.
+
+`request_keys` menyimpan referensi hasil dan sidik isi permintaan yang telah dinormalisasi. Penulis gerai dan pesanan berbagi satu kunci transaksi PostgreSQL untuk satu gerai ini. Setelah mengunci, server membaca ulang harga, status dan kapasitas. Transaksi mencatat `reservations` per produk, `payments` tertunda dan `order_history` berversi. Hanya `HELD` yang terhitung pada tahap ini. Pekerja API memeriksa tenggat saat mulai dan setiap 10 detik. Operasi pesanan juga memeriksa tenggat. Pelepasan mengubah status, tagihan, riwayat dan reservasi bersama. Jika API berhenti, kuota tetap tertahan sampai pemeriksaan berikutnya.
+
+`guest_access` memakai pasangan sesi dan pesanan. `access_links` hanya menyimpan hash token, tenggat dan waktu penukaran. Penggantian tautan tidak mencabut akses yang sudah ditukar. Riwayat akun memakai pemilik di `orders`. Login dari sesi tamu memindahkan hak ke sesi baru tanpa menulis pemilik di pesanan lama. Logout mencabut sesi. Jadwal pembersihan data pribadi, tautan dan kunci serta uji beban masih diperlukan sebelum rilis.
 
 ## 1. Pelanggan, katalog dan kapasitas
 

@@ -2,7 +2,7 @@
 
 [Rancangan utama](../superpowers/specs/2026-12-16-bara-production-design.md) · [Transaksi](TRANSACTIONS.md) · [ERD](DATA.md) · [Kontrak API](API.md)
 
-**Fase 3 · Katalog dan penawaran lokal.** Lihat [cara menjalankan dan menguji](../../README.md), [rencana kerja fase 3](../superpowers/plans/2026-12-16-phase-3-catalog.md), [rencana kerja fase 2](../superpowers/plans/2026-12-16-phase-2-access.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout lokal berhenti pada persetujuan total. Build publik tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
+**Fase 4 · Pesanan lokal.** Lihat [cara menjalankan dan menguji](../../README.md), [rencana kerja fase 4](../superpowers/plans/2026-12-16-phase-4-orders.md), [rencana kerja fase 3](../superpowers/plans/2026-12-16-phase-3-catalog.md), [rencana kerja fase 2](../superpowers/plans/2026-12-16-phase-2-access.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout lokal menyimpan pesanan dengan status menunggu pembayaran. Build publik tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
 
 ## 1. Urutan dan syarat kelulusan
 
@@ -55,7 +55,16 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 - [x] Uji PostgreSQL dan Chromium mencakup dua sesi, perubahan harga Margherita ke Canggu dari Rp100.000 menjadi Rp105.000 termasuk ongkir, persetujuan ulang, racikan ambil sendiri Rp107.000, produk habis, gangguan katalog dan pemulihan tanpa bukti palsu.
 - [x] Instalasi bersih Node 24.24.0 dan 26.8.2 lulus pemeriksaan tipe, kontrak, 8 tes web, 8 tes API, 9 tes integrasi, alur Chromium akses dan demo, serta build lokal. Audit npm pada keduanya melaporkan 0 kerentanan.
 
-**Batas fase 3.** Durasi persiapan awal 10 menit perlu dikalibrasi gerai. Jadwal berjam bulat, kapasitas dan batas menu harus diisi untuk hari berjalan. Situs lokal belum menyimpan pesanan. Fase 4 menambahkan transaksi pesanan, penahanan kuota dan bukti berizin. Midtrans sandbox mengikuti fase 5.
+**Batas fase 3.** Durasi persiapan awal 10 menit perlu dikalibrasi gerai. Jadwal berjam bulat, kapasitas dan batas menu harus diisi untuk hari berjalan.
+
+### Fase 4 · Pesanan lokal, 16 Desember 2026
+
+- [x] Simpan satu pesanan per penawaran, kontak terpisah, harga dan opsi tetap, serta riwayat status. Pulihkan bukti setelah respons hilang.
+- [x] Uji klik paralel dan perebutan kuota harian lintas ukuran serta jam dapur. Tolak pengurangan kapasitas di bawah jumlah yang ditahan.
+- [x] Batalkan pesanan dan lepaskan kuota tepat sekali, termasuk ketika pekerja tenggat dan pembeli bertindak bersamaan.
+- [x] Batasi bukti ke pemilik dan penerima tautan sekali pakai. Uji akses silang, rotasi sesi, pembacaan setelah muat ulang serta versi ponsel dan desktop.
+
+**Batas fase 4.** Tagihan tersimpan tanpa penagihan eksternal. Belum ada sesi bayar, konfirmasi uang, tiket atau pengiriman. Fase 5 menghubungkan Midtrans sandbox. Stok yang dipakai masih berupa kuota pizza dan kapasitas per jam.
 
 ## 3. Uji penerimaan dari ujung ke ujung
 

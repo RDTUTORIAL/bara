@@ -1,6 +1,6 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Fase 3 menghubungkan menu, harga, kuota, waktu penerimaan dan penawaran pelanggan ke API NestJS dan PostgreSQL lokal. Admin dan pemilik mengelolanya dari layar staf. Pesanan dan pembayaran sungguhan belum tersedia.
+Situs pizza kayu bakar di Canggu. Pada fase 4, checkout lokal menyimpan pesanan di PostgreSQL, menahan kuota dan menyediakan bukti untuk tamu maupun pelanggan. Gunakan data contoh. Pembayaran, pengantaran dan tiket dapur belum aktif. Build publik tetap demo.
 
 ## Menjalankan aplikasi
 
@@ -47,7 +47,7 @@ Lihat [peta jalan produksi](docs/production/ROADMAP.md) untuk batas setiap fase.
 
 ## Akses pelanggan dan staf
 
-Jika sebelumnya memakai fase 1 atau 2, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambahkan tabel baru dan durasi persiapan. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kehilangan kunci itu membuat faktor kedua staf yang sudah ada tidak bisa dibaca. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
+Jika sebelumnya memakai fase 1–3, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambahkan tabel pesanan tanpa menghapus data lama. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kehilangan kunci itu membuat faktor kedua staf yang sudah ada tidak bisa dibaca. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
 
 ### Pelanggan dan tamu
 
@@ -69,13 +69,16 @@ Buka tautan undangan dan masukkan kunci penyiapan ke aplikasi autentikator TOTP.
 
 Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur dapat memeriksa sesi dan keluar. Antrean dan layar kerja lengkap dijadwalkan pada fase 6.
 
-## Mencoba fase 3
+## Mencoba fase 4
 
 1. Masuk lewat [layar staf](http://127.0.0.1:5174/staf) sebagai pemilik atau admin. Untuk instalasi baru, ikuti bagian **Pemilik dan staf** di atas.
 2. Buka **Gerai dan menu → Jam dan kuota hari ini**. Pilih jam buka dan tutup, lalu isi jumlah pizza yang bisa mulai dibuat tiap jam dan batas tiap menu. Contoh uji pukul 17.01 WITA memakai kuota 3 pada jam 17 dan 18, batas 6 untuk Margherita serta 5 untuk racikan. Pilih **Simpan jadwal**, lalu **Buka layanan**. Kuota harus diisi kembali setiap hari. Tanpa kuota, gerai tidak memberi penawaran.
 3. Di [web pelanggan](http://127.0.0.1:5173/menu/margherita), tambahkan Margherita 28 cm, pilih **Checkout**, isi data uji dan pilih antar ke Canggu. Pilih **Segera** dan **Cek harga**. Pada harga awal, Rp85.000 ditambah Rp15.000 menghasilkan Rp100.000. Ambil sendiri gratis. Ketersediaan mengikuti jam server dan sisa waktu persiapan, termasuk perjalanan.
-4. Sebelum menyetujui, ubah harga 28 cm menjadi Rp90.000 di layar staf dan simpan. Saat **Setujui total** ditekan, pelanggan harus memeriksa Rp105.000 dan menyetujui lagi. Penawaran berlaku 5 menit. Konfirmasi tidak membuat pesanan, mengurangi stok atau menagih uang. Kembalikan harga dan jeda layanan setelah mencoba jika perlu.
-5. **Pizza dan racikan** juga bisa menutup satu produk atau bahan. **Area antar** mengatur tarif, durasi dan status zona. Jika data berubah di perangkat lain, pilih **Muat ulang data** lalu ulangi perubahan. Pembaruan pelanggan terjadi saat halaman aktif setiap 30 detik atau saat kembali ke tab. Server selalu memeriksa ulang sebelum menyetujui.
+4. Tekan **Buat pesanan**. Jika staf mengubah harga sebelum langkah ini, penawaran baru perlu disetujui lagi. Satu penawaran berlaku 5 menit. Sesudah pesanan tersimpan, bukti memuat nomor, waktu penerimaan, harga dan batas waktu. Status **Menunggu pembayaran** hanya untuk pengujian. Pemesanan menahan kuota 15 menit dan tidak memanggil Midtrans.
+5. Buka **Riwayat pesanan** dari keranjang atau halaman akun. Tamu juga bisa memilih **Buat tautan baca** di bukti dan membukanya sekali di jendela privat dalam 10 menit. Penerima tidak bisa melihat data pribadi, membagikan ulang lewat aplikasi atau membatalkan. Akun menyimpan riwayatnya sendiri. Bukti tamu sebelum login hanya ikut ke sesi pengganti di browser itu hingga keluar.
+6. Pilih **Batalkan pesanan → Ya, batalkan** atau tunggu hingga tenggat. Muat ulang bukti untuk melihat status dan waktu pembatalan. Kuota kembali setelah pelepasan tercatat di server.
+7. Jika koneksi putus sesudah menekan tombol, pilih **Periksa pesanan** atau muat ulang checkout di tab itu. Cek [riwayat](http://127.0.0.1:5173/pesanan) sebelum membuat pesanan lain. Aplikasi hanya mengurangi jumlah pizza yang telah dikonfirmasi server.
+8. **Pizza dan racikan** juga bisa menutup satu produk atau bahan. **Area antar** mengatur tarif, durasi dan status zona. Jika data berubah di perangkat lain, pilih **Muat ulang data** lalu ulangi perubahan. Pembaruan pelanggan terjadi saat halaman aktif setiap 30 detik atau saat kembali ke tab. Server selalu memeriksa ulang sebelum menyetujui.
 
 Di luar jam layanan, `CHROMIUM_PATH=/usr/bin/chromium npm run test:access` bisa memperagakan alur otomatis pada gerai uji sementara dengan jam tetap. Sesuaikan jalur Chromium jika perlu. Pengujian tidak membuka gerai lokal dan tidak memerlukan akun nyata.
 
@@ -83,7 +86,7 @@ Di luar jam layanan, `CHROMIUM_PATH=/usr/bin/chromium npm run test:access` bisa 
 
 - Pakai host `127.0.0.1` dan port web 5173 serta staf 5174. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
 - `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia dan kunci penyiapan undangan. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Jika surat pelanggan tidak muncul, periksa izin folder di terminal API. Respons web tetap sama saat pengiriman gagal agar status pendaftaran tidak terungkap. Sebelum staging, ganti kotak lokal dengan pengiriman terverifikasi dan pisahkan penyiapan faktor kedua dari kanal email.
-- Lihat [kontrak akses dan katalog](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
+- Lihat [kontrak akses, katalog dan pesanan](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
 
 ## Pengujian
 
