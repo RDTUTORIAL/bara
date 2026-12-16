@@ -10,6 +10,8 @@
   "scripts": {
     "build:api": "npm run build -w @bara/api",
     "start:api": "npm start -w @bara/api",
+    "owner:invite": "node --env-file=apps/api/.env apps/api/dist/owner.js",
+    "mail:local": "node --env-file=apps/api/.env apps/api/dist/inbox.js",
     "db:up": "node infrastructure/db.mjs up",
     "db:down": "node infrastructure/db.mjs down",
     "db:migrate": "npm run db:migrate -w @bara/api",

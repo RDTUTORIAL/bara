@@ -1,7 +1,8 @@
-import { buyerTests } from "./access.mjs"
-import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { staffTests } from './staff.mjs'
+import { buyerTests } from './access.mjs'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -39,7 +40,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     DATABASE_URL: 'postgresql://bara:' + password + '@' + address + '/bara_test',
   }
   const config = readConfig(env)
-  config.mailDir = mkdtempSync(join(tmpdir(), "bara-mail-"))
+  config.mailDir = mkdtempSync(join(tmpdir(), 'bara-mail-'))
   t.after(() => rmSync(config.mailDir, { recursive: true, force: true }))
   const app = await createApp(config)
   const db = new Database(config.databaseUrl)
@@ -113,6 +114,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   }), /variant_size/)
 
   await buyerTests(t, base, db, config.mailDir)
+  await staffTests(t, base, db, config)
   compose('stop', 'db')
   await probe('live', 200)
   await probe('ready', 503)

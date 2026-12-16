@@ -1,3 +1,4 @@
+import { Staff } from './access/staff.js'
 import { Accounts } from './access/accounts.js'
 import { CONFIG, accessHttp } from './access/http.js'
 import { Controller, Get, Header, Inject, Module, ServiceUnavailableException } from '@nestjs/common'
@@ -28,7 +29,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, Accounts] })
+@Module({ controllers: [HealthController, Accounts, Staff] })
 class AppModule {}
 
 export async function createApp(config: Config) {

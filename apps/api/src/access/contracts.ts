@@ -18,6 +18,14 @@ const address = z.strictObject({
 const info = z.strictObject({ email, name: z.string(), phone: z.string() })
 const saved = address.extend({ id: z.uuid() })
 const staffRole = z.enum(['KITCHEN', 'CASHIER', 'ADMIN', 'OWNER'])
+const code = z.string().regex(/^\d{6}$/)
+const member = z.strictObject({
+  id: z.uuid(), email, role: staffRole, active: z.boolean(), version: z.number().int(), invited: z.boolean(),
+})
+const change = z.strictObject({
+  role: staffRole.optional(), active: z.boolean().optional(),
+  reason: z.enum(['ROLE_CHANGE', 'SHIFT_END', 'ACCESS_RESTORED', 'ACCESS_REVOKED']),
+}).refine(v => v.role !== undefined || v.active !== undefined)
 const session = z.strictObject({
   actor: z.strictObject({
     role: z.enum(['GUEST', 'CUSTOMER', 'ANONYMOUS', ...staffRole.options]),
@@ -55,6 +63,14 @@ export const routes = {
   addAddress: { method: 'POST', path: '/me/addresses', status: 201, input: address, output: saved, auth: 'CUSTOMER' },
   editAddress: { method: 'PATCH', path: '/me/addresses/:id', status: 200, input: address.partial(), output: saved, auth: 'CUSTOMER' },
   removeAddress: { method: 'DELETE', path: '/me/addresses/:id', status: 204, auth: 'CUSTOMER' },
+  staffSession: { method: 'GET', path: '/staff/session', status: 200, output: session },
+  activate: { method: 'POST', path: '/staff/activations', status: 200, input: confirm.extend({ code }), output: session, limited: true },
+  staffLogin: { method: 'POST', path: '/staff/sessions', status: 200, input: credentials.extend({ code }), output: session, limited: true },
+  reauth: { method: 'POST', path: '/staff/reauthentications', status: 200, input: z.strictObject({ password, code }), output: ok, auth: 'STAFF', limited: true },
+  staffLogout: { method: 'DELETE', path: '/staff/sessions/current', status: 204, auth: 'STAFF' },
+  staffUsers: { method: 'GET', path: '/staff/users', status: 200, auth: 'OWNER', output: z.strictObject({ items: z.array(member) }) },
+  invite: { method: 'POST', path: '/staff/users', status: 201, input: z.strictObject({ email, role: staffRole }), output: member, auth: 'OWNER', limited: true },
+  changeStaff: { method: 'PATCH', path: '/staff/users/:id', status: 200, input: change, output: member, auth: 'OWNER' },
 } as const satisfies Record<string, Route>
 
 export type Operation = keyof typeof routes

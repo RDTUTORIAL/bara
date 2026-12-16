@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { TOTP } from 'otpauth'
+import { client, letter, staff, shop, password } from './access.mjs'
+
+export const code = (secret, step = 0) => new TOTP({ secret }).generate({ timestamp: Date.now() + step * 30000 })
+
+export async function staffTests(t, base, db, config) {
+  const owner = client(base, staff)
+  const a = client(base, staff)
+  const b = client(base, staff)
+  const email = 'owner@example.org'
+  const employee = 'kitchen@example.org'
+  const users = '/staff/users'
+  const activate = '/staff/activations'
+  const login = '/staff/sessions'
+  const reauth = '/staff/reauthentications'
+  const invite = { email: employee, role: 'KITCHEN' }
+  await t.test('staff invite, replay prevention, role boundaries and revocation', async () => {
+    const anon = await owner.begin()
+    assert.equal(anon.value.actor.role, 'ANONYMOUS')
+    assert.match(owner.state.cookie, /^__Host-bara-staff=/)
+    await owner.call('GET', users, undefined, 401)
+    await owner.call('GET', '/staff/session', undefined, 403, { origin: shop })
+    const { firstOwner } = await import('../dist/access/staff.js')
+    await firstOwner(db, config, email)
+    await assert.rejects(firstOwner(db, config, 'duplicate@example.org'))
+    const letter1 = letter(config.mailDir, email, 'invite')
+    const payload = { password, token: letter1.token, code: code(letter1.secret, -1) }
+    const { value } = await owner.call('POST', activate, payload, 200)
+    assert.equal(value.actor.role, 'OWNER')
+    await assert.rejects(firstOwner(db, config, email))
+    await owner.call('POST', activate, payload, 400)
+    const self = users + '/' + value.actor.id
+    await owner.call('POST', users, invite, 403)
+    await owner.call('POST', reauth, { password, code: payload.code }, 401)
+    await owner.call('POST', reauth, { password, code: code(letter1.secret) }, 200)
+    const change = { active: false, reason: 'SHIFT_END' }
+    const version = { 'if-match': '"1"' }
+    await owner.call('PATCH', self, change, 428)
+    await owner.call('PATCH', self, change, 409, version)
+    await owner.call('POST', users, invite, 201)
+    const letter2 = letter(config.mailDir, employee, 'invite')
+    await a.begin()
+    await b.begin()
+    const prev = code(letter2.secret, -1)
+    const active = await a.call('POST', activate, { token: letter2.token, password, code: prev }, 200)
+    assert.equal(active.value.actor.role, 'KITCHEN')
+    await a.call('GET', users, undefined, 403)
+    await a.call('GET', '/me', undefined, 403)
+    await b.call('POST', login, { email: employee, password, code: prev }, 401)
+    const otp = code(letter2.secret)
+    const signedIn = await b.call('POST', login, { email: employee, password, code: otp }, 200)
+    assert.equal(signedIn.value.actor.role, 'KITCHEN')
+    assert.ok(Math.abs(Date.parse(signedIn.value.expiresAt) - Date.now() - 8 * 3600000) < 5000)
+    const guest = client(base)
+    await guest.begin()
+    await guest.call('GET', '/me', undefined, 401, { cookie: b.state.cookie.replace('staff', 'shop') })
+    await guest.call('POST', '/sessions', { email: employee, password }, 401)
+    const target = users + '/' + active.value.actor.id
+    const role = { role: 'CASHIER', reason: 'ROLE_CHANGE' }
+    const updates = await Promise.all([1, 2].map(() => owner.call('PATCH', target, role, null, version)))
+    assert.deepEqual(updates.map(r => r.status).sort(), [200, 412])
+    for (const c of [a,b]) assert.equal((await c.begin()).value.actor.role, 'ANONYMOUS')
+    const list = (await owner.call('GET', users, undefined, 200)).value.items
+    assert.equal(list.length, 2)
+    const id = active.value.actor.id
+    assert.equal(list.find(s => s.id === id).role, 'CASHIER')
+    assert.ok(!JSON.stringify(list).includes('password'))
+    assert.notEqual((await db.user.findUniqueOrThrow({ where: { id } })).secondFactor, letter2.secret)
+    await owner.call('PATCH', target, change, 200, { 'if-match': '"2"' })
+    await b.call('POST', login, { email: employee, password, code: code(letter2.secret, 1) }, 401)
+    await db.session.updateMany({ data: { reauthenticatedAt: new Date(Date.now() - 301000) } })
+    await owner.call('POST', users, invite, 403)
+    await owner.call('DELETE', '/staff/sessions/current', undefined, 204)
+    await owner.call('GET', users, undefined, 401)
+    const audit = await db.auditLog.findMany()
+    assert.ok(audit.some(x => x.targetId === id && x.actorId === value.actor.id && x.reason === 'ROLE_CHANGE'))
+    for (const secret of [password, email, employee, letter2.secret, letter2.token]) assert.ok(!JSON.stringify(audit).includes(secret))
+    await assert.rejects(db.auditLog.deleteMany(), /audit_append_only/)
+  })
+}
