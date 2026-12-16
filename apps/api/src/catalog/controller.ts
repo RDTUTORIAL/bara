@@ -1,3 +1,4 @@
+import {Midtrans} from '../payments/midtrans.js'
 import { Body, Controller, Inject, Param, Query, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import { isDeepStrictEqual } from 'node:util'
 import type { Prisma } from '../generated/prisma/client.js'
@@ -124,6 +125,7 @@ export async function recheckQuote(tx: Tx, now: Date, sessionId: string, id: str
 @UseInterceptors(AccessBoundary)
 export class Catalog {
   constructor(
+    @Inject(Midtrans) private gateway:Midtrans,
     @Inject(Database) private db: Database,
     @Inject(CLOCK) private now: () => Date,
   ) {}
@@ -143,7 +145,7 @@ export class Catalog {
         zones: store.zones.filter((z) => z.active),
         open: isOpen(now, store),
         serverTime: now.toISOString(),
-        paymentMethods: [],
+        paymentMethods: this.gateway.merchant ? ['SNAP'] : [],
         contact: null,
       }
     }, snapshot)

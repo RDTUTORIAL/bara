@@ -37,7 +37,7 @@ const receipt = summary.extend({
   contact: contact.optional(),
   address,
   note,
-  allowedActions: z.array(z.enum(['CANCEL', 'SHARE'])),
+  allowedActions: z.array(z.enum(['CANCEL', 'SHARE', 'OPEN_PAYMENT'])),
   items: z.array(
     z.strictObject({
       slug: z.string(),
@@ -102,6 +102,13 @@ export const orderRoutes = {
     status: 200,
     limited: true,
     output: z.strictObject({ orderId: z.uuid().nullable() }),
+  },
+  paymentSession: {
+    method: 'POST',
+    path: '/orders/:id/payment-session',
+    status: 200,
+    limited: true,
+    output: z.strictObject({ redirectUrl: z.url(), expiresAt: z.iso.datetime() }),
   },
   createOrder: { method: 'POST', path: '/orders', status: 201, input: create, output: receipt },
   order: { method: 'GET', path: '/orders/:id', status: 200, output: receipt },

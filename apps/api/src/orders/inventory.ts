@@ -30,7 +30,9 @@ export async function closeOrder(tx: Tx, id: string, now: Date, actor: 'SYSTEM' 
     data: {
       fulfillmentStatus: 'CANCELLED',
       version: { increment: 1 },
-      payment: { update: { status: expired ? 'EXPIRED' : 'CANCELLED' } },
+      payment: {
+        update: { sessionState: 'CLOSED', sessionCipher: null, status: expired ? 'EXPIRED' : 'CANCELLED' },
+      },
       reservations: { updateMany: { where: { status: 'HELD' }, data: { status: 'RELEASED' } } },
     },
     select: { version: true },

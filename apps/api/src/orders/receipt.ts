@@ -12,7 +12,9 @@ export function visible(session: Session, write = false): Prisma.OrderWhereInput
   }
 }
 
-export const overview = { payment: { select: { status: true, payBy: true } } } as const
+export const overview = {
+  payment: { select: { status: true, payBy: true, merchantId: true, sessionState: true } },
+} as const
 export function summary(row: Prisma.OrderGetPayload<{ include: typeof overview }>) {
   const { id, number, version, createdAt, fulfillmentStatus, total, slotId, mode, payment } = row
   return {
@@ -31,7 +33,13 @@ export function summary(row: Prisma.OrderGetPayload<{ include: typeof overview }
   }
 }
 
-export async function receipt(tx: Prisma.TransactionClient, session: Session, id: string) {
+export async function receipt(
+  tx: Prisma.TransactionClient,
+  session: Session,
+  id: string,
+  merchant: string | undefined,
+  now: Date,
+) {
   const row = await tx.order.findFirst({
     where: { id, ...visible(session) },
     include: overview,
@@ -71,6 +79,15 @@ export async function receipt(tx: Prisma.TransactionClient, session: Session, id
   if (info) {
     if (base.fulfillmentStatus === 'AWAITING_PAYMENT' && base.paymentStatus === 'PENDING')
       allowedActions.push('CANCEL')
+    if (
+      base.paymentStatus === 'PENDING' &&
+      merchant &&
+      row.payment?.merchantId === merchant &&
+      (row.payment.sessionState === 'OPEN' ||
+        (row.payment.sessionState === 'NONE' && row.payment.payBy.getTime() - now.getTime() >= 60000)) &&
+      row.payment.payBy > now
+    )
+      allowedActions.push('OPEN_PAYMENT')
     if (!row.userId) allowedActions.push('SHARE')
   }
   return {

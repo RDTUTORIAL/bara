@@ -1,3 +1,4 @@
+import {paymentTests} from './payments.mjs'
 import { orderTests } from './orders.mjs'
 import { quoteTests } from './quotes.mjs'
 import assert from 'node:assert/strict'
@@ -61,6 +62,7 @@ export async function staffTests(t, base, db, config, clock) {
     await t.test('catalog, versioned staff edits, quotes, expiry and session isolation', () =>
       quoteTests(base, db, owner, a, clock))
     await orderTests(t, base, db, owner, clock)
+    await paymentTests(t,db,config,clock,clock.now,owner,b)
     const target = users + '/' + active.value.actor.id
     const role = { role: 'CASHIER', reason: 'ROLE_CHANGE' }
     const updates = await Promise.all([1, 2].map(() => owner.call('PATCH', target, role, null, version)))

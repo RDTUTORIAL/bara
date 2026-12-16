@@ -1,3 +1,4 @@
+import { Midtrans } from '../payments/midtrans.js'
 import { Body, Controller, Inject, Param, Query, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import type { Prisma } from '../generated/prisma/client.js'
 import { Database } from '../database.js'
@@ -21,7 +22,7 @@ import { closeOrder, expireOrders, lockInventory } from './inventory.js'
 import { overview, summary, receipt, visible } from './receipt.js'
 type Tx = Prisma.TransactionClient
 
-async function lockSession(tx: Tx, sessionId: string) {
+export async function lockSession(tx: Tx, sessionId: string) {
   await tx.$queryRaw`SELECT id FROM sessions WHERE id=${sessionId} FOR UPDATE`
   if (
     !(await tx.session.findFirst({
@@ -40,6 +41,7 @@ const reused = () =>
 export class Orders {
   constructor(
     @Inject(Database) private db: Database,
+    @Inject(Midtrans) private gateway: Midtrans,
     @Inject(CLOCK) private now: () => Date,
   ) {}
 
@@ -153,7 +155,9 @@ export class Orders {
   @Endpoint('order')
   async get(@Req() req: AccessRequest, @Param('id') id: string) {
     await expireOrders(this.db, this.now())
-    return this.db.$transaction((tx) => receipt(tx, req.current, id), { isolationLevel: 'RepeatableRead' })
+    return this.db.$transaction((tx) => receipt(tx, req.current, id, this.gateway.merchant, this.now()), {
+      isolationLevel: 'RepeatableRead',
+    })
   }
 
   @Endpoint('createOrder')
@@ -171,7 +175,7 @@ export class Orders {
         if (previous.requests[0]?.fingerprint !== fingerprint) reused()
         return previous.id
       }
-      return create(tx, req.current, now, data)
+      return create(tx, req.current, now, data, this.gateway.merchant)
     })
     req.res.set('Location', '/api/v1/orders/' + result.id)
     return result
@@ -227,11 +231,11 @@ export class Orders {
           }))
         )
           return missing()
-        return receipt(tx, req.current, prior.orderId)
+        return receipt(tx, req.current, prior.orderId, this.gateway.merchant, this.now())
       }
       const orderId = await run(tx, this.now(), fingerprint)
       await tx.requestKey.create({ data: { ...scope, orderId, fingerprint } })
-      return receipt(tx, req.current, orderId)
+      return receipt(tx, req.current, orderId, this.gateway.merchant, this.now())
     })
   }
 }

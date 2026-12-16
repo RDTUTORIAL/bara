@@ -46,6 +46,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   let time='17:01'
   const clock = { set(value) { time=value } }
   const now = () => new Date('2026-12-16T'+time+':00+08:00')
+  clock.now = now
   const app = await createApp(config, now)
   const db = new Database(config.databaseUrl)
   t.after(async () => {

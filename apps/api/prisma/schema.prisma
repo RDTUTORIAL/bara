@@ -222,17 +222,24 @@ model Quote {
 enum OrderStatus {
   AWAITING_PAYMENT
   CANCELLED
+  AWAITING_ACCEPTANCE
 }
 
 enum PaymentStatus {
   PENDING
   CANCELLED
   EXPIRED
+  PAID
+  FAILED
+  REVIEW
+  REFUND_PENDING
+  REFUNDED
 }
 
 enum ReservationStatus {
   HELD
   RELEASED
+  COMMITTED
 }
 
 enum FulfillmentMode {
@@ -338,6 +345,20 @@ model Payment {
   amount  BigInt
   payBy   DateTime      @map("pay_by") @db.Timestamptz(3)
 
+  reference     String?          @unique
+  merchantId    String?          @map("merchant_id")
+  sessionState  SnapState        @default(NONE) @map("session_state")
+  sessionCipher String?          @map("session_cipher")
+  primaryId     String?          @unique @map("primary_id")
+  attempts      PaymentAttempt[] @relation("attempts")
+  primary       PaymentAttempt?  @relation("funded", fields: [orderId, primaryId], references: [orderId, id], onDelete: Restrict, onUpdate: NoAction)
+  nextCheckAt   DateTime?        @map("next_check_at") @db.Timestamptz(3)
+  leaseUntil    DateTime?        @map("lease_until") @db.Timestamptz(3)
+  leaseId       String?          @map("lease_id")
+  failures      Int              @default(0)
+  lastCheckAt   DateTime?        @map("last_check_at") @db.Timestamptz(3)
+
+  @@index([nextCheckAt])
   @@index([status, payBy])
   @@map("payments")
 }
@@ -390,4 +411,85 @@ model AccessLink {
   consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
 
   @@map("access_links")
+}
+
+enum SnapState {
+  NONE
+  CREATING
+  OPEN
+  UNKNOWN
+  CLOSED
+}
+
+model PaymentAttempt {
+  id         String    @id
+  orderId    String    @map("order_id")
+  funds      Payment[] @relation("funded")
+  payment    Payment   @relation("attempts", fields: [orderId], references: [orderId], onDelete: Restrict)
+  status     String
+  amount     BigInt
+  channel    String
+  fraud      String?
+  verifiedAt DateTime  @map("verified_at") @db.Timestamptz(3)
+  paidAt     DateTime? @map("paid_at") @db.Timestamptz(3)
+  refund     Refund?
+
+  @@unique([orderId, id])
+  @@map("payment_attempts")
+}
+
+model PaymentEvent {
+  fingerprint   String   @id
+  reference     String
+  transactionId String?  @map("transaction_id")
+  status        String
+  amount        String
+  receivedAt    DateTime @map("received_at") @db.Timestamptz(3)
+  result        String   @default("QUEUED")
+
+  @@index([reference, result])
+  @@map("payment_events")
+}
+
+model PaymentCase {
+  id            String    @id @default(uuid())
+  reference     String
+  transactionId String    @map("transaction_id")
+  kind          String
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(3)
+  resolvedAt    DateTime? @map("resolved_at") @db.Timestamptz(3)
+  resolvedBy    String?   @map("resolved_by")
+  evidence      String?
+
+  @@unique([reference, transactionId, kind])
+  @@index([resolvedAt, createdAt])
+  @@map("payment_cases")
+}
+
+enum RefundState {
+  REQUESTED
+  APPROVED
+  SUBMITTED
+  MANUAL
+  REVIEW
+  CONFIRMED
+}
+
+model Refund {
+  id          String         @id @default(uuid())
+  attemptId   String         @unique @map("attempt_id")
+  attempt     PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  amount      BigInt
+  reason      String
+  requestedBy String?        @map("requested_by")
+  createdAt   DateTime       @map("created_at") @db.Timestamptz(3)
+  approvedBy  String?        @map("approved_by")
+  approvedAt  DateTime?      @map("approved_at") @db.Timestamptz(3)
+  sentAt      DateTime?      @map("sent_at") @db.Timestamptz(3)
+  confirmedAt DateTime?      @map("confirmed_at") @db.Timestamptz(3)
+  evidence    String?
+  state       RefundState    @default(REQUESTED)
+
+  @@index([state, createdAt])
+  @@map("refunds")
 }

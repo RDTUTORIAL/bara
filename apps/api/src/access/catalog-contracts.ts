@@ -93,7 +93,7 @@ const store = settings.extend({
   timeZone: z.literal('Asia/Makassar'),
   open: z.boolean(),
   zones: z.array(zone),
-  paymentMethods: z.array(z.never()),
+  paymentMethods: z.array(z.literal('SNAP')),
   contact: z.null(),
 })
 const slot = z.strictObject({ id: slotId, startsAt: z.iso.datetime(), endsAt: z.iso.datetime() })

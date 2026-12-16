@@ -15,6 +15,7 @@ export async function create(
   session: AccessRequest['current'],
   now: Date,
   data: Input<'createOrder'>,
+  merchantId?: string,
 ) {
   const { quoteId, contact, address, note, paymentMethod } = data
   const { result, rows, zone, slot } = await recheckQuote(tx, now, session.id, quoteId)
@@ -59,9 +60,10 @@ export async function create(
     update: {},
   })
   const localDate = new Date(businessDay(now))
+  const number = 'BR-' + randomBytes(8).toString('hex').toUpperCase()
   const { id } = await tx.order.create({
     data: {
-      number: 'BR-' + randomBytes(8).toString('hex').toUpperCase(),
+      number,
       quoteId,
       userId: session.userId,
       createdAt: now,
@@ -78,7 +80,13 @@ export async function create(
       items: { create: items },
       reservations: { create: Array.from(held, ([productSlug, qty]) => ({ localDate, productSlug, qty })) },
       payment: {
-        create: { amount: result.total, method: paymentMethod, payBy: new Date(now.getTime() + 900000) },
+        create: {
+          merchantId,
+          reference: merchantId ? number : null,
+          amount: result.total,
+          method: paymentMethod,
+          payBy: new Date(now.getTime() + 900000),
+        },
       },
       history: {
         create: {
