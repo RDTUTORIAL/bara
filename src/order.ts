@@ -81,10 +81,10 @@ export const zones = [
 export const area = (name?: string) => zones.find((z) => z.name === name) ?? zones[0]
 
 // WITA is UTC+8 throughout the year. Work in seconds, independent of the browser's timezone.
-export function untilOpening(now: number) {
+export function untilOpening(now: number, opens = 960, closes = 1380) {
   const seconds = (Math.floor(now / 1000) + 8 * 3600) % 86400
-  if (seconds >= 16 * 3600 && seconds < 23 * 3600) return 0
-  return (16 * 3600 - seconds + 86400) % 86400
+  if (seconds >= opens * 60 && seconds < closes * 60) return 0
+  return (opens * 60 - seconds + 86400) % 86400
 }
 
 export const bases = [
@@ -210,7 +210,7 @@ export function restore(raw: string | null): Line[] {
 export const emptyForm = { name: '', phone: '', address: '', time: '', payment: '' }
 export type Details = typeof emptyForm & { delivery: boolean }
 export type Errors = Partial<Record<keyof Details, string>>
-export function validate(step: number, data: Details): Errors {
+export function validate(step: number, data: Details, slots = times): Errors {
   const errors: Errors = {}
   if (step === 1) {
     if (data.name.trim().length < 2) errors.name = 'Isi nama, minimal 2 karakter.'
@@ -219,7 +219,7 @@ export function validate(step: number, data: Details): Errors {
   } else if (step === 2) {
     if (data.delivery && data.address.trim().length < 8)
       errors.address = 'Isi nama jalan dan nomor rumah, minimal 8 karakter.'
-    if (!times.includes(data.time)) errors.time = 'Pilih waktu yang kamu inginkan.'
+    if (!slots.includes(data.time)) errors.time = 'Pilih waktu yang kamu inginkan.'
   } else if (!payments.includes(data.payment)) errors.payment = 'Pilih cara pembayaran.'
   return errors
 }

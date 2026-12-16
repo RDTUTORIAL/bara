@@ -1,3 +1,4 @@
+import { useMenu } from './Menu'
 import { useReducedMotion } from './preference'
 import { Rise, OvenClock } from './Atmosphere'
 import { Depth } from './depth/Depth'
@@ -17,7 +18,7 @@ import {
 import { useCart } from './Cart'
 import { Icon } from './Icons'
 import { Button, Roll, out, spring, ui } from './motion'
-import { line, pizzas, pizzaSrc, rupiah, sizes, toppingLimit, zones, type Pizza } from './order'
+import { line, pizzaSrc, rupiah, sizes, type Pizza } from './order'
 import { Preparation, Packing } from './Story'
 import { Pantry, Visit } from './Origins'
 import './home.css'
@@ -66,10 +67,12 @@ let entered = false
 function Hero() {
   const [index, setIndex] = useState(0)
   const { put, open } = useCart()
+  const { pizzas, available } = useMenu()
   const { name, price, slug } = pizzas[index]
   const reduced = useReducedMotion()
   const [rising, setRising] = useState(() => !entered && !reduced && !location.hash)
   const [filter, setFilter] = useState('Semua')
+  const soldOut = !available(line(slug))
   const visible = pizzas.filter((p) => filter === 'Semua' || p.filters.includes(filter))
   useEffect(() => {
     entered = true
@@ -240,6 +243,7 @@ function Hero() {
               }}
               className="hero-pizza"
               data-pizza
+              disabled={soldOut}
               ref={source}
               type="button"
               aria-label={'Pesan pizza ' + name}
@@ -338,12 +342,14 @@ function Hero() {
           <motion.div className="order-block" style={{ opacity: reduced ? 1 : fade }}>
             <Button
               data-order
+              disabled={soldOut}
               className="order"
               onClick={order}
-              aria-label={'Pesan ' + name + ' · ' + rupiah(price)}
+              aria-label={(soldOut ? 'Habis ' : 'Pesan ') + name + ' · ' + rupiah(price)}
             >
               <Roll value={name}>
-                Pesan {name.split(' ')[0]} <span className="mx-1">·</span> {rupiah(price)}
+                {soldOut ? 'Habis' : 'Pesan ' + name.split(' ')[0]} <span className="mx-1">·</span>{' '}
+                {rupiah(price)}
               </Roll>
               <Icon name="plus" size={20} />
             </Button>
@@ -401,6 +407,7 @@ function Hero() {
 function MenuRow({ pizza }: { pizza: Pizza }) {
   const { put } = useCart()
   const { name, ingredients, price, slug } = pizza
+  const soldOut = !useMenu().available(line(slug))
   const reduced = useReducedMotion()
   const x = useSpring(0, spring),
     y = useSpring(0, spring)
@@ -440,47 +447,57 @@ function MenuRow({ pizza }: { pizza: Pizza }) {
       </Link>
       <Button
         className="outline"
-        aria-label={'Tambah ' + name}
+        disabled={soldOut}
+        aria-label={(soldOut ? 'Habis ' : 'Tambah ') + name}
         onClick={() => put(line(slug), image.current)}
       >
-        <Icon name="plus" size={16} /> Tambah
+        {soldOut ? (
+          'Habis'
+        ) : (
+          <>
+            <Icon name="plus" size={16} /> Tambah
+          </>
+        )}
       </Button>
     </>
   )
 }
-const questions = [
-  {
-    title: 'Ada ukuran apa saja?',
-    answer: `Pilih ${sizes.join(' atau ')} di halaman pizza favoritmu. Harga langsung berubah sesuai pilihanmu.`,
-  },
-  {
-    title: 'Bisa racik pizza sendiri?',
-    answer: (
-      <>
-        Bisa. Pilih dasar tomat atau minyak zaitun, tentukan kejunya, lalu tambah hingga {toppingLimit}{' '}
-        topping.
-        <Link to="/racik">
-          Racik pizza <Icon name="arrow" size={16} />
-        </Link>
-      </>
-    ),
-  },
-  {
-    title: 'Bisa antar ke area mana saja?',
-    answer: `Pilihan antar mencakup ${new Intl.ListFormat('id').format(zones.map(({ name }) => name))}. Pilih area di keranjang untuk melihat ongkos dan perkiraan waktu antar.`,
-  },
-  {
-    title: 'Kalau mau ambil sendiri?',
-    answer: 'Pilih “Ambil sendiri” saat checkout, lalu tentukan waktunya. Ongkos antar otomatis dihapus.',
-  },
-  {
-    title: 'Apa saya perlu membayar?',
-    answer:
-      'Tidak. Ini simulasi pemesanan. Pakai data contoh, ya. Tidak ada uang yang ditagih atau pizza yang dikirim.',
-  },
-]
-
 function FAQ() {
+  const { zones, toppingLimit } = useMenu()
+  const questions = [
+    {
+      title: 'Ada ukuran apa saja?',
+      answer: `Pilih ${sizes.join(' atau ')} di halaman pizza favoritmu. Harga langsung berubah sesuai pilihanmu.`,
+    },
+    {
+      title: 'Bisa racik pizza sendiri?',
+      answer: (
+        <>
+          Bisa. Pilih dasar tomat atau minyak zaitun, tentukan kejunya, lalu tambah hingga {toppingLimit}{' '}
+          topping.
+          <Link to="/racik">
+            Racik pizza <Icon name="arrow" size={16} />
+          </Link>
+        </>
+      ),
+    },
+    {
+      title: 'Bisa antar ke area mana saja?',
+      answer: !zones.length
+        ? 'Saat ini hanya tersedia ambil sendiri.'
+        : `Pilihan antar mencakup ${new Intl.ListFormat('id').format(zones.map(({ name }) => name))}. Pilih area di keranjang untuk melihat ongkos dan perkiraan waktu antar.`,
+    },
+    {
+      title: 'Kalau mau ambil sendiri?',
+      answer: 'Pilih “Ambil sendiri” saat checkout, lalu tentukan waktunya. Ongkos antar otomatis dihapus.',
+    },
+    {
+      title: 'Apa saya perlu membayar?',
+      answer:
+        'Tidak. Ini simulasi pemesanan. Pakai data contoh, ya. Tidak ada uang yang ditagih atau pizza yang dikirim.',
+    },
+  ]
+
   return (
     <section className="faq wrap section" id="faq" aria-labelledby="faq-title" tabIndex={-1}>
       <h2 id="faq-title">Sering ditanya.</h2>

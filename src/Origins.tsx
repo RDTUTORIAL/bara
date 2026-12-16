@@ -1,3 +1,4 @@
+import { useMenu } from './Menu'
 import { useReducedMotion } from './preference'
 import { useStage } from './scroll'
 // Framer Motion owns UI and all 2D layers. ScrollTrigger only reports section progress.
@@ -172,6 +173,7 @@ export function Pantry() {
 }
 
 export function Visit() {
+  const { hours, store } = useMenu()
   const reduced = useReducedMotion()
   const ref = useRef<HTMLElement>(null)
   const p = useStage(ref)
@@ -193,7 +195,10 @@ export function Visit() {
               <Words>Duduk dekat tungku.</Words>
             </h2>
             <address>Canggu, Bali</address>
-            <p>Setiap hari · 16.00 – 23.00 WITA</p>
+            <p>
+              Setiap hari · {hours}
+              {store?.paused ? ' · Layanan dijeda' : ''}
+            </p>
             <Link className="button delivery" to="/#menu">
               <Icon name="chat" size={25} /> Pesan antar
             </Link>

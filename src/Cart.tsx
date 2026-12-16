@@ -1,3 +1,4 @@
+import { useMenu } from './Menu'
 import { useReducedMotion } from './preference'
 import { Thumbnail } from './Composition'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -10,12 +11,8 @@ import {
   lineName,
   lineImage,
   lineDetails,
-  zones,
-  area,
   restore,
   rupiah,
-  totals,
-  unit,
   type Line,
 } from './order'
 import { Button, inOut, out, usePageScroll } from './motion'
@@ -46,7 +43,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return []
     }
   })
-  const [zone, setZone] = useState(zones[0].name)
+  const { zones, available } = useMenu()
+  const [zone, setZone] = useState(zones[0]?.name ?? '')
   const [delivery, setDelivery] = useState(true)
   const [open, show] = useState(false)
   const [flight, setFlight] = useState<Flight | null>(null)
@@ -60,6 +58,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items])
   function put(item: Line, source?: HTMLElement | null) {
+    if (!available(item)) return
     setItems((current) => add(current, item))
     const target = document.querySelector('[data-cart]')?.getBoundingClientRect()
     if (source && target && !reduced) {
@@ -93,7 +92,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clear: () => {
           setItems([])
           setDelivery(true)
-          setZone(zones[0].name)
+          setZone(zones[0]?.name ?? '')
         },
       }}
     >
@@ -150,20 +149,28 @@ export function Stepper({ qty, change, name }: { qty: number; change: (qty: numb
 
 export function Zone() {
   const { zone, setZone } = useCart()
+  const { area, zones } = useMenu()
   const z = area(zone)
   return (
     <div className="zone-info">
       <label>
         <img src="/img/area-pin.webp" alt="" width="256" height="256" />
         Area antar{' '}
-        <select name="zone" value={zone} onChange={(e) => setZone(e.target.value)}>
+        <select name="zone" value={z ? zone : ''} onChange={(e) => setZone(e.target.value)}>
+          {!z && (
+            <option value="" disabled>
+              Pilih area
+            </option>
+          )}
           {zones.map((z) => (
             <option key={z.name}>{z.name}</option>
           ))}
         </select>
       </label>
       <p aria-live="polite">
-        {rupiah(z.fee)} · {z.eta} menit
+        {z
+          ? rupiah(z.fee) + ' · ' + z.eta + ' menit'
+          : 'Area tidak tersedia. Pilih area lain atau ambil sendiri.'}
       </p>
     </div>
   )
@@ -171,13 +178,19 @@ export function Zone() {
 export function Prices({
   items,
   delivery = true,
+  quote,
   zone,
 }: {
   items: Line[]
+  quote?: { subtotal: number; deliveryFee: number; total: number }
   delivery?: boolean
   zone: string
 }) {
-  const { subtotal, fee, total } = totals(items, delivery, zone)
+  const { totals, area } = useMenu()
+  const { subtotal, fee, total } = quote
+    ? { ...quote, fee: quote.deliveryFee }
+    : totals(items, delivery, zone)
+  const missing = delivery && !quote && !area(zone)
   return (
     <dl className="prices">
       <div>
@@ -186,11 +199,11 @@ export function Prices({
       </div>
       <div>
         <dt>{delivery ? 'Ongkos antar' : 'Ambil sendiri'}</dt>
-        <dd>{fee ? rupiah(fee) : 'Gratis'}</dd>
+        <dd>{missing ? 'Pilih area' : fee ? rupiah(fee) : 'Gratis'}</dd>
       </div>
       <div>
         <dt>Total</dt>
-        <dd>{rupiah(total)}</dd>
+        <dd>{missing ? '—' : rupiah(total)}</dd>
       </div>
     </dl>
   )
@@ -205,6 +218,7 @@ export function LineInfo({ item }: { item: Line }) {
 }
 const accessibleLine = (item: Line) => lineName(item) + ', ' + lineDetails(item)
 function Drawer({ update }: { update: (item: Line, qty: number) => void }) {
+  const { unit, available } = useMenu()
   const { items, show, delivery, zone } = useCart()
   const dialog = useRef<HTMLDialogElement>(null)
   const reduced = useReducedMotion()
@@ -278,6 +292,7 @@ function Drawer({ update }: { update: (item: Line, qty: number) => void }) {
                     <Thumbnail item={item} />
                     <div>
                       <LineInfo item={item} />
+                      {!available(item) && <p className="error">Habis · Hapus untuk melanjutkan.</p>}
                       <Stepper qty={item.qty} change={(q) => update(item, q)} name={accessibleLine(item)} />
                     </div>
                     <div className="flex flex-col justify-between items-end">
@@ -297,7 +312,7 @@ function Drawer({ update }: { update: (item: Line, qty: number) => void }) {
             </ul>
             {delivery && <Zone />}
             <Prices items={items} delivery={delivery} zone={zone} />
-            <Button onClick={() => go('/checkout')}>
+            <Button disabled={items.some((i) => !available(i))} onClick={() => go('/checkout')}>
               Checkout <Icon name="arrow" />
             </Button>
           </>

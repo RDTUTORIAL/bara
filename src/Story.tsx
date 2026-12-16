@@ -1,3 +1,4 @@
+import { useMenu } from './Menu'
 import { useReducedMotion } from './preference'
 import { Depth } from './depth/Depth'
 import { Thumbnail } from './Composition'
@@ -19,7 +20,7 @@ import {
 } from 'framer-motion'
 import { Roll, Words, out } from './motion'
 import { useCart } from './Cart'
-import { totals, rupiah, lineName } from './order'
+import { rupiah, lineName } from './order'
 import { Seal, Wordmark, Flame } from './brand'
 import './story.css'
 
@@ -451,6 +452,7 @@ export function Packing() {
   const scrollYProgress = useStage(ref)
   const near = useInView(ref, { margin: '550px 0px', once: true })
   const { items, show } = useCart()
+  const {totals}=useMenu()
   const { subtotal } = totals(items, false)
   const finish = useMotionValue(1)
   const reduced = useReducedMotion()

@@ -1,3 +1,5 @@
+import { useOffer, type Quote } from './useOffer'
+import { useMenu, windowLabel, wita } from './Menu'
 import { localAccess, request, watchSession, type Address } from './access'
 import { useReducedMotion } from './preference'
 import { Thumbnail } from './Composition'
@@ -9,25 +11,20 @@ import { Icon } from './Icons'
 import { Seal } from './brand'
 import { Button, Words, out } from './motion'
 import {
-  area,
   emptyForm,
   whatsapp,
   zones,
   type SummaryData,
-  extras,
   keyOf,
   largePrice,
   line,
   pantry,
   payments,
-  pizzaBySlug,
   pizzaSrc,
   restore,
   rupiah,
   sizes,
   times,
-  totals,
-  unit,
   validate,
   type Details,
   type Errors,
@@ -68,7 +65,8 @@ export function NotFound({ receipt = false }: { receipt?: boolean }) {
 
 export function Detail() {
   const { slug = '' } = useParams()
-  const pizza = pizzaBySlug(slug)
+  const { pizzas, extras, unit, available } = useMenu()
+  const pizza = pizzas.find((p) => p.slug === slug)
   const [large, setLarge] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [qty, setQty] = useState(1)
@@ -111,30 +109,40 @@ export function Detail() {
               <label className="choice" key={label}>
                 <input type="radio" name="size" checked={large === !!i} onChange={() => setLarge(!!i)} />
                 <span>{label}</span>
-                <strong>{i ? '+' + rupiah(largePrice) : rupiah(pizza.price)}</strong>
+                <strong>
+                  {i
+                    ? localAccess
+                      ? rupiah(unit(line(slug, true)))
+                      : '+' + rupiah(largePrice)
+                    : rupiah(pizza.price)}
+                </strong>
               </label>
             ))}
           </fieldset>
           <fieldset>
             <legend>Tambahan</legend>
-            {extras.map((t) => (
+            {extras(slug).map((t) => (
               <label className="choice" key={t.id}>
                 <input
                   type="checkbox"
+                  disabled={!t.available && !selected.includes(t.id)}
                   checked={selected.includes(t.id)}
                   onChange={(e) =>
                     setSelected(e.target.checked ? [...selected, t.id] : selected.filter((id) => id !== t.id))
                   }
                 />
-                <span>{t.name}</span>
+                <span>
+                  {t.name}
+                  {!t.available ? ' · Habis' : ''}
+                </span>
                 <strong>+{rupiah(t.price)}</strong>
               </label>
             ))}
           </fieldset>
           <div className="buy">
             <Stepper name={pizza.name} qty={qty} change={setQty} />
-            <Button data-add onClick={() => put(item)}>
-              Tambah · {rupiah(unit(item) * qty)}
+            <Button data-add disabled={!available(item)} onClick={() => put(item)}>
+              {available(item) ? 'Tambah · ' + rupiah(unit(item) * qty) : 'Pilihan habis'}
             </Button>
           </div>
         </div>
@@ -143,7 +151,14 @@ export function Detail() {
   )
 }
 
-const steps = ['Data diri', 'Pengiriman', 'Pembayaran']
+const steps = ['Data diri', 'Pengiriman', localAccess ? 'Penawaran' : 'Pembayaran']
+function actionLabel(step: number, pending: boolean, approved: boolean) {
+  if (pending) return 'Memeriksa…'
+  if (approved) return 'Disetujui'
+  if (step === 3) return localAccess ? 'Setujui total' : 'Buat pesanan'
+  return localAccess && step === 2 ? 'Cek harga' : 'Lanjut'
+}
+
 type Receipt = SummaryData & { created: number }
 function readReceipt(id: string): Receipt | null {
   try {
@@ -167,33 +182,45 @@ function readReceipt(id: string): Receipt | null {
 }
 let recent: Receipt | null = null
 
-function Summary({ items, delivery, zone }: { items: Line[]; delivery: boolean; zone: string }) {
+function Summary({
+  items,
+  delivery,
+  zone,
+  quote,
+}: {
+  items: Line[]
+  delivery: boolean
+  zone: string
+  quote?: Quote
+}) {
+  const { unit } = useMenu()
   return (
     <details data-lenis-prevent className="summary" open={matchMedia('(min-width: 900px)').matches}>
       <summary>
         Ringkasan pesanan <Icon name="down" />
       </summary>
       <ul>
-        {items.map((item) => (
+        {items.map((item, i) => (
           <li key={keyOf(item)}>
             <Thumbnail item={item} />
             <div>
               <LineInfo item={item} />
               <small>
-                {item.qty} × {rupiah(unit(item))}
+                {item.qty} × {rupiah(quote?.items[i]?.unitPrice ?? unit(item))}
               </small>
             </div>
-            <strong>{rupiah(unit(item) * item.qty)}</strong>
+            <strong>{rupiah(quote?.items[i]?.lineTotal ?? unit(item) * item.qty)}</strong>
           </li>
         ))}
       </ul>
-      <Prices items={items} delivery={delivery} zone={zone} />
+      <Prices quote={quote} items={items} delivery={delivery} zone={zone} />
     </details>
   )
 }
 
 export function Checkout() {
   const { items, clear, delivery, setDelivery, zone, setZone } = useCart()
+  const { zones, area, totals } = useMenu()
   const [saved, setSaved] = useState<Address[]>([])
   const [accountNote, setAccountNote] = useState('')
   const useSavedProfile = localAccess && new URLSearchParams(location.search).get('akun') === '1'
@@ -204,6 +231,8 @@ export function Checkout() {
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
+  const offer = useOffer(items, delivery, zone, step, data.time, move)
+  const { quote } = offer
   useEffect(() => {
     if (!useSavedProfile) return
     let open = true
@@ -212,7 +241,7 @@ export function Checkout() {
       if (!open) return
       setSaved([])
       setData(emptyForm)
-      setStep(1)
+      offer.back(1)
       setAccountNote('Data akun tidak tersedia. Kamu tetap bisa mengisi formulir sebagai tamu.')
     }
     const stop = watchSession(async () => {
@@ -288,10 +317,23 @@ export function Checkout() {
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     if (submitting || !items.length) return
-    const invalid = validate(step, data)
+    if (offer.pending) return
+    if (localAccess && step === 3) {
+      void offer.submit()
+      return
+    }
+    const invalid = validate(
+      step,
+      data,
+      offer.options.map((o) => o.id),
+    )
     setErrors(invalid)
     if (Object.keys(invalid).length) {
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus())
+      return
+    }
+    if (localAccess && step === 2) {
+      if (!offer.issue) void offer.submit()
       return
     }
     if (step < 3) {
@@ -326,7 +368,7 @@ export function Checkout() {
           <ol className="checkout-steps">
             {steps.map((label, i) => (
               <li key={label} aria-current={step === i + 1 ? 'step' : undefined}>
-                <button type="button" disabled={i + 1 >= step} onClick={() => move(i + 1)}>
+                <button type="button" disabled={i + 1 >= step} onClick={() => offer.back(i + 1)}>
                   {i + 1}. {label}
                 </button>
               </li>
@@ -384,7 +426,13 @@ export function Checkout() {
                       onChange={() => setDelivery(delivery)}
                     />
                     <span>{delivery ? 'Antar' : 'Ambil sendiri'}</span>
-                    <strong>{delivery ? rupiah(totals(items, true, zone).fee) : 'Gratis'}</strong>
+                    <strong>
+                      {delivery
+                        ? area(zone)
+                          ? rupiah(totals(items, true, zone).fee)
+                          : 'Pilih area'
+                        : 'Gratis'}
+                    </strong>
                   </label>
                 ))}
               </fieldset>
@@ -394,19 +442,24 @@ export function Checkout() {
                   <select
                     name="saved"
                     value={
-                      saved.find((item) => item.address === data.address && item.zone === area(zone).code)
+                      saved.find((item) => item.address === data.address && item.zone === area(zone)?.code)
                         ?.id ?? ''
                     }
                     onChange={(event) => {
                       const item = saved.find((item) => item.id === event.target.value)
                       const selected = zones.find((z) => z.code === item?.zone)
+                      if (item && !selected) return
                       if (selected) setZone(selected.name)
                       change('address', item?.address ?? '')
                     }}
                   >
                     <option value="">Isi sendiri</option>
                     {saved.map((item) => (
-                      <option key={item.id} value={item.id}>
+                      <option
+                        key={item.id}
+                        value={item.id}
+                        disabled={!zones.some((z) => z.code === item.zone)}
+                      >
                         {item.label}
                       </option>
                     ))}
@@ -437,22 +490,53 @@ export function Checkout() {
                 <select
                   {...field('time')}
                   required
-                  value={data.time}
+                  value={offer.options.some((o) => o.id === data.time) ? data.time : ''}
                   onChange={(e) => change('time', e.target.value)}
                 >
                   <option value="" disabled>
                     Pilih waktu
                   </option>
-                  {times.map((t) => (
-                    <option key={t}>{t}</option>
+                  {offer.options.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
                   ))}
                 </select>
                 {error('time')}
                 <small className="desc">
-                  Di luar jam buka, “Segera” berarti saat tungku buka pukul 16.00 WITA.
+                  {localAccess
+                    ? 'Waktu tiba atau siap diambil hari ini.'
+                    : 'Di luar jam buka, “Segera” berarti saat tungku buka pukul 16.00 WITA.'}
                 </small>
               </label>
+              {offer.issue && (
+                <div role="status">
+                  {offer.issue}{' '}
+                  <button type="button" className="back" onClick={offer.retry}>
+                    Muat ulang
+                  </button>
+                </div>
+              )}
             </div>
+          ) : localAccess ? (
+            quote && (
+              <div className="fields quote-review">
+                <p>
+                  {delivery ? 'Antar ke ' + data.address + ', ' + zone : 'Ambil di BARA'}
+                  <br />
+                  {windowLabel(quote.fulfillment)} WITA
+                </p>
+                <div>
+                  <small>{delivery ? 'Total termasuk ongkir' : 'Total · Ambil sendiri gratis'}</small>
+                  <strong data-quote-total>{rupiah(quote.total)}</strong>
+                </div>
+                {offer.approved ? (
+                  <p role="status">Total disetujui. Belum ada pesanan atau tagihan.</p>
+                ) : (
+                  <p>Berlaku sampai {wita(quote.expiresAt)} WITA. Stok belum ditahan.</p>
+                )}
+              </div>
+            )
           ) : (
             <div className="fields">
               <fieldset>
@@ -477,21 +561,31 @@ export function Checkout() {
             </div>
           )}
           <p className="desc my-5">
-            Ini pesanan latihan. Pakai data contoh, ya. Kami tidak akan menagih atau mengantar pizza.
+            {localAccess
+              ? 'Hanya pemeriksaan harga. Pesanan dan pembayaran belum dibuka.'
+              : 'Ini pesanan latihan. Pakai data contoh, ya. Kami tidak akan menagih atau mengantar pizza.'}
           </p>
+          {offer.message && (
+            <p role="alert" className="error mb-4">
+              {offer.message}
+            </p>
+          )}
           <div className="form-controls">
             {step > 1 && (
-              <button type="button" className="back" onClick={() => move(step - 1)}>
+              <button type="button" className="back" onClick={() => offer.back(step - 1)}>
                 <Icon name="arrow" size={18} className="rotate-180" /> Kembali
               </button>
             )}
-            <Button type="submit" disabled={submitting}>
-              {step === 3 ? 'Buat pesanan' : 'Lanjut'}
+            <Button
+              type="submit"
+              disabled={submitting || offer.pending || offer.approved || (step === 2 && !!offer.issue)}
+            >
+              {actionLabel(step, offer.pending, offer.approved)}
               <Icon name="arrow" />
             </Button>
           </div>
         </form>
-        <Summary items={items} delivery={data.delivery} zone={zone} />
+        <Summary quote={quote} items={items} delivery={data.delivery} zone={zone} />
       </div>
     </div>
   )

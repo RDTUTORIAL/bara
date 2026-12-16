@@ -1,12 +1,14 @@
+import { useMenu } from './Menu'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Composition } from './Composition'
 import { useCart } from './Cart'
 import { Icon } from './Icons'
 import { Button, Roll } from './motion'
-import { bases, cheeses, choices, custom, crustPrice, rupiah, toppingLimit, unit, type Recipe } from './order'
+import { custom, rupiah, type Recipe } from './order'
 
 export function Builder() {
+  const { bases, cheeses, choices, crustPrice, toppingLimit, unit, available } = useMenu()
   const [recipe, setRecipe] = useState<Recipe>({ base: 'tomato', cheese: 'normal', toppings: [] })
   const item = custom(recipe)
   const price = rupiah(unit(item))
@@ -33,11 +35,13 @@ export function Builder() {
                     <input
                       type="radio"
                       name={k}
+                      disabled={!o.available}
                       checked={recipe[k] === o.id}
                       onChange={() => setRecipe({ ...recipe, [k]: o.id })}
                     />
                     <span>
                       {o.name}
+                      {!o.available ? ' · Habis' : ''}
                       {o.price > 0 && <small>+{rupiah(o.price)}</small>}
                     </span>
                   </label>
@@ -61,7 +65,7 @@ export function Builder() {
                       type="checkbox"
                       value={t.id}
                       checked={on}
-                      disabled={!on && count === toppingLimit}
+                      disabled={!on && (count === toppingLimit || !t.available)}
                       onChange={() =>
                         setRecipe({
                           ...recipe,
@@ -74,7 +78,7 @@ export function Builder() {
                     <span>
                       <img src={'/img/' + t.image + '.webp'} alt="" width="400" height="400" />
                       {t.name}
-                      <small>+{rupiah(t.price)}</small>
+                      <small>{t.available ? '+' + rupiah(t.price) : 'Habis'}</small>
                     </span>
                   </label>
                 )
@@ -90,8 +94,8 @@ export function Builder() {
             <strong aria-live="polite" className="amount">
               <Roll value={price} />
             </strong>
-            <Button data-recipe onClick={() => put(item)}>
-              Tambah ke keranjang <Icon name="plus" size={17} />
+            <Button data-recipe disabled={!available(item)} onClick={() => put(item)}>
+              {available(item) ? 'Tambah ke keranjang' : 'Pilihan habis'} <Icon name="plus" size={17} />
             </Button>
           </div>
         </div>

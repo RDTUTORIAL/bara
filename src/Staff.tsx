@@ -1,3 +1,4 @@
+import { ManageMenu } from './ManageMenu'
 import { useEffect, useState } from 'react'
 import { request, useAccess, useLetter, type Access, type Member } from './access'
 import { AccessLayout, Password, submit } from './Account'
@@ -97,6 +98,9 @@ export default function Staff() {
                 Keluar
               </button>
             </div>
+            {(role === 'OWNER' || role === 'ADMIN') && (
+              <ManageMenu key={session.actor.id + '-store'} access={access} />
+            )}
             {role === 'OWNER' && <Members key={session.actor.id} access={access} />}
           </>
         )}
@@ -144,7 +148,7 @@ function Members({ access }: { access: Access }) {
   return (
     <>
       <form
-        className="fields"
+        className="fields reauth"
         onSubmit={submit(access, async (data) => {
           await request(
             'reauth',
@@ -152,7 +156,7 @@ function Members({ access }: { access: Access }) {
             session,
           )
           setNotice('Identitas dikonfirmasi untuk 5 menit.')
-          document.querySelector<HTMLFormElement>('.staff form')?.reset()
+          document.querySelector<HTMLFormElement>('.staff .reauth')?.reset()
         })}
       >
         <h2>Konfirmasi identitas</h2>

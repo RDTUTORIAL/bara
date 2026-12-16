@@ -1,3 +1,4 @@
+import { MenuProvider } from './Menu'
 import { useReducedMotion } from './preference'
 import { Sound, Embers } from './Atmosphere'
 import { Wordmark } from './brand'
@@ -147,7 +148,7 @@ function App() {
                 />
               )}
               <Route path="/checkout" element={<Checkout key={location.search} />} />
-              <Route path="/pesanan/:id" element={<Confirmation />} />
+              {!localAccess && <Route path="/pesanan/:id" element={<Confirmation />} />}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </motion.div>
@@ -178,7 +179,9 @@ createRoot(document.getElementById('root')!).render(
           <Staff />
         </Suspense>
       ) : (
-        <App />
+        <MenuProvider>
+          <App />
+        </MenuProvider>
       )}
     </MotionConfig>
   </BrowserRouter>,

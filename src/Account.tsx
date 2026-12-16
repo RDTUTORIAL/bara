@@ -1,8 +1,8 @@
+import { useMenu } from './Menu'
 import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Seal } from './brand'
 import { Button } from './motion'
-import { zones } from './order'
 import { request, useAccess, useLetter, type Access, type Address, type Profile } from './access'
 
 export function AccessLayout({
@@ -187,6 +187,7 @@ function AccountDetails({ access, fromCart }: { access: Access; fromCart: boolea
     }
   }, [retry])
 
+  const { zones } = useMenu()
   async function saveProfile(fields: FormData) {
     const name = String(fields.get('name')).trim()
     const phone = String(fields.get('phone')).trim()
@@ -320,7 +321,12 @@ function AccountDetails({ access, fromCart }: { access: Access; fromCart: boolea
             </label>
             <label>
               Zona pengantaran
-              <select name="zone" defaultValue={editing?.zone}>
+              <select name="zone" required defaultValue={editing?.zone ?? zones[0]?.code ?? ''}>
+                {(!zones.length || (editing && !zones.some((z) => z.code === editing.zone))) && (
+                  <option value="" disabled>
+                    Pilih area aktif
+                  </option>
+                )}
                 {zones.map((zone) => (
                   <option key={zone.code} value={zone.code}>
                     {zone.name}

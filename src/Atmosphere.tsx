@@ -1,3 +1,4 @@
+import { useMenu, hourLabel } from './Menu'
 import { useReducedMotion } from './preference'
 import { useEffect, useRef, useState } from 'react'
 import { animate, motion } from 'framer-motion'
@@ -6,24 +7,29 @@ import { untilOpening } from './order'
 import { out } from './motion'
 
 export function OvenClock() {
-  const [wait, setWait] = useState(() => untilOpening(Date.now()))
+  const { opens, closes, hours, store, received } = useMenu()
+  const [tick, setTick] = useState(() => performance.now())
   useEffect(() => {
-    const interval = setInterval(() => setWait(untilOpening(Date.now())), 1000)
+    const interval = setInterval(() => setTick(performance.now()), 1000)
     return () => clearInterval(interval)
   }, [])
+  const now = store ? Date.parse(store.serverTime) + Math.max(0, tick - received) : Date.now()
+  const wait = untilOpening(now, opens, closes)
   const time = [Math.floor(wait / 3600), Math.floor(wait / 60) % 60, wait % 60]
     .map((x) => String(x).padStart(2, '0'))
     .join(':')
   return (
-    <span className="oven-time" title="Setiap hari, pukul 16.00–23.00 WITA">
+    <span className="oven-time" title={'Setiap hari, pukul ' + hours}>
       <Flame />
-      {wait ? (
+      {store?.paused ? (
+        'Layanan dijeda'
+      ) : wait ? (
         <>
           <span>Tungku tutup · Buka dalam </span>
           <time>{time}</time>
         </>
       ) : (
-        'Tungku buka · Sampai 23.00 WITA'
+        'Tungku buka · Sampai ' + hourLabel(closes) + ' WITA'
       )}
     </span>
   )

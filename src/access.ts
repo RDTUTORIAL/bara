@@ -63,7 +63,8 @@ export async function request<K extends Operation>(
     'http://127.0.0.1:' +
     (import.meta.env.VITE_API_PORT || '3000') +
     '/api/v1' +
-    pattern.replace(':id', encodeURIComponent(id ?? ''))
+    pattern.replace(/:(id|slug|code)/, encodeURIComponent(id ?? '')) +
+    (method === 'GET' && data ? '?' + new URLSearchParams(data as Record<string, string>) : '')
   if (!localAccess) throw new AccessError('Akun hanya tersedia di situs lokal.')
   const response = await fetch(url, {
     method,
@@ -71,11 +72,11 @@ export async function request<K extends Operation>(
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
     headers: {
-      ...(data !== undefined && { 'Content-Type': 'application/json' }),
+      ...(method !== 'GET' && data !== undefined && { 'Content-Type': 'application/json' }),
       ...(session && method !== 'GET' && { 'X-CSRF-Token': session.csrfToken }),
       ...(version && { 'If-Match': '"' + version + '"' }),
     },
-    body: JSON.stringify(data),
+    body: method === 'GET' ? undefined : JSON.stringify(data),
   })
   const result = response.status === 204 ? undefined : await response.json()
   if (!response.ok) throw new AccessError(result.message, result.code, result.fields?.[0]?.path)

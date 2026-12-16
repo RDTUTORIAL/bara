@@ -11,6 +11,7 @@ export async function accessBrowser(t, base, db, config) {
   for (const staff of [false, true]) {
     const server = await createServer({
       root,
+      cacheDir: 'node_modules/.vite-access-' + (staff ? 'staff' : 'shop'),
       mode: staff ? 'staff' : 'development',
       server: { host: '127.0.0.1', port: 0, hmr: false },
       define: { 'import.meta.env.VITE_API_PORT': JSON.stringify(new URL(base).port) },
@@ -109,6 +110,7 @@ export async function accessBrowser(t, base, db, config) {
   await heading('Akun saya')
   const other = await browser.newPage({ reducedMotion: 'reduce' })
   other.setDefaultTimeout(8000)
+  other.on('pageerror', (error) => errors.push(error.message))
   await other.goto(config.shopOrigin + '/akun')
   await other.getByRole('button', { name: 'Buat akun' }).click()
   await other.locator('[name=email]').fill('second@example.org')
@@ -149,6 +151,109 @@ export async function accessBrowser(t, base, db, config) {
   await button('Aktifkan')
   await heading('Pemilik')
   await size(360, 'staff')
+  await page.getByText('Jam dan kuota hari ini', { exact: true }).click()
+  await fill('hour-17', '3')
+  await fill('limit-margherita', '6')
+  await fill('limit-racik', '5')
+  await button('Simpan jadwal')
+  await page.getByText('Jadwal tersimpan.').waitFor()
+  await button('Buka layanan')
+  await page.getByText('Layanan dibuka.').waitFor()
+  await page.getByText('Jam dan kuota hari ini', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: 'Margherita Bedugul' }).click()
+  await page.locator('[name=margherita-28]').scrollIntoViewIfNeeded()
+  await size(360, 'price')
+  const buyer = await browser.newPage({ viewport: { width: 360, height: 820 }, reducedMotion: 'reduce' })
+  buyer.setDefaultTimeout(9000)
+  buyer.on('pageerror', (error) => errors.push(error.message))
+  buyer.on('console', (msg) => {
+    if (msg.type() === 'error' && !/Failed to load resource: .*status of (409|503) /.test(msg.text()))
+      errors.push(msg.text())
+  })
+  await buyer.goto(config.shopOrigin + '/menu/margherita')
+  await buyer.locator('[data-add]').click()
+  await buyer.getByRole('button', { name: 'Checkout' }).click()
+  await buyer.locator('[name=name]').fill('Wayan')
+  await buyer.locator('[name=phone]').fill('081234567890')
+  const next = buyer.locator('form button[type=submit]')
+  await next.click()
+  await buyer.locator('[name=address]').fill('Jalan Raya Canggu 1')
+  await buyer.locator('[name=time]').selectOption('ASAP')
+  await next.click()
+  await buyer.getByText(/Berlaku sampai/).waitFor()
+  const total = buyer.locator('form [data-quote-total]')
+  assert.match(await total.innerText(), /100\.000/)
+  await fill('margherita-28', '90000')
+  await button('Simpan Margherita Bedugul')
+  await page.getByText('Margherita Bedugul tersimpan.').waitFor()
+  await buyer.bringToFront()
+  await next.click()
+  await buyer.getByText(/Harga atau layanan berubah/).waitFor()
+  assert.match(await total.innerText(), /105\.000/)
+  assert.equal(await buyer.getByText(/Total disetujui/).count(), 0)
+  for (const width of [360, 768, 1024, 1440, 1920]) {
+    await buyer.setViewportSize({ width, height: 820 })
+    assert.ok(await buyer.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await buyer.evaluate(() => scrollTo(0, 0))
+    if (process.env.BARA_CAPTURES)
+      await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/quote' + width + '.png', fullPage: true })
+  }
+  await next.click()
+  await buyer.getByText(/Total disetujui/).waitFor()
+  assert.equal(await buyer.evaluate(() => sessionStorage.getItem('bara-receipt')), null)
+  assert.equal(await buyer.evaluate(() => JSON.parse(localStorage.getItem('bara-cart-v1')).length), 1)
+  await buyer.reload()
+  await buyer.locator('[name=name]').waitFor()
+  await page.locator('details[open] [name=active]').uncheck()
+  const save = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/staff/products/margherita') && response.request().method() === 'PATCH',
+  )
+  await button('Simpan Margherita Bedugul')
+  assert.equal((await save).status(), 200)
+  await buyer.goto(config.shopOrigin + '/menu/margherita')
+  await buyer.locator('[data-add]:disabled').waitFor()
+  await buyer.locator('[data-cart]').click()
+  await buyer.getByText(/Habis · Hapus/).waitFor()
+  assert.equal(await buyer.getByRole('button', { name: 'Checkout' }).isDisabled(), true)
+  await buyer.locator('[data-remove]').click()
+  await buyer.route(
+    '**/api/v1/catalog',
+    (route) =>
+      route.fulfill({
+        status: 503,
+        headers: {
+          'Access-Control-Allow-Origin': config.shopOrigin,
+          'Access-Control-Allow-Credentials': 'true',
+        },
+        json: { message: 'Coba lagi.' },
+      }),
+    { times: 1 },
+  )
+  await buyer.goto(config.shopOrigin + '/racik')
+  await buyer.getByText('Menu belum tersedia.').waitFor()
+  assert.equal(await buyer.locator('[data-recipe]').count(), 0)
+  await buyer.getByRole('button', { name: 'Coba lagi' }).click()
+  await buyer.locator('[name=cheese]').last().check()
+  await buyer.locator('[value=basil]').check()
+  await buyer.locator('[value=salami]').check()
+  await buyer.locator('[data-recipe]').click()
+  await buyer.getByRole('button', { name: 'Checkout' }).click()
+  await buyer.locator('[name=name]').fill('Made')
+  await buyer.locator('[name=phone]').fill('081234567890')
+  await next.click()
+  await buyer.locator('[name=delivery]').last().check()
+  await buyer.locator('[name=time]').selectOption('ASAP')
+  await next.click()
+  await buyer.getByText(/Berlaku sampai/).waitFor()
+  assert.match(await total.innerText(), /107[.]000/)
+  await buyer.locator('[data-cart]').click()
+  await buyer.locator('dialog .stepper button').last().click()
+  await buyer.keyboard.press('Escape')
+  await buyer.locator('[name=time]').waitFor()
+  assert.equal(await total.count(), 0)
+  await buyer.close()
+  await page.bringToFront()
   const second = await ctx.newPage()
   await second.goto(config.staffOrigin + '/staf')
   await second.getByRole('heading', { name: 'Pemilik', exact: true }).waitFor()
