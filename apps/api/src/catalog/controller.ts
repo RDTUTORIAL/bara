@@ -12,16 +12,19 @@ type Tx = Prisma.TransactionClient
 const snapshot = { isolationLevel: 'RepeatableRead' } as const
 
 export async function products(tx: Tx, day: string) {
+  // Keep related reads sequential on a single transaction connection.
   const rows = await tx.product.findMany({
     orderBy: { slug: 'asc' },
-    include: {
-      limits: { where: { localDate: new Date(day) } },
-      variants: { select: { sizeCm: true, price: true }, orderBy: { sizeCm: 'asc' } },
-      options: { include: { option: true }, orderBy: [{ kind: 'asc' }, { code: 'asc' }] },
-    },
+    include: { variants: { select: { sizeCm: true, price: true }, orderBy: { sizeCm: 'asc' } } },
   })
-  return rows.map(({ limits, options, ...product }) => {
-    const limit = limits[0]?.capacity ?? 0
+  const prices = await tx.productOption.findMany({
+    include: { option: true },
+    orderBy: [{ kind: 'asc' }, { code: 'asc' }],
+  })
+  const limits = await tx.dailyLimit.findMany({ where: { localDate: new Date(day) } })
+  return rows.map((product) => {
+    const limit = limits.find((row) => row.productSlug === product.slug)?.capacity ?? 0
+    const options = prices.filter((row) => row.productSlug === product.slug)
     const available =
       product.active &&
       limit > 0 &&
