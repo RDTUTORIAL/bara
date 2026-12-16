@@ -1,3 +1,4 @@
+import { stages } from './fulfillment'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
@@ -36,9 +37,23 @@ const titles = {
   REFUNDED: 'Dana sudah dikembalikan',
 }
 function status(order: Page['items'][number]) {
+  if (
+    order.fulfillmentStatus === 'COMPLETED' ||
+    (order.paymentStatus === 'PAID' && order.fulfillmentStatus !== 'AWAITING_ACCEPTANCE')
+  )
+    return stages[order.fulfillmentStatus]
   return titles[order.paymentStatus]
 }
 const events = {
+  ACCEPT: stages.ACCEPTED,
+  PREPARE: stages.PREPARING,
+  BAKE: stages.BAKING,
+  PACK: stages.PACKED,
+  READY_FOR_PICKUP: stages.READY_FOR_PICKUP,
+  DISPATCH: stages.OUT_FOR_DELIVERY,
+  COMPLETE: stages.COMPLETED,
+  REJECT: 'Gerai menolak pesanan',
+  CANCEL: 'Dibatalkan gerai',
   ORDER_CREATED: 'Pesanan dibuat',
   PAYMENT_EXPIRED: 'Tenggat berakhir',
   CHANGE_PLANS: 'Dibatalkan pembeli',
@@ -53,6 +68,10 @@ const events = {
 function paymentNote(order: Order) {
   if (order.checkingPayment)
     return 'Kami sedang memeriksa transaksi. Jangan bayar lagi. Bukti ini akan diperbarui otomatis.'
+  if (order.fulfillmentStatus === 'COMPLETED' && order.paymentStatus !== 'PAID')
+    return order.paymentStatus === 'REVIEW'
+      ? 'Pesanan sudah diserahkan. Gerai sedang memeriksa dana. Jangan bayar ulang.'
+      : 'Pesanan sudah diserahkan. Pembayaran telah dibalik.'
   switch (order.paymentStatus) {
     case 'PENDING':
       return (
@@ -66,10 +85,14 @@ function paymentNote(order: Order) {
             : 'Pembayaran belum tersedia. Pesanan uji akan batal otomatis.')
       )
     case 'PAID':
-      return 'Lunas di Midtrans Sandbox. Pesanan menunggu konfirmasi gerai.'
+      if (order.fulfillmentStatus === 'READY_FOR_PICKUP')
+        return 'Tunjukkan nomor pesanan ini saat mengambil pizza di BARA.'
+      return order.fulfillmentStatus === 'AWAITING_ACCEPTANCE'
+        ? 'Lunas di Midtrans Sandbox. Pesanan menunggu konfirmasi gerai.'
+        : 'Lunas di Midtrans Sandbox.'
     case 'REVIEW':
       return (
-        (order.fulfillmentStatus === 'CANCELLED' ? 'Pesanan dibatalkan. ' : '') +
+        (order.fulfillmentStatus === 'CANCELLED' ? 'Pesanan dibatalkan. ' : 'Pesanan ditahan sementara. ') +
         'Gerai sedang memeriksa dana. Jangan bayar ulang.'
       )
     case 'REFUND_PENDING':
@@ -340,11 +363,13 @@ function Receipt({ id, session }: { id: string; session: Session }) {
           </p>
         )}
         {order.allowedActions.includes('OPEN_PAYMENT') && <Pay key={id} id={id} session={session} />}
-        {['EXPIRED', 'FAILED', 'CANCELLED'].includes(order.paymentStatus) && !order.readOnly && (
-          <Link className="back" to="/#menu">
-            Pesan ulang
-          </Link>
-        )}
+        {order.fulfillmentStatus === 'CANCELLED' &&
+          ['EXPIRED', 'FAILED', 'CANCELLED'].includes(order.paymentStatus) &&
+          !order.readOnly && (
+            <Link className="back" to="/#menu">
+              Pesan ulang
+            </Link>
+          )}
         <h2>{delivery ? 'Antar ke ' + order.zoneName : 'Ambil di BARA'}</h2>
         <p>
           {day.format(new Date(order.startsAt))} · {windowLabel(order)} WITA

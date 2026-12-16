@@ -73,6 +73,13 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 - [x] Pengembalian penuh per transaksi, persetujuan pemilik, bukti manual dan penanganan kasus dana di layar staf.
 - [ ] [Uji akun merchant](../../README.md#fase-5--midtrans-sandbox) dengan koneksi sandbox, notifikasi HTTPS, dukungan kanal dan pencocokan laporan dashboard. Belum terverifikasi tanpa kredensial merchant.
 
+### Fase 6 · Operasional gerai
+
+- [x] [Layar staf](../../README.md#fase-6--operasional-gerai), filter, pengingat, keputusan kasir dan satu tiket per pesanan.
+- [x] Tahap dapur, kuota terpakai, ambil sendiri, kurir internal dan konfirmasi serah terima.
+- [x] Penolakan, pembatalan, pengembalian, penahanan saat sengketa dan laporan harian WITA.
+- [ ] Validasi lintas perangkat gerai dan staging dengan SSE pada fase 7. Tunai menunggu prosedur pemilik.
+
 ## 3. Uji penerimaan dari ujung ke ujung
 
 | Kasus uji | Bukti yang dicari |

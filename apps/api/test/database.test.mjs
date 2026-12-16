@@ -50,24 +50,28 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   const now = () => new Date('2026-12-16T'+time+':00+08:00')
   clock.now = now
   const browser = process.env.BARA_ACCESS_BROWSER==='1'
-  let settled=false, snap
+  let snap
+  const settled = new Map()
   if(browser)config.midtrans=sandbox
   const transport=async(url,options)=>{
     if(url.endsWith('/snap/v1/transactions')){
       snap=JSON.parse(options.body).transaction_details
       return Response.json({redirect_url:redirectUrl},{status:201})
     }
-    if(settled && snap && url.endsWith('/status'))return Response.json({
-      status_code:'200',merchant_id:sandbox.merchantId,transaction_id:'txn-browser',order_id:snap.order_id,
-      gross_amount:snap.gross_amount+'.00',currency:'IDR',transaction_status:'settlement',
-      payment_type:'qris',settlement_time:'2026-12-16 16:01:00'
-    })
+    const payment = settled.get(url.split('/').at(-2))
+    if(payment && url.endsWith('/status')) return Response.json(payment)
     return Response.json({status_code:'404'},{status:404})
   }
-  const app = await createApp(config, now,browser?transport:undefined)
+  let app = await createApp(config, now, browser ? transport : undefined)
   async function settle(){
-    settled=true
-    clock.set('17:02')
+    const payment = {
+      status_code:'200',merchant_id:sandbox.merchantId,transaction_id:'txn-'+snap.order_id,order_id:snap.order_id,
+      gross_amount:snap.gross_amount+'.00',currency:'IDR',transaction_status:'settlement',
+      payment_type:'qris',settlement_time:new Date(now().getTime()+7*3600000).toISOString().slice(0,19).replace('T',' ')
+    }
+    settled.set(payment.order_id,payment)
+    settled.set(payment.transaction_id,payment)
+    clock.set(settled.size===2?'17:02':'17:03')
     await app.get(PaymentWorker).tick()
   }
   const db = new Database(config.databaseUrl)
@@ -144,7 +148,14 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   await db.deliveryZone.update({ where: zoneKey, data: { name: 'Canggu', fee: 15000 } })
   if (process.env.BARA_ACCESS_BROWSER === '1') {
     const { accessBrowser } = await import('../../../tests/access.mjs')
-    await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config, settle))
+    // Keep the public limits intact. Start the next scenario with a fresh API
+    // on the same port and verify that the order and staff sessions survive.
+    async function restart() {
+      await app.close()
+      app = await createApp(config, now, transport)
+      await app.listen(Number(new URL(base).port), '127.0.0.1')
+    }
+    await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config, settle, restart))
     return
   }
   await buyerTests(t, base, db, config)

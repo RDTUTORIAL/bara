@@ -1,3 +1,4 @@
+import { operationsBrowser } from './operations.mjs'
 import { redirectUrl } from '../apps/api/test/payments.mjs'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +8,7 @@ import { letter, password } from '../apps/api/test/access.mjs'
 import { code } from '../apps/api/test/staff.mjs'
 import { firstOwner } from '../apps/api/dist/access/staff.js'
 
-export async function accessBrowser(t, base, db, config, settle) {
+export async function accessBrowser(t, base, db, config, settle, restart) {
   const root = fileURLToPath(new URL('../', import.meta.url))
   for (const staff of [false, true]) {
     const server = await createServer({
@@ -439,6 +440,11 @@ export async function accessBrowser(t, base, db, config, settle) {
   await buyer.bringToFront()
   await buyer.reload()
   await buyer.getByRole('heading', { name: 'Dana sedang dikembalikan' }).waitFor()
+  await Promise.all([page.goto('about:blank'), buyer.goto('about:blank')])
+  await restart()
+  await page.goto(config.staffOrigin + '/staf')
+  await heading('Pemilik')
+  await operationsBrowser({ buyer, page, config, settle, next })
   await buyers.close()
   await page.bringToFront()
   const second = await ctx.newPage()
@@ -477,6 +483,12 @@ export async function delayedStaffCheck(page, origin) {
       },
     })
   })
+  await page.route('**/api/v1/staff/orders*', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' },
+      json: { items: [], nextCursor: null },
+    }),
+  )
   await page.goto(origin + '/staf')
   await page.getByRole('heading', { name: 'Kasir' }).waitFor({ timeout: 5000 })
   await page.getByRole('heading', { name: 'Masuk staf' }).waitFor({ timeout: 13000 })

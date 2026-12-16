@@ -43,6 +43,43 @@ function Evidence() {
     </label>
   )
 }
+function CaseDecision({ awaitingCourier }: { awaitingCourier: boolean }) {
+  const [reversed, setReversed] = useState(false)
+  return (
+    <>
+      <label>
+        Hasil pemeriksaan
+        <select
+          name="decision"
+          required
+          defaultValue=""
+          onChange={(event) => setReversed(event.target.value === 'REVERSED')}
+        >
+          <option value="" disabled>
+            Pilih tindakan
+          </option>
+          <option value="CHECKED">Selesai tanpa perubahan dana</option>
+          <option value="RESTORE">Pulihkan setelah verifikasi</option>
+          <option value="REVERSED">Tutup setelah pembalikan</option>
+        </select>
+      </label>
+      {awaitingCourier && reversed && (
+        <label>
+          Hasil konfirmasi kurir
+          <select name="handover" required defaultValue="">
+            <option value="" disabled>
+              Hubungi kurir dulu
+            </option>
+            <option value="DELIVERED">Sudah diserahkan</option>
+            <option value="NOT_DELIVERED">Belum diserahkan</option>
+          </select>
+          <small>Hasil dicatat saat menutup pembalikan dana.</small>
+        </label>
+      )}
+    </>
+  )
+}
+
 export function Finance({ access }: { access: Access }) {
   const { session, busy } = access
   const owner = session?.actor.role === 'OWNER'
@@ -163,7 +200,14 @@ export function Finance({ access }: { access: Access }) {
                           const decision = fields.get('decision') as 'CHECKED' | 'RESTORE' | 'REVERSED'
                           await request(
                             'resolvePaymentCase',
-                            { decision, evidence: String(fields.get('evidence')) },
+                            {
+                              decision,
+                              evidence: String(fields.get('evidence')),
+                              ...(c.awaitingCourier &&
+                                decision === 'REVERSED' && {
+                                  handover: fields.get('handover') as 'DELIVERED' | 'NOT_DELIVERED',
+                                }),
+                            },
                             session,
                             c.id,
                             undefined,
@@ -172,17 +216,7 @@ export function Finance({ access }: { access: Access }) {
                           refresh()
                         })}
                       >
-                        <label>
-                          Hasil pemeriksaan
-                          <select name="decision" required defaultValue="">
-                            <option value="" disabled>
-                              Pilih tindakan
-                            </option>
-                            <option value="CHECKED">Selesai tanpa perubahan dana</option>
-                            <option value="RESTORE">Pulihkan setelah verifikasi</option>
-                            <option value="REVERSED">Tutup setelah pembalikan</option>
-                          </select>
-                        </label>
+                        <CaseDecision awaitingCourier={c.awaitingCourier} />
                         <Evidence />
                         <button className="button" disabled={busy}>
                           Simpan keputusan

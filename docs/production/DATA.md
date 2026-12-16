@@ -32,6 +32,12 @@ Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AE
 
 `payment_events` menyimpan sidik peristiwa dan pengenal minimum. `payment_attempts` menyimpan ID transaksi unik, kanal dan fakta hasil verifikasi IDR. `payment_cases` menampung selisih termasuk referensi tak dikenal. [Indeks unik parsial](../../apps/api/prisma/migrations/20261216043000_payment_case_history/migration.sql) membatasi kasus terbuka per referensi, transaksi dan jenis. Kasus baru tidak menimpa keputusan lama. `refunds.attempt_id` unik. ID refund menjadi kunci permintaan tetap. Kuota `HELD` dan `COMMITTED` sama-sama dihitung. Pekerja tidak menahan kunci gerai selama panggilan jaringan.
 
+## Gerai yang sudah dimigrasikan
+
+[Migrasi fase 6](../../apps/api/prisma/migrations/20261216061500_operations/migration.sql) menambah tahap pemenuhan dan `kitchen_tickets` dengan `order_id` unik. Penerimaan, versi, tiket, histori dan audit ditulis dalam satu transaksi. Pesanan lama tidak mendapat tiket otomatis. Catatan masak dipisahkan dari kontak. Nama kurir disimpan saat berangkat dan tidak dikirim ke dapur. Waktu penutupan dicatat saat selesai atau batal.
+
+Reservasi `COMMITTED` berubah menjadi `CONSUMED` saat persiapan dimulai. Reservasi ini tetap mengurangi kapasitas jam dan kuota harian meski pesanan kemudian dibatalkan. Pembatalan lebih awal melepas reservasi. Laporan membaca satu snapshot PostgreSQL tanpa menyalin data pelanggan.
+
 ## 1. Pelanggan, katalog dan kapasitas
 
 ```mermaid

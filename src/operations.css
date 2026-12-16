@@ -1,0 +1,188 @@
+.staff .access.signed-in {
+  padding-top: 7.5rem;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 900px;
+}
+.staff .access.signed-in .access-intro {
+  position: static;
+}
+.staff .signed-in h1.page-title {
+  font-size: clamp(2.5rem, 5vw, 4.25rem);
+}
+.staff .signed-in .access-intro p {
+  margin-top: 0.35rem;
+}
+.staff .signed-in .access-body {
+  padding-top: 0;
+}
+.staff .signed-in .access-body > .access-actions {
+  justify-content: flex-end;
+}
+.staff .signed-in .access-body > .operations {
+  padding-block: 1.35rem;
+}
+.operations {
+  font-variant-numeric: tabular-nums;
+}
+.operations :is(fieldset, form, label, input, select) {
+  min-width: 0;
+}
+.ops-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  gap: clamp(1rem, 4vw, 2.25rem);
+  margin-bottom: 1.5rem;
+}
+.ops-tabs button {
+  min-height: 48px;
+  font-weight: 750;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.ops-tabs button:hover,
+.ops-tabs [aria-pressed='true'] {
+  color: var(--color-ember-dark);
+  border-color: currentColor;
+}
+.ops-heading,
+.ops-line,
+.ops-report > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.ops-heading h2 {
+  font-size: clamp(1.75rem, 4vw, 2.6rem);
+  letter-spacing: -0.035em;
+}
+.ops-heading + .fields {
+  margin-top: 1rem;
+  max-width: 20rem;
+}
+.ops-hint,
+.ops-ticket p {
+  color: var(--muted);
+}
+.ops-hint {
+  font-size: 0.9rem;
+}
+.operations summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 750;
+  color: var(--color-ember-dark);
+}
+.ops-filter {
+  margin-top: 0.5rem;
+}
+.ops-filter .fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  padding-block: 1rem;
+}
+.ops-filter .ops-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1/-1;
+  padding: 0;
+}
+.ops-ticket,
+.ops-empty {
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--color-flour);
+  padding: clamp(1rem, 3vw, 1.65rem);
+}
+.ops-empty {
+  text-align: center;
+}
+.ops-ticket .ops-line {
+  margin-bottom: 0.65rem;
+}
+.ops-ticket h3 {
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+}
+.ops-ticket strong {
+  color: var(--color-basil);
+}
+.ops-items {
+  margin: 0.8rem 0;
+  padding: 0.9rem 0;
+  border-block: 1px dashed var(--line);
+}
+.ops-items li + li,
+.ops-items ul + p {
+  margin-top: 0.75rem;
+}
+.ops-items b {
+  font-size: 1.1rem;
+  color: var(--color-charcoal);
+}
+.ops-contact {
+  margin-bottom: 1rem;
+}
+.ops-contact a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: underline;
+}
+.ops-ticket .ops-warning,
+.ops-notice {
+  color: var(--color-ember-dark);
+  font-weight: 750;
+  margin-top: 0.75rem;
+}
+.ops-ticket .button {
+  margin-top: 0.75rem;
+  min-height: 48px;
+  padding: 0.75rem 1.25rem;
+}
+.ops-ticket .fields {
+  margin-top: 1rem;
+  gap: 0.65rem;
+  justify-items: start;
+}
+.ops-ticket .fields > label {
+  width: 100%;
+}
+.ops-cancel {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.ops-report {
+  margin-block: 1.25rem;
+}
+.ops-report > div {
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.8rem;
+}
+.ops-report dd {
+  font-weight: 750;
+}
+.ops-total {
+  color: var(--color-basil);
+  font-weight: 750;
+  font-size: 1.125rem;
+}
+@media (min-width: 600px) {
+  .staff .signed-in .access-body > .access-actions {
+    margin-top: -4.25rem;
+  }
+  .ops-ticket .fields {
+    max-width: 32rem;
+  }
+}
+@media (max-width: 599px) {
+  .ops-ticket .button {
+    width: 100%;
+  }
+}

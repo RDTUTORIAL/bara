@@ -2,9 +2,9 @@
 
 [Rencana produksi](../superpowers/specs/2026-12-16-bara-production-design.md) · [ERD](DATA.md) · [Alur transaksi](TRANSACTIONS.md) · [Peluncuran](ROADMAP.md)
 
-Akses, katalog, penawaran, pengaturan gerai, pesanan, bukti dan pembayaran sandbox sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+Akses, katalog, penawaran, pengaturan gerai, pesanan, bukti, pembayaran sandbox, antrean dan laporan gerai sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
 
-## Implementasi lokal fase 2–5
+## Implementasi lokal fase 2–6
 
 [OpenAPI akses, menu dan pesanan](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
 
@@ -38,6 +38,13 @@ Akses, katalog, penawaran, pengaturan gerai, pesanan, bukti dan pembayaran sandb
 - `POST /webhooks/midtrans` menerima JSON hingga 16 KiB tanpa sesi atau CSRF. Verifikasi tanda tangan SHA-512 atas gabungan teks asli `order_id`, `status_code`, `gross_amount` dan rahasia tanda tangan. Tolak tanda tangan salah dengan 403, balas 200 setelah penyimpanan termasuk duplikat atau karantina, 503 bila penyimpanan gagal. Hanya pemeriksaan status server yang menentukan uang masuk.
 - Pekerja memeriksa antrean setiap 5 detik, maksimal dua pemeriksaan paralel. Tagihan terbuka diperiksa tiap menit dan saat pemilik membaca bukti dengan jarak minimal 15 detik. Tagihan yang sudah mempunyai sesi mendapat masa pemeriksaan maksimal 5 menit. Waktu penyelesaian penyedia dibaca dalam WIB. Tanpa bukti waktu yang sah jangan lanjutkan pesanan. Status `PAID` mengunci kuota di `AWAITING_ACCEPTANCE`. Fase 6 akan menangani keputusan kasir.
 - Mutasi keuangan staf memakai CSRF dan `Idempotency-Key`. GET daftar refund menyertakan `eligible` untuk pesanan lunas yang masih menunggu keputusan. Alasan `ORDER_CANCELLED` membatalkan sekaligus mengajukan. Persetujuan 202 mengembalikan catatan refund. `SUBMITTED` masih menunggu konfirmasi. `MANUAL` membutuhkan bukti. Keputusan kasus `RESTORE` dan `REVERSED` memerlukan status resmi terbaru untuk transaksi utama. Setelah pengembalian parsial, `REVERSED` dapat menuntaskan pengajuan yang disengketakan hanya sesudah GET Status mengonfirmasi pengembalian penuh transaksi sumber. Keputusan tersebut tidak mengirim uang lagi. `CHECKED` tidak mengubah dana. Lihat [langkah uji](../../README.md#fase-5--midtrans-sandbox).
+
+### Operasional lokal fase 6
+
+- `GET /staff/orders` menampilkan pesanan aktif di luar pembayaran tertunda. Gunakan `date` (tanggal layanan WITA), `mode`, `number` (sebagian nomor), `status` (termasuk `CANCELLED` atau `COMPLETED`), `cursor` dan `limit`. Hanya rincian `GET /staff/orders/{id}` yang memuat kontak. `attention` menandai 3 atau 5 menit sejak verifikasi. `GET /staff/tickets` hanya memuat tiket terbuka, dengan `onHold` saat ditahan. Kedua daftar diurutkan menurut waktu mulai lalu ID.
+- `POST /staff/orders/{id}/transitions` memakai sesi staf, CSRF, `If-Match` dari versi dan `Idempotency-Key`. Pilih tindakan dari `actions`. `ACCEPT` boleh menyertakan `kitchenNote` khusus masak, `DISPATCH` wajib menyertakan `courier`. `REJECT` dan `CANCEL` memerlukan `reason` berupa `SOLD_OUT`, `SLOT_UNAVAILABLE`, `NO_COURIER`, `CUSTOMER_REQUEST` atau `STORE_ISSUE`. Pengulangan berhasil mengembalikan versi terkini. Periksa ulang antrean jika permintaan terputus.
+- Saat `awaitingCourier` dan keputusan pembalikan `REVERSED`, kirim `handover` bernilai `DELIVERED` atau `NOT_DELIVERED` sesuai konfirmasi kurir. Pemulihan hanya berlaku untuk transaksi utama yang diverifikasi kembali.
+- `GET /staff/reports/daily?date=2026-12-16` untuk admin dan pemilik. Hari WITA dihitung sejak tengah malam hingga sebelum tengah malam berikutnya. Hitung status terkini pesanan menurut `createdAt`, penerimaan bruto menurut `paidAt` termasuk kelebihan bayar, pengembalian menurut `confirmedAt`, serta kasus terbuka sampai batas akhir hari. Belum mencakup setelmen bersih merchant. Staf memakai pembacaan berkala selama tab aktif. SSE dan tunai belum tersedia.
 
 ## 1. Aturan bersama
 

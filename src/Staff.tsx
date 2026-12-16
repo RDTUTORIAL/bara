@@ -1,3 +1,4 @@
+import { Operations } from './Operations'
 import { Finance } from './Finance'
 import { ManageMenu } from './ManageMenu'
 import { useEffect, useState } from 'react'
@@ -99,6 +100,7 @@ export default function Staff() {
                 Keluar
               </button>
             </div>
+            <Operations key={session.actor.id + '-' + role} access={access} />
             {(role === 'OWNER' || role === 'ADMIN') && (
               <ManageMenu key={session.actor.id + '-store'} access={access} />
             )}

@@ -1,6 +1,6 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Pada fase 5, checkout lokal menyimpan pesanan di PostgreSQL, menahan kuota dan menyediakan bukti untuk tamu maupun pelanggan. Gunakan data contoh. Midtrans Sandbox bersifat opsional. Uang asli, pengantaran dan tiket dapur belum aktif. Build publik tetap demo.
+Situs pizza kayu bakar di Canggu. Fase 6 menghubungkan checkout, pembayaran uji, kasir, dapur dan serah terima di lingkungan lokal. Gunakan data contoh. Antrean memerlukan pembayaran terverifikasi. Midtrans Sandbox nonaktif secara bawaan. Build publik tetap demo.
 
 ## Menjalankan aplikasi
 
@@ -67,7 +67,7 @@ npm run mail:local
 
 Buka tautan undangan dan masukkan kunci penyiapan ke aplikasi autentikator TOTP. Pilih kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5174/staf).
 
-Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur dapat memeriksa sesi dan keluar. Antrean dan layar kerja lengkap dijadwalkan pada fase 6.
+Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur langsung masuk ke antrean sesuai peran. Admin dan pemilik dapat berpindah layar.
 
 ## Mencoba pesanan tanpa gateway
 
@@ -96,6 +96,20 @@ Tanpa akun merchant, jalankan `npm run test:integration` dan `CHROMIUM_PATH=/usr
 6. Setiap hari bandingkan seluruh transaksi dan pengembalian pada laporan sandbox dengan catatan BARA, termasuk kasus terbuka. Rekonsiliasi laporan merchant masih manual. Simpan hasil tanpa kunci, kontak ataupun URL Snap. Selesaikan transaksi terbuka sebelum mengubah mode kembali ke `disabled` dan memulai ulang API. Mode ini menghentikan koneksi ke Midtrans.
 
 Aktivasi uang asli berada di luar fase ini. Hasil tes lokal belum membuktikan kecocokan konfigurasi akun, kanal, masa berlaku, pengiriman webhook dari luar atau pengembalian di dashboard.
+
+## Fase 6 · Operasional gerai
+
+Tanpa merchant, jalankan `CHROMIUM_PATH=/usr/bin/chromium npm run test:access`. Chromium mencoba pembayaran simulasi, pengembalian, penerimaan oleh kasir, persiapan, pengambilan dan laporan dalam gerai sementara. `npm run test:integration` juga menguji pengantaran, konflik dua kasir, sengketa dan batas akses. Tes tidak mengubah layanan lokal.
+
+Untuk mencoba sendiri, gunakan pesanan baru yang sudah lunas lewat [sandbox](#fase-5--midtrans-sandbox) dan buka [layar staf](http://127.0.0.1:5174/staf). Gunakan profil browser berbeda untuk akun staf berbeda.
+
+1. **Kasir** memilih **Lihat rincian**, memeriksa alamat, jam dan ketersediaan, lalu menulis instruksi masak bila perlu dan memilih **Terima pesanan**. Pengingat muncul setelah 3 menit menunggu keputusan. Setelah 5 menit, hubungi penanggung jawab. Bila waktu tak lagi memungkinkan, pilih **Tolak pesanan**, alasan dan konfirmasi pengembalian.
+2. **Dapur** melihat satu tiket per pesanan, diurutkan menurut waktu mulai WITA. Ikuti **Mulai siapkan → Mulai panggang → Selesai kemas**. Kuota tetap terpakai begitu persiapan dimulai. Catatan pelanggan hanya tampil di rincian kasir. Jangan menyalin identitas atau alamat ke instruksi masak.
+3. **Kasir** menandai **Siap diambil** atau mengisi nama kurir lalu **Berangkatkan kurir**. Setelah pelanggan menerima pizza, cek konfirmasi penyerahan lalu pilih **Selesaikan pesanan**. Tiket ditutup dan bukti pelanggan menampilkan **Pesanan selesai**.
+4. **Admin atau pemilik** bisa membatalkan pesanan aktif yang sudah diterima dengan alasan. Pengembalian penuh masuk untuk persetujuan pemilik. Bila pembayaran disengketakan, hentikan pekerjaan dan hubungi kurir bila sudah berangkat. Pemilik memeriksa bukti di **Pembayaran dan pengembalian**. Jika pembayaran dibalik dalam perjalanan, catat apakah pesanan sudah diserahkan.
+5. **Laporan** merangkum pesanan yang dibuat pada tanggal WITA pilihan, dana masuk bruto menurut waktu bayar, pengembalian terkonfirmasi dan kasus terbuka. Cocokkan dengan laporan merchant secara manual.
+
+Antrean membaca ulang tiap 10 detik saat terlihat. Jika permintaan terputus, pilih **Muat ulang** dan periksa tahap terkini sebelum mengulang. Gunakan filter tahap untuk mencari pesanan selesai atau batal. Saat layanan terganggu, minta admin menjeda pesanan baru di **Gerai dan menu**. Tunai belum aktif. Pembaruan langsung lewat SSE dan staging masuk fase 7.
 
 ### Batas lingkungan lokal
 

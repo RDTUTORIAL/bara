@@ -10,7 +10,7 @@ export async function lockInventory(tx: Tx) {
 
 export async function usage(tx: Tx, day: string) {
   const held = await tx.reservation.findMany({
-    where: { localDate: new Date(day), status: { in: ['HELD', 'COMMITTED','CONSUMED'] } },
+    where: { localDate: new Date(day), status: { in: ['HELD', 'COMMITTED', 'CONSUMED'] } },
     select: { productSlug: true, qty: true, order: { select: { kitchenSlotId: true } } },
   })
   const products = new Map<string, number>()

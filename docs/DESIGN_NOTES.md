@@ -200,3 +200,9 @@ Tombol **Buat pesanan** mengikuti total terakhir dari server. Pemberitahuan di d
 Pada checkout lokal dengan Snap aktif, halaman penawaran menyebut Midtrans Sandbox dan batas 15 menit. Bukti menempatkan **Lanjutkan pembayaran** tepat di bawah batas waktu WITA. Hanya pemesan yang masih dapat membayar melihat tombol ini. Penerima tautan tetap hanya bisa membaca. Saat kembali dari Snap, judul dan riwayat mengikuti hasil verifikasi server. Pesan pemeriksaan meminta pembeli menunggu. Kelebihan bayar punya catatan sendiri agar pesanan yang sah tetap terlihat lunas.
 
 Panel **Pembayaran dan pengembalian** memakai elemen buka-tutup bawaan browser di halaman staf. Nomor pesanan, nominal, transaksi asal dan status tetap berdekatan. Pembatalan berbayar membutuhkan centang konfirmasi. Hanya pemilik melihat kontrol persetujuan dan bukti. Tata letak mengikuti warna, huruf, fokus dan tombol yang sudah ada. Tidak ada animasi baru atau perubahan pada demo publik.
+
+## Fase 6 · Operasional gerai lokal
+
+Layar staf memakai satu kolom dengan judul peran yang lebih ringkas. Kasir dan dapur langsung melihat antrean masing-masing. Pemilik dan admin berpindah antara Kasir, Dapur dan Laporan. Tiket berwarna flour, angka jam sejajar, pengingat berwarna ember gelap dan tombol tindakan berlabel sesuai tahap. Filter dan keputusan pembatalan bisa dibuka dengan papan ketik. Kontak hanya diminta saat kasir membuka rincian. Instruksi dapur memakai kolom khusus.
+
+Antrean mengikuti urutan persiapan WITA. Perubahan versi menutup formulir lama. Jika pembacaan gagal, tindakan menghilang sampai data terbaru tersedia. Bukti dan riwayat pembeli membedakan siap diambil, sedang diantar dan selesai. Perubahan tahap memakai teks dan pengumuman pembaca layar tanpa animasi baru. Tidak ada aset atau token visual baru.
