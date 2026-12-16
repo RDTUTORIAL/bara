@@ -71,12 +71,12 @@ export const pizzaBySlug = (slug: string) => pizzas.find((p) => p.slug === slug)
 export type Pizza = (typeof pizzas)[number]
 
 export const zones = [
-  { name: 'Canggu', fee: 15000, eta: '20–30' },
-  { name: 'Berawa', fee: 18000, eta: '25–35' },
-  { name: 'Pererenan', fee: 20000, eta: '25–40' },
-  { name: 'Seminyak', fee: 25000, eta: '35–50' },
-  { name: 'Kerobokan', fee: 22000, eta: '30–45' },
-  { name: 'Munggu', fee: 23000, eta: '30–45' },
+  { code: 'canggu', name: 'Canggu', fee: 15000, eta: '20–30' },
+  { code: 'berawa', name: 'Berawa', fee: 18000, eta: '25–35' },
+  { code: 'pererenan', name: 'Pererenan', fee: 20000, eta: '25–40' },
+  { code: 'seminyak', name: 'Seminyak', fee: 25000, eta: '35–50' },
+  { code: 'kerobokan', name: 'Kerobokan', fee: 22000, eta: '30–45' },
+  { code: 'munggu', name: 'Munggu', fee: 23000, eta: '30–45' },
 ]
 export const area = (name?: string) => zones.find((z) => z.name === name) ?? zones[0]
 

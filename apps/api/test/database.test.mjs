@@ -72,6 +72,9 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   const key = { productSlug_sizeCm: { productSlug: 'margherita', sizeCm: 28 } }
   assert.equal((await db.variant.findUniqueOrThrow({ where: key })).price, 85000)
   await db.variant.update({ where: key, data: { price: 87000 } })
+  const zoneKey = { code: 'canggu' }
+  assert.equal((await db.deliveryZone.findUniqueOrThrow({ where: zoneKey })).fee, 15000)
+  await db.deliveryZone.update({ where: zoneKey, data: { name: 'Canggu Baru', fee: 17000 } })
   prisma('db', 'seed')
   assert.equal((await db.variant.findUniqueOrThrow({ where: key })).price, 87000)
 
@@ -88,7 +91,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     FROM pg_roles WHERE rolname = current_user`
   assert.deepEqual(role, { rolsuper: false, rolcreatedb: false, rolcreaterole: false })
   const canggu = await db.deliveryZone.findUniqueOrThrow({ where: { code: 'canggu' } })
-  assert.deepEqual([canggu.fee, canggu.minMinutes, canggu.maxMinutes], [15000, 20, 30])
+  assert.deepEqual([canggu.name, canggu.fee, canggu.minMinutes, canggu.maxMinutes], ['Canggu Baru', 17000, 20, 30])
 
   const duplicate = { ...key.productSlug_sizeCm, price: 1 }
   await assert.rejects(db.variant.create({ data: duplicate }), { code: 'P2002' })

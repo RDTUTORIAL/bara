@@ -11,7 +11,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "npm run build && prisma db seed",
-    "test": "npm run build && node --test test/health.test.mjs",
+    "test": "npm run build && node --test test/health.test.mjs test/local-db.test.mjs",
     "test:integration": "npm run build && node --test test/database.test.mjs"
   },
   "dependencies": {

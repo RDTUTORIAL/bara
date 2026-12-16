@@ -27,9 +27,9 @@ for (const [kind, items] of Object.entries({ extra: extras, base: bases, cheese:
   }
 }
 
-const deliveryZones = zones.map(({ name, fee, eta }) => {
+const deliveryZones = zones.map(({ code, name, fee, eta }) => {
   const [minMinutes, maxMinutes] = eta.split('–').map(Number)
-  return { code: name.toLowerCase(), name, fee, minMinutes, maxMinutes }
+  return { code, name, fee, minMinutes, maxMinutes }
 })
 
 try {

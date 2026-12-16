@@ -49,7 +49,9 @@ test('reject unknown, mixed, duplicate and over-limit recipes from untrusted sto
 })
 test('area determines prices, pickup is free and prefilled message excludes personal data', () => {
   const items = [order.line('matah'), order.custom(recipe)]
-  assert.equal(order.zones.length, 6)
+  assert.deepEqual(order.zones.map(z => z.code), [
+    'canggu', 'berawa', 'pererenan', 'seminyak', 'kerobokan', 'munggu',
+  ])
   for (const z of order.zones) {
     assert.equal(order.totals(items, true, z.name).total, 212000 + z.fee)
     assert.equal(order.totals(items, false, z.name).fee, 0)

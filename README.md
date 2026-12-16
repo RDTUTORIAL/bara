@@ -24,6 +24,8 @@ npm run start:api
 
 Konfigurasi API hanya mengizinkan lingkungan `development` dengan database `bara` atau `test` dengan `bara_test`, host `127.0.0.1`, pengguna `bara` dan `PAYMENTS_MODE=disabled`. Biarkan variabel tersebut serta `DATABASE_URL` dari proyek lain tidak aktif di terminal. Jika port bentrok, ganti `API_PORT` atau port pada URL lokal di `apps/api/.env`, kemudian jalankan kembali dua perintah di atas.
 
+Setiap lokasi checkout memiliki nama proyek Compose sendiri. Jika menjalankan dua salinan sekaligus, beri keduanya port PostgreSQL dan API yang berbeda. Sebelum memindahkan checkout, catat nama proyek dari `docker compose ls`. Untuk memakai kembali volume setelah pindah, pertahankan file konfigurasi dan tetapkan `BARA_DB_PROJECT` ke nama lama di file tersebut. Instalasi awal dengan volume `bara-local_postgres_data` memakai `BARA_DB_PROJECT=bara-local`. Jangan bagikan nama proyek yang sama antara dua instalasi aktif.
+
 | Pemeriksaan | Hasil |
 | --- | --- |
 | [Proses API](http://127.0.0.1:3000/health/live) | HTTP 200 selama proses melayani permintaan |
