@@ -1,0 +1,178 @@
+# BARA · Pizza Kayu Bakar · Canggu, Bali
+
+**Satu adonan. Dipanggang di atas bara.** BARA mempertemukan teknik Neapolitan dengan bahan dari petani dan produsen kecil di Bali. Tim dapur membuat mozzarella dan adonan setiap hari. Adonan berfermentasi selama 48 jam sebelum dipanggang sekitar 90 detik pada ±450°C.
+
+Bahasanya santai dan sopan. Nama pizza membawa nama daerah. Pengunjung bisa langsung memesan dari foto, atau membuka menu untuk melihat asal bahan dan mengatur porsi. Cerita di bawah menu mengikuti satu Margherita dari tepung sampai masuk kotak.
+
+## Bahasa visual
+
+| Token | Nilai | Peran |
+| --- | --- | --- |
+| ember | `#C8401E` | Tombol utama, tanda aktif dan cap |
+| ember-dark | `#8E2A12` | Teks pilihan aktif, kesalahan formulir dan tombol saat ditunjuk |
+| cream | `#F4EBDD` | Latar kertas hangat yang menyatukan semua foto |
+| flour | `#FBF7F0` | Bidang menu, formulir dan keranjang |
+| charcoal | `#1E1A17` | Tulisan utama serta latar tungku |
+| basil | `#3F6B3A` | Penanda bahan, lokasi, layanan antar dan status selesai |
+| kraft | `#C9A57A` | Peralihan halaman dan dasar cetakan kardus |
+| ash | `#8A817A` | Garis dan tepi bidang masukan |
+
+Teks sekunder memakai cokelat gelap `#695E56` untuk menjaga keterbacaan di atas kertas. Karton memakai tinta cokelat tua. Bagian dalam kotak memakai `#571604`. Detail grain di seluruh halaman memakai opasitas 3,7%.
+
+Fraunces variabel dengan ukuran optik 130 dan SOFT 36 memberi judul ujung yang bulat. Versi miring dipakai untuk pita dan aksen. Manrope menjaga harga, pilihan dan teks panjang mudah dibaca. Ukuran mengikuti lebar dan tinggi layar dengan clamp. Font disajikan lokal dari Fontsource. Logo huruf, lambang api, cap melingkar, tas, dan pin digambar dalam SVG.
+
+## Peta halaman
+
+```text
+/   Beranda
+├── #menu     Empat pizza, penyaring, tombol tambah, tautan peracik
+├── #cara     Delapan langkah pembuatan
+├── #kotak    Pengemasan
+├── #bahan    Peta dan daftar asal
+├── #faq      Sering ditanya, lima jawaban seputar pemesanan
+├── #lokasi   Lokasi dan jam buka
+└── Footer    Bagian dalam tutup kotak
+/racik        Pilih dasar, keju dan maksimal empat tambahan
+/menu/:slug   Pilihan ukuran, tambahan dan jumlah
+/checkout     Data diri → Pengiriman → Pembayaran
+/pesanan/:id  Bukti simulasi dan status
+*             404, termasuk slug atau bukti yang tidak tersedia
+```
+
+Keranjang tersedia di semua halaman. Slug menu adalah `margherita`, `matah`, `pedas` dan `bianca`.
+
+### Bantuan dan pemulihan
+
+Tautan FAQ di footer menuju bagian **Sering ditanya** di antara peta bahan dan lokasi. Lima pertanyaan membahas ukuran, racikan, area antar, pengambilan dan pembayaran simulasi. Browser menangani buka-tutup tiap jawaban lewat `details` dan `summary`. CSS mengubah tanda plus saat terbuka, tanpa animasi tambahan. Daftar ukuran, area dan batas topping mengikuti katalog.
+
+Keranjang dan checkout kosong sama-sama menawarkan **Lihat menu**. Tautan bukti yang tidak tersedia menjelaskan batas penyimpanan per tab. Tautan lain yang tidak dikenal tetap menuju tampilan 404. Setelah kembali ke menu dalam mode pengurangan gerak, fokus jatuh pada panel pilihan. Formulir tetap menandai kolom yang perlu diperbaiki dan memfokuskan kesalahan pertama.
+
+## Alur pemesanan
+
+```mermaid
+flowchart TD
+  A[Jelajah beranda] --> B[Pilih atau saring pizza]
+  B -->|Bikin pizzamu| R[Dasar dan keju]
+  R --> S[Nol sampai empat tambahan]
+  S --> T[Pratinjau dan harga]
+  T -->|Tambah| D
+  D --> Z[Area dan perkiraan waktu antar]
+  Z --> D
+  B -->|Buka detail| C[Ukuran, tambahan dan jumlah]
+  B -->|Pesan atau Tambah| D[Keranjang]
+  C --> D
+  D -->|Lanjut memilih| B
+  D -->|Kosong| A
+  D -->|Checkout| E[Data diri]
+  E --> F{Pengiriman}
+  F -->|Antar| G[Area, alamat, waktu, ongkos]
+  F -->|Ambil sendiri| H[Waktu pengambilan]
+  G --> I[Pilih pembayaran simulasi]
+  H --> I
+  I --> J[Pesanan diterima]
+  J -->|Opsional| W[Pesan WhatsApp siap diperiksa]
+  J --> K[Dipanggang]
+  K --> L[Dikemas]
+  L --> M[Diantar atau siap diambil]
+```
+
+## Gerak dan interaksi
+
+Kurva keluar menggunakan `[0.22, 1, 0.36, 1]`. Kurva masuk-keluar menggunakan `[0.65, 0, 0.35, 1]`. Gerak pegas menggunakan kekakuan 260 dan redaman 26. Persentase di bawah mengacu pada jarak gulir saat panggung tertahan. Posisi elemen mengikuti gulir dan kembali ke keadaan sebelumnya saat arah dibalik.
+
+| Bagian | Pemicu dan respons | Waktu dan kurva |
+| --- | --- | --- |
+| Navigasi | Gulir melewati 80 px mengecilkan navigasi menjadi bilah kraft. Tautan menuju bagian halaman. Menu kecil dapat ditutup dengan Escape. | Latar 0,3 dtk. Tautan memakai Lenis 1,1 dtk, gulir roda dengan lerp 0,13 |
+| Judul bagian | Kata naik dari balik potongan baris saat terlihat | 0,85 dtk per kata, selang 0,06 dtk, keluar |
+| Tombol dan kursor | Penunjuk menarik tombol hingga sekitar 7 px, menggulirkan label, menekan ke 96%. Titik ember membesar dan menampilkan Pesan di atas pizza utama. | Pegas, label 0,45 dtk keluar, tekan dan kursor 0,2 dtk |
+| Beranda | Pizza dan papan mengikuti posisi penunjuk. Bahan di sisi mengikuti penunjuk dan bergeser sejauh 170 atau 290 px dalam 1.000 px gulir. | Kemiringan ±3,5°, paralaks pegas |
+| Pilihan pizza | Klik nama pada busur, pratinjau, panah kiri/kanan atau usap mendatar lebih dari 44 px. Pizza lama keluar +90°, pizza baru masuk dari −90° dengan skala 76% → 104% → 100%. Nama dan harga bergulir. | Keluar 0,52 dtk, masuk 1,08 dtk, gambar tepi 0,6 dtk, teks 0,46 dtk. Kurva keluar |
+| Pesan | Klik pizza atau tombol. Salinan melengkung, berputar 156° dan mengecil ke tas. Angka memantul saat berubah. | 0,68 dtk masuk-keluar, angka memakai pegas |
+| Daftar menu | Piring mengikuti penunjuk. Ketuk pizza untuk detail atau Tambah untuk ukuran reguler. Penyaring mengatur ulang posisi. | Gambar 0,2 dtk dan pegas, perpindahan gambar bersama sekitar 0,72 dtk keluar |
+| Peralihan rute | Panel kraft menyapu layar. Perubahan jangkar tetap di halaman yang sama. | 0,65 dtk masuk-keluar |
+| Cara kami | Garis bergerak dalam 6svh terakhir sebelum pergantian langkah dan tiba di tengah ikon saat langkahnya dimulai. Saat “Potong” dimulai, garis sudah penuh. | Tinggi 1100svh, jarak tertahan 1000svh. Judul dan papan 0,85 dtk keluar, keterangan 0,46 dtk |
+| Kotak | Pizza turun 1–32%. Irisan yang tadi diangkat kembali ke tempatnya pada 12–29%. Tutup berputar 31–51% dan gambar tertutup menggantikan gambar terbuka 49–54,5%. | Tinggi 520svh, jarak 420svh. Cap 55–65,2%, getaran 59,4–63,2%. Uap 2,2 dtk berulang berselang 0,7 dtk |
+| Pita | Tulisan miring bergerak terus. Gulir cepat mempercepat gerak ke kiri. | 65 px/dtk dasar, sampai 665 px/dtk. Pegas kecepatan 140/24 |
+| Bahan | Pin turun saat masuk layar. Hover, fokus atau ketuk pin maupun baris untuk memperbarui kartu dan pilihan. | Pin 0,65 dtk keluar, selang 0,065 dtk. Kartu 0,45 dtk. Deretan foto 44 dtk linear berulang |
+| Lokasi dan footer | Pesan antar menuju menu. Tutup kraft berputar dari 92° pada 8–85% jarak gulir dan kembali bila digulir ke atas. | Tinggi 210svh, jarak 110svh |
+| Keranjang | Dialog mengunci fokus dan gulir halaman. Ubah jumlah, hapus, tutup lewat tombol, latar atau Escape. | Panel kanan 0,45 dtk keluar, latar 0,24 dtk, keluarnya baris dan perpindahan susunan 0,25 dtk |
+| Checkout | Validasi per langkah. Bidang salah pertama menerima fokus. Kembali mempertahankan pilihan. Ringkasan dapat dilipat. | Seketika, tanpa penundaan buatan |
+| Konfirmasi | Cap muncul dan indikator mengikuti waktu pesanan. | Cap 0,62 dtk keluar. Status bergerak setiap 3,5 dtk sampai tahap keempat |
+
+### Urutan di atas papan
+
+| Jarak | Adegan |
+| --- | --- |
+| 0–13,5% | Papan muncul. Lapisan tepung menyebar, dari kabut ke butiran jelas. |
+| 13,5–22% | Bola adonan jatuh, memipih dan memantul. |
+| 22–29,3% | Adonan melebar dan berputar seperempat putaran. |
+| 29,3–37,3% | Bukaan radial dan sapuan kerucut menyebarkan saus dari tengah. |
+| 37,3–45,3% | Sembilan sobek keju turun, berselang 0,64% jarak. |
+| 45,3–53,3% | Enam daun berputar sambil turun, berselang 0,9%. |
+| 53,3–73,1% | Tungku menggantikan papan. Sekop membawa pizza masuk. Api berdenyut tiap 0,24 dtk. Adonan beralih ke pizza matang pada 60–65% dan kembali ke papan. |
+| 73,1–100% | Empat lintasan pemotong mulai pada 74,7%, berselang 4,9%. Delapan irisan merenggang pada 93,2–95%. Satu irisan di kanan atas terangkat pada 94,5–99%. |
+
+Pada ponsel, langkah disusun mendatar di atas papan. Preferensi pengurangan gerak menonaktifkan Lenis, putaran, paralaks, kursor, gerakan berulang, WebGL dan semua panggung tertahan. Tombol langkah menampilkan tiap adegan secara langsung. Kotak ditampilkan dalam keadaan tersegel. Transisi yang diperlukan memakai pudar singkat.
+
+### Peta bahan dan kunjungan
+
+Kedua peta memakai data [OpenStreetMap](https://www.openstreetmap.org/copyright) melalui [OpenFreeMap](https://openfreemap.org/) dan [OpenMapTiles](https://openmaptiles.org/). Peta disajikan sebagai WebP lokal. [Catatan aset](../assets/IMAGE_PROMPTS.md) mencantumkan batas gambar dan sumber relief.
+
+Pin mewakili daerah asal. Alamat petani dan kebun tidak tersedia. Tomat berada di [Bedugul](https://en.wikipedia.org/wiki/Bedugul), basil di [Baturiti](https://mapcarta.com/26455520), cabai di Tabanan dan garam di pesisir [Kusamba](https://www.wikidata.org/wiki/Q12488993). Bawang merah dan jeruk limau berbagi satu titik di [Kintamani](https://en.wikipedia.org/wiki/Kintamani,_Bali). Minyak kelapa memakai [Amlapura](https://mapcarta.com/36185576) untuk Karangasem dan madu memakai Melaya untuk Bali Barat. Tombol berdekatan dipisahkan dengan garis pendek agar tetap mudah disentuh. Garis putus-putus menghubungkan foto bahan dengan koordinatnya.
+
+Peta kunjungan memperlihatkan jalan dan pesisir [Canggu](https://mapcarta.com/Canggu). Tombol “Buka peta” membuka area Canggu di Google Maps. BARA belum memiliki alamat jalan terverifikasi sehingga tidak ada pin toko atau petunjuk arah ke tempat rekaan.
+
+## Keputusan untuk demonstrasi
+
+Bagian ini menjelaskan demo saat ini. [Rencana produksi BARA](superpowers/specs/2026-12-16-bara-production-design.md) mencatat usulan penggantian checkout dan pelacakan simulasi, termasuk syarat sebelum menerima uang asli.
+
+- Jam contoh setiap hari 16.00–23.00 WITA. Pilihan waktu adalah segera atau rentang satu jam selama jam buka. Tidak ada penjadwalan langsung.
+- Tautan Instagram dan TikTok menuju beranda platform karena akun usaha dan nomor WhatsApp tidak diberikan. Tombol hijau menjaga pemesanan di situs ini.
+- Harga tambahan per pizza adalah mozzarella Rp15.000, basil Rp5.000 dan sambal matah Rp10.000. Ukuran besar menambah Rp25.000. Kombinasi identik digabung hingga 99 buah per baris. Biaya antar mengikuti zona, mulai Rp15.000. Pengambilan gratis.
+- Katalog di `src/order.ts` menjadi sumber harga. Semua angka ditampilkan dengan Intl.NumberFormat Indonesia. Keranjang lokal hanya menyimpan pilihan dan jumlah. Saat dimuat ulang, aplikasi memvalidasi pilihan dan menghitung ulang harga.
+- Formulir menerima nomor HP seluler Indonesia. Gunakan data contoh. Nama, alamat dan nomor telepon hanya berada dalam memori selama checkout. Bukti terakhir disimpan dalam sessionStorage tanpa data kontak. Jika penyimpanan dinonaktifkan, data bertahan di memori sampai pemuatan ulang.
+- Metode pembayaran dan status hanyalah simulasi lokal. Tidak ada uang yang dipindahkan, pesanan yang dikirim ke dapur atau layanan pengantaran. Pengambilan berakhir di status Siap diambil.
+- Ilustrasi produk merupakan foto sintetis. [Daftar prompt dan ukuran](../assets/IMAGE_PROMPTS.md) mencatat setiap berkas. Potongan yang terangkat memakai bagian dari Margherita yang sama agar tepi dan topping tersambung. Foto satu potong digunakan di halaman 404.
+- [Studi gerak](REFERENCE_ANALYSIS.md) menjelaskan durasi acuan dan penyesuaiannya. [Perbandingan versi](PARITY.md) mencatat bagaimana menu menyatu dengan panggung pertama. Penanda #menu tetap bisa dituju langsung.
+
+## Identitas dan fotografi v2
+
+[Lembar merek](BRAND.md) memuat proporsi dan ukuran minimum untuk tiga tanda di `src/brand`. Bentuk api muncul di ruang dalam huruf A. Tinta pada cap sedikit bergeser. Stiker suhu ditempel di sudut kotak dan nota dapur ada di sisi dalam. Warna dasar karusel berganti antara zaitun `#596C32`, terakota `#A3482A`, merah bata `#8D2922` dan biru kelabu `#385966`. Bagian cara membuat pizza berlatar hijau gelap `#243E2C`. Merah bara dipakai untuk aksi utama, cap dan aksen.
+
+Delapan foto baru berupa potongan salami, jamur, ayam asap, cabai, bawang putih, papan bergagang, tekstur kayu dan penanda area. Satu penanda digunakan bersama enam area. Gambar basil, mozzarella dan kraft memakai berkas BARA yang sudah ada. Versi kecil mempercepat tampilan awal. Semua ukuran dan arahan foto ada di [daftar gambar](../assets/IMAGE_PROMPTS.md).
+
+## Panggung dan teknologi
+
+- Vite, TypeScript, React, React Router dan Tailwind tetap menjadi dasar. GSAP menggerakkan Lenis melalui ticker. ScrollTrigger menerima peristiwa gulir dan menghitung kemajuan tiap bagian. CSS sticky menahan panggung. Framer Motion memiliki semua transformasi DOM, penataan ulang, gerak antarrute dan dialog. Three.js hanya menggambar isi kanvas.
+- Saat pengunjung membuka beranda langsung, penghitung mengikuti durasi adonan mengembang selama 1,44 detik. Nilainya menunjukkan kemajuan animasi. Tautan langsung ke bagian halaman melewatinya. Pada panggung 270svh, pizza bergerak ke piring yang diukur pada permukaan menu. Jarak tertahan 170svh. Ponsel menampilkan empat pilihan dalam dua kolom. Panggung bahan bergulir biasa dengan jejak melengkung menuju titik pilihan pada layar lebar.
+- Modul Three.js dimuat dinamis dalam jarak 260 px. Kanvas hanya digambar ketika terlihat, halaman aktif dan adegan memerlukan gerak. Batas DPR 1,5 dan sisi terpanjang 1.600 piksel. Saat keluar, renderer, posisi gulir, pengamat, tekstur, geometri dan konteks dibersihkan. Kegagalan memuat aset atau hilangnya konteks mengembalikan foto.
+- Perangkat dengan hingga empat inti logis, perender perangkat lunak yang terdeteksi, peramban tanpa WebGL2 dan pengguna yang memilih pengurangan gerak mendapat versi foto. Perubahan preferensi saat halaman terbuka langsung membongkar kanvas. Langkah dapat dijalankan dengan tombol. Tampilan isi karton dan tutup terakhir tetap tersedia.
+
+### Asal dan lisensi model
+
+Semua geometri, penempatan dan shader berikut dibuat untuk BARA di `src/depth`. Hak penggunaan mengikuti kode proyek BARA. Tidak ada model pihak ketiga, lisensi stok, berkas GLB atau tekstur dari situs acuan. Three.js berlisensi MIT. Geometri dibuat saat aplikasi berjalan sehingga unduhan berkas model 0 byte. Tekstur WebP tiap adegan berjumlah di bawah 1,5 MB.
+
+| Adegan | Geometri dan bahan | Tekstur sumber |
+| --- | --- | --- |
+| Pizza utama | Silinder 96 sisi, cahaya hangat, bidang GLSL untuk uap | texture-wood |
+| Dapur | 2.400 butir tepung dan 104 percikan berupa cakram instans, bidang dengan noise GLSL untuk api dan pembiasan panas | method-oven |
+| Pengemasan | Dinding dan lipatan balok, engsel sumbu X, delapan juring 45° dengan tekstur bersama, getaran saat cap jatuh | texture-kraft, small/pizza-margherita |
+
+Posisi irisan pada foto dan model Three.js mengikuti [perhitungan yang sama](../src/slices.ts). Bidang kamera dan kanvas kemasan diperlebar bersama agar sudut kanan tutup serta irisan yang melayang tetap utuh. Di versi foto, pizza melewati bagian depan tutup sebelum tutup mulai melipat.
+
+## Pilihan pengunjung
+
+Peracik memakai adonan 28 cm seharga Rp65.000. Dasar tomat atau minyak zaitun sudah termasuk. Pilih tanpa keju, mozzarella Rp12.000 atau keju ganda Rp22.000. Batas empat topping dihitung dari enam jenis. Daftar bahan, harga dan pemeriksaan data tersimpan berada di `src/order.ts`. Susunan pilihan yang sama digabung meski urutan ketukan berbeda. Penyaring mengikuti daftar bahan pada kartu. Matah termasuk pedas dan tanpa tomat.
+
+| Area contoh | Ongkos | Perkiraan menit |
+| --- | --- | --- |
+| Canggu | Rp15.000 | 20–30 |
+| Berawa | Rp18.000 | 25–35 |
+| Pererenan | Rp20.000 | 25–40 |
+| Seminyak | Rp25.000 | 35–50 |
+| Kerobokan | Rp22.000 | 30–45 |
+| Munggu | Rp23.000 | 30–45 |
+
+Canggu adalah area awal. Perubahan di keranjang dan checkout memakai pilihan yang sama. Ringkasan menyimpan zona saat pesanan dibuat. Tautan WhatsApp menggunakan nomor contoh `6200000000000` dan hanya membuka pesan saat diketuk. Nama, nomor HP dan alamat tidak masuk ke pesan. Waktu buka dihitung dengan UTC+8. Di luar jam buka, label menghitung mundur ke pukul 16.00 WITA.
+
+Suara kayu dibuat dengan Web Audio setelah tombol suara ditekan, awalnya mati. Ketik “bara” di luar kolom isian untuk menampilkan percikan. Dengan pengurangan gerak, percikan memudar di tempat.

@@ -1,0 +1,131 @@
+# Kontrak API v1 · pilot BARA
+
+[Rencana produksi](../superpowers/specs/2026-12-16-bara-production-design.md) · [ERD](DATA.md) · [Alur transaksi](TRANSACTIONS.md) · [Peluncuran](ROADMAP.md)
+
+Ini spesifikasi yang diusulkan untuk NestJS. Endpoint di bawah belum tersedia. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+
+## 1. Aturan bersama
+
+- **Sesi.** `GET /session` memberikan sesi tamu bila belum ada dan mengembalikan `actor`, `csrfToken` dan `expiresAt`. Aplikasi staf memakai `GET /staff/session`. Cookie acak khusus host API, `Secure`, `HttpOnly`, `SameSite=Lax`, tanpa `Domain`. Bedakan cookie pembeli dari staf. Rotasi saat login dan perubahan hak. Sesi yang dicabut tidak bisa digunakan kembali. Batas usulan tamu 7 hari, akun pelanggan 30 hari dan staf satu giliran maksimal 8 jam. Periksa kedaluwarsa di server.
+- **Kepercayaan.** Untuk operasi perubahan dari browser, wajibkan token `X-CSRF-Token` dan asal tepercaya. Izinkan kredensial hanya dari domain yang sesuai dengan aplikasi dan lingkungan. Webhook memakai tanda tangan Midtrans. Catat ID permintaan. Batasi ukuran, jenis konten, frekuensi per IP dan per sesi, terutama login, tautan dan reservasi. Tolak atribut asing pada DTO aplikasi. Webhook menerima perluasan atribut penyedia secara terbatas.
+- **Pengulangan.** `Idempotency-Key` acak minimal 128 bit untuk pembuatan pesanan, membuka pembayaran, pembatalan, transisi staf, pencatatan uang dan refund. Permintaan setara memperoleh objek yang sama, termasuk jika respons terdahulu hilang. Kunci sama dengan isi berbeda menghasilkan `409 KEY_REUSED`. Operasi yang masih berjalan menghasilkan `202` dengan `Retry-After` dan referensi bila sudah ada. Jangan memulai operasi kedua. Beri akses hanya-baca pada penerima tautan tamu dan tolak semua operasi perubahan yang terkait dengan pesanan tersebut. Lakukan autentikasi dan pemeriksaan hak lagi saat mengulang.
+- **Persaingan.** Setiap perubahan staf pada objek berversi membawa `If-Match` dari `ETag` terakhir, misalnya `"4"`. Setelah pemeriksaan idempotensi, tolak versi usang dengan `412 VERSION_CHANGED`, atau `428` jika prasyarat hilang. Pengguna memuat ulang sebelum mencoba tindakan baru.
+- **Balasan.** `200` untuk pembacaan dan perubahan, `201` untuk objek baru, `202` bila masih diproses, `204` untuk logout dan penghapusan sukses. Daftar memuat `items` dan `nextCursor`, `limit` awal 20 maksimal 100, urutan tetap dengan ID sebagai pemecah seri. Gunakan `Cache-Control: no-store` untuk sesi, checkout, bukti, data akun dan staf.
+
+## 2. Dari menu ke pesanan
+
+| Metode dan jalur | Pemakai | Isi dan hasil minimum |
+| --- | --- | --- |
+| `GET /catalog` | Publik | Versi, daftar produk beserta slug, filter, komposisi, foto, varian, opsi, batas pilihan, harga dan ketersediaan |
+| `GET /store` | Publik | Waktu server, status buka atau jeda, kontak publik, zona dan ongkir, estimasi, metode aktif |
+| `GET /slots?mode=DELIVERY&zone=canggu` | Publik | Rentang penerimaan yang masih mungkin dengan `id`, `startsAt` dan `endsAt`. Penawaran memeriksa kuota untuk produk dan jumlah sebenarnya. Untuk `PICKUP` hilangkan zona. |
+| `POST /quotes` | Tamu atau pelanggan | Pilihan, metode penerimaan, zona dan slot. Balas `201` dengan penawaran terikat sesi dan tenggat. |
+| `POST /orders` | Pemilik penawaran | Kirim penawaran, kontak, alamat bila perlu dan metode pembayaran. Simpan sekali. Balas `201` beserta `Location` menuju bukti berizin. |
+| `POST /orders/{id}/payment-session` | Pemilik pesanan online | Badan kosong. Buat atau lanjutkan sesi aktif, balas `redirectUrl` dan `expiresAt`, atau `202` bila hasil belum jelas. |
+| `GET /orders/{id}` | Pemilik | Bukti dengan item, biaya, cara dan waktu penerimaan, status dana dan pengerjaan, histori aman, versi, tindakan yang diizinkan dan `additionalRefundStatus` bila pelanggan kelebihan bayar |
+| `GET /orders` | Sesi tamu atau pelanggan | Pesanan yang diizinkan pada sesi tamu atau milik akun. Memulihkan pesanan saat browser kehilangan respons. |
+| `POST /orders/{id}/cancellations` | Pemilik | `reason` sebelum pembayaran terkonfirmasi dan sebelum penerimaan. Kembalikan keadaan aktual atau konflik bila pembayaran sudah masuk. |
+| `POST /orders/{id}/access-links` | Tamu dengan akses awal | Buat tautan baca sekali pakai selama 10 menit, batalkan tautan sebelumnya. Tidak tersedia dari sesi penerima tautan. |
+| `POST /guest-access` | Sesi tamu | Tukar `token` dari fragmen URL melalui badan permintaan. Hapus fragmen segera. Beri akses baca terbatas pada satu pesanan, tanpa alamat, kontak, pembayaran lanjutan atau pembatalan. |
+| `GET /orders/{id}/events` | Pembaca sah | SSE untuk perubahan versi pesanan tersebut saja |
+
+### Contoh harga
+
+Pelanggan menekan “Segera”. Server memetakan ke slot terdekat yang masih layak. Permintaan `POST /quotes` untuk satu Margherita 28 cm dapat berupa
+
+```json
+{
+  "items": [
+    {"slug":"margherita","sizeCm":28,"extras":[],"qty":1}
+  ],
+  "fulfillment":{"mode":"DELIVERY","zone":"canggu","slotId":"ASAP"}
+}
+```
+
+Contoh respons `201` pada pukul 17.00 WITA memakai tarif demo.
+
+```json
+{
+  "id":"quote_demo_01",
+  "expiresAt":"2026-12-16T17:05:00+08:00",
+  "items":[{"slug":"margherita","sizeCm":28,"extras":[],"qty":1,"unitPrice":85000,"lineTotal":85000}],
+  "fulfillment":{"mode":"DELIVERY","zone":"canggu","slotId":"slot_demo_18","startsAt":"2026-12-16T18:00:00+08:00","endsAt":"2026-12-16T19:00:00+08:00"},
+  "subtotal":85000,"deliveryFee":15000,"total":100000,"currency":"IDR"
+}
+```
+
+Racikan memakai bentuk baris berikut. Dilarang mencampurnya dengan `extras` atau ukuran 33 cm. Dua urutan topping yang sama menghasilkan satu kombinasi. Contoh ini Rp107.000 per pizza sesuai [uji racikan](../../tests/revision.test.mjs).
+
+```json
+{"slug":"racik","sizeCm":28,"recipe":{"base":"tomato","cheese":"double","toppings":["basil","salami"]},"qty":1}
+```
+
+### Contoh konfirmasi
+
+`POST /orders` memakai `Idempotency-Key` yang dipertahankan sampai respons pasti diterima. Harga, ID pemilik, status atau diskon yang dikirim pembeli ditolak.
+
+```json
+{
+  "quoteId":"quote_demo_01",
+  "contact":{"name":"Pelanggan Contoh","phone":"081200000000"},
+  "address":"Jalan Contoh Nomor 1",
+  "paymentMethod":"SNAP"
+}
+```
+
+Balasan awal `201` memberi akses bukti di `/pesanan/{id}`. Buat sesi pembayaran setelah pesanan ini tersedia.
+
+```json
+{
+  "id":"order_demo_01","number":"BR-CONTOH","version":1,
+  "fulfillmentStatus":"AWAITING_PAYMENT","paymentStatus":"PENDING",
+  "total":100000,"currency":"IDR","payBy":"2026-12-16T17:16:00+08:00",
+  "allowedActions":["OPEN_PAYMENT","CANCEL"]
+}
+```
+
+- Pastikan nama minimal dua karakter, HP seluler Indonesia dinormalisasi dan alamat antar minimal delapan karakter setelah trim. Tambahkan batas panjang nama 100, alamat 500, catatan 250 dan maksimal 30 baris per pesanan sebagai usulan. Terapkan pengecekan katalog terkini dan aturan [kuota](DATA.md).
+- Untuk ambil sendiri, hilangkan zona dan alamat, ongkir selalu nol. `CASH` hanya bila diaktifkan untuk metode penerimaan tersebut. Kanal online dipilih di Snap, hanya untuk kanal yang diuji dan diaktifkan merchant.
+- Simpan ID permintaan dan ID pesanan seperlunya agar muat ulang tidak menciptakan pesanan tambahan. Jangan simpan token akses, alamat, nomor HP atau alamat Snap di localStorage. Setelah konfirmasi API, tampilkan “Lanjutkan pembayaran” bila tagihan belum lunas. Bila pembayaran gagal definitif, tawarkan “Pesan ulang” dengan penawaran baru.
+
+## 3. Akun dan operasional
+
+| Metode dan jalur | Izin | Masukan → keluaran |
+| --- | --- | --- |
+| `POST /accounts`, `POST /sessions`, `DELETE /sessions/current` | Pelanggan | Email dan sandi → akun atau sesi, logout mencabut sesi. Akses tamu sebelumnya hanya berpindah ke sesi pengganti saat login di browser yang sama. Jangan mengaitkan pesanan lama secara permanen ke akun. Cabut hak akses sesi saat logout. |
+| `POST /account-verifications`, `POST /password-resets`, `POST /password-resets/confirm` | Pelanggan | Token verifikasi atau email, lalu token sekali pakai dengan sandi baru. Respons permintaan reset seragam. Cabut sesi lama setelah reset. |
+| `GET /me`, `PATCH /me`, `GET /me/addresses`, `POST /me/addresses`, `PATCH /me/addresses/{id}`, `DELETE /me/addresses/{id}` | Akun sendiri | Profil, nama, telepon dan alamat tersimpan. Perubahan alamat tidak mengubah bukti terdahulu. |
+| `POST /staff/sessions`, `POST /staff/reauthentications`, `DELETE /staff/sessions/current` | Staf aktif | Kredensial dan faktor kedua → identitas dan peran. Verifikasi ulang untuk perubahan staf, penanganan selisih serta persetujuan dan bukti refund, berlaku maksimal 5 menit. Logout mencabut sesi. |
+| `GET /staff/orders`, `GET /staff/orders/{id}` | Kasir, admin, pemilik | Filter waktu, status, mode dan nomor → antrean atau detail untuk serah terima |
+| `GET /staff/tickets` | Dapur dan pengawas | Tiket aktif diurutkan menurut `prepStartAt`, dengan rentang penerimaan, penanda penahanan, item, opsi, catatan dapur, tahap dan versi pesanan. Saring kontak dan data keuangan. |
+| `POST /staff/orders/{id}/transitions` | Sesuai peran dan tahap | `action`, alasan atau petugas antar bila perlu → status dan versi baru. Contoh `{"action":"ACCEPT"}`. |
+| `POST /staff/orders/{id}/cash-receipts` | Kasir dan pengawas | `amount` dan referensi kas → satu penerimaan penuh khusus tagihan tunai |
+| `GET /staff/events` | Staf berizin | SSE dibatasi per peran. Dapur hanya menerima perubahan tiket. |
+| `POST /staff/products`, `PATCH /staff/products/{id}` | Admin, pemilik | Nama, slug, harga varian, opsi, foto dari aset yang disetujui, aktif atau habis → versi katalog. Arsipkan tanpa menghapus histori. Baca daftar lengkap termasuk arsip lewat `GET /staff/products`. |
+| `PATCH /staff/store`, `PUT /staff/zones/{code}`, `PUT /staff/slots/{id}`, `PUT /staff/limits/{date}/{slug}` | Admin, pemilik | Jam, jeda, metode, tarif dan batas penjualan → konfigurasi serta versi. Baca dengan `GET /staff/store`, `GET /staff/zones`, `GET /staff/slots?date=2026-12-16` dan `GET /staff/limits?date=2026-12-16`. |
+| `GET /staff/payments/cases`, `POST /staff/payments/cases/{id}/resolutions` | Pemilik, admin hanya baca | Daftar selisih → keputusan disertai alasan dan bukti. Lanjut setelah verifikasi ulang transaksi utama yang sama atau tutup sesudah pembalikan definitif. Tidak boleh membuat dana online menjadi lunas secara manual. |
+| `POST /staff/orders/{id}/refunds`, `GET /staff/refunds` | Admin, pemilik | Kirim `attemptId` dan alasan → permintaan seluruh nominal transaksi yang dikembalikan atau catatan yang sudah ada. Blokir pengembalian penuh jika sudah ada pengembalian sebagian atau pembalikan. |
+| `POST /staff/refunds/{id}/approvals`, `POST /staff/refunds/{id}/manual-confirmations` | Pemilik dengan autentikasi ulang | Persetujuan → `202` dan status penanganan. Konfirmasi manual butuh referensi bukti untuk kanal manual. |
+| `GET /staff/users`, `POST /staff/users`, `PATCH /staff/users/{id}` | Pemilik | Undang staf, ubah peran atau nonaktifkan akun → sesi terdampak dicabut. Lindungi pemilik aktif terakhir. |
+| `GET /staff/reports/daily?date=2026-12-16` | Admin, pemilik | Tanggal WITA → jumlah pesanan, pembayaran terverifikasi per metode, dana kembali dan kasus terbuka. Jangan menghitung tagihan tertunda sebagai pemasukan. |
+| `POST /webhooks/midtrans` | Midtrans | Pengenal, nilai dan tanda tangan penyedia → tanda terima setelah penyimpanan. Ikuti [aturan transaksi](TRANSACTIONS.md). |
+
+**Daftar tindakan.** Kasir memakai `ACCEPT`, `REJECT`, `READY_FOR_PICKUP`, `DISPATCH` dan `COMPLETE`. Dapur memakai `PREPARE`, `BAKE` dan `PACK`. Admin dan pemilik dapat menjalankan kedua kelompok serta `CANCEL` dengan alasan. Semua kombinasi lain ditolak. Penerimaan mengubah versi, membuat tiket dan mengembalikan `ticketId` tanpa menimbulkan tiket baru saat dicoba ulang.
+
+**Pembaruan langsung.** Kirim peristiwa SSE `order.updated` dengan referensi publik dan versi, tanpa data pribadi. Abaikan versi lama. Setelah sambung ulang atau jika ada celah versi, baca kembali objek melalui REST. Jika SSE gagal, lakukan pemeriksaan per 10 detik selama layar terlihat dan pesan belum selesai, dengan jeda bertambah saat gagal. Periksa izin pada setiap sambungan dan pembaruan. Tutup koneksi ketika sesi berakhir atau peran dicabut.
+
+## 4. Kesalahan yang harus bisa ditangani UI
+
+```json
+{"code":"PRICE_CHANGED","message":"Harga berubah. Periksa kembali total pesananmu.","requestId":"req_demo_1","fields":[]}
+```
+
+| HTTP | Kode atau kondisi | Respons pengguna |
+| --- | --- | --- |
+| 400 / 422 | Format tidak valid, `INVALID_OPTION`, `INVALID_ADDRESS` | Tampilkan `fields` berisi `path` dan `message` di kolom terkait. Pertahankan isian yang benar. |
+| 401 / 403 / 404 | Sesi kedaluwarsa, izin staf kurang, objek privat tidak tersedia | Minta akses lagi. Kembalikan 404 yang sama untuk bukti milik orang lain dan bukti yang tidak ada. |
+| 409 | `PRICE_CHANGED`, `QUOTE_EXPIRED`, `SLOT_FULL`, `OUT_OF_STOCK`, `STORE_CLOSED`, `INVALID_TRANSITION`, `KEY_REUSED` | Jelaskan apa yang berubah. Minta penawaran baru atau baca ulang status tanpa mengulang tagihan. |
+| 412 / 428 | Versi usang atau hilang | Muat ulang rincian, minta keputusan baru. |
+| 429 / 503 | Batas permintaan atau layanan belum tersedia | Hormati `Retry-After`. Jika hasil tulis belum pasti, pakai kunci yang sama dan cek pesanan yang sudah tercatat. |
+
+Sebelum integrasi frontend, terbitkan OpenAPI dari DTO yang diuji, cocokkan semua contoh termasuk kegagalan dan periksa perubahan yang memutus kompatibilitas di CI. Jadikan spesifikasi terbit itu acuan teknis setelah implementasi.
