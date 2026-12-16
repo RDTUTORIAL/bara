@@ -107,6 +107,7 @@ enum TokenKind {
 }
 
 model User {
+  orders       Order[]
   id           String         @id @default(uuid())
   email        String         @unique
   role         Role
@@ -127,15 +128,17 @@ model User {
 }
 
 model Session {
-  id                String    @id @default(uuid())
+  grants            GuestAccess[]
+  requests          RequestKey[]
+  id                String        @id @default(uuid())
   quotes            Quote[]
-  tokenHash         String    @unique @map("token_hash")
+  tokenHash         String        @unique @map("token_hash")
   staff             Boolean
-  userId            String?   @map("user_id")
-  user              User?     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  expiresAt         DateTime  @map("expires_at")
-  revokedAt         DateTime? @map("revoked_at")
-  reauthenticatedAt DateTime? @map("reauthenticated_at")
+  userId            String?       @map("user_id")
+  user              User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  expiresAt         DateTime      @map("expires_at")
+  revokedAt         DateTime?     @map("revoked_at")
+  reauthenticatedAt DateTime?     @map("reauthenticated_at")
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
@@ -182,24 +185,28 @@ model AuditLog {
 }
 
 model ServiceSlot {
-  startsAt DateTime @id @map("starts_at") @db.Timestamptz(3)
-  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
-  capacity Int
+  promises   Order[]  @relation("promise")
+  production Order[]  @relation("kitchen")
+  startsAt   DateTime @id @map("starts_at") @db.Timestamptz(3)
+  endsAt     DateTime @map("ends_at") @db.Timestamptz(3)
+  capacity   Int
 
   @@map("service_slots")
 }
 
 model DailyLimit {
-  productSlug String   @map("product_slug")
-  product     Product  @relation(fields: [productSlug], references: [slug], onDelete: Restrict)
-  localDate   DateTime @map("local_date") @db.Date
-  capacity    Int
+  reservations Reservation[]
+  productSlug  String        @map("product_slug")
+  product      Product       @relation(fields: [productSlug], references: [slug], onDelete: Restrict)
+  localDate    DateTime      @map("local_date") @db.Date
+  capacity     Int
 
   @@id([localDate, productSlug])
   @@map("daily_limits")
 }
 
 model Quote {
+  order     Order?
   id        String   @id @default(uuid())
   sessionId String   @map("session_id")
   session   Session  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
@@ -210,4 +217,177 @@ model Quote {
   @@index([expiresAt])
   @@index([sessionId])
   @@map("quotes")
+}
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  CANCELLED
+  EXPIRED
+}
+
+enum ReservationStatus {
+  HELD
+  RELEASED
+}
+
+enum FulfillmentMode {
+  DELIVERY
+  PICKUP
+}
+
+model Order {
+  id                String          @id @default(uuid())
+  number            String          @unique
+  quoteId           String          @unique @map("quote_id")
+  quote             Quote           @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  userId            String?         @map("user_id")
+  user              User?           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt         DateTime        @map("created_at") @db.Timestamptz(3)
+  fulfillmentStatus OrderStatus     @default(AWAITING_PAYMENT) @map("fulfillment_status")
+  mode              FulfillmentMode
+  zone              String?
+  zoneName          String?         @map("zone_name")
+  slotId            DateTime        @map("slot_id") @db.Timestamptz(3)
+  slot              ServiceSlot     @relation("promise", fields: [slotId], references: [startsAt], onDelete: Restrict)
+  kitchenSlotId     DateTime        @map("kitchen_slot_id") @db.Timestamptz(3)
+  kitchenSlot       ServiceSlot     @relation("kitchen", fields: [kitchenSlotId], references: [startsAt], onDelete: Restrict)
+  prepStartAt       DateTime        @map("prep_start_at") @db.Timestamptz(3)
+  subtotal          BigInt
+  deliveryFee       Int             @map("delivery_fee")
+  total             BigInt
+  version           Int             @default(1)
+  contact           OrderContact?
+  payment           Payment?
+  items             OrderItem[]
+  reservations      Reservation[]
+  history           OrderHistory[]
+  requests          RequestKey[]
+  grants            GuestAccess[]
+  link              AccessLink?
+
+  @@index([userId, createdAt, id])
+  @@index([fulfillmentStatus, slotId, id])
+  @@index([kitchenSlotId])
+  @@map("orders")
+}
+
+model OrderContact {
+  orderId String  @id @map("order_id")
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  name    String
+  phone   String
+  address String?
+  note    String?
+
+  @@map("order_contacts")
+}
+
+model OrderItem {
+  id        String       @id @default(uuid())
+  position  Int
+  orderId   String       @map("order_id")
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  slug      String
+  name      String
+  sizeCm    Int          @map("size_cm")
+  qty       Int
+  basePrice Int          @map("base_price")
+  unitPrice Int          @map("unit_price")
+  options   ItemOption[]
+
+  @@unique([orderId, position])
+  @@map("order_items")
+}
+
+model ItemOption {
+  itemId String     @map("item_id")
+  item   OrderItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  kind   OptionKind
+  code   String
+  name   String
+  price  Int
+
+  @@id([itemId, kind, code])
+  @@map("item_options")
+}
+
+model Reservation {
+  orderId     String            @map("order_id")
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  localDate   DateTime          @map("local_date") @db.Date
+  productSlug String            @map("product_slug")
+  limit       DailyLimit        @relation(fields: [localDate, productSlug], references: [localDate, productSlug], onDelete: Restrict)
+  qty         Int
+  status      ReservationStatus @default(HELD)
+
+  @@id([orderId, productSlug])
+  @@index([localDate, productSlug, status])
+  @@map("reservations")
+}
+
+model Payment {
+  orderId String        @id @map("order_id")
+  order   Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  method  String
+  status  PaymentStatus @default(PENDING)
+  amount  BigInt
+  payBy   DateTime      @map("pay_by") @db.Timestamptz(3)
+
+  @@index([status, payBy])
+  @@map("payments")
+}
+
+model OrderHistory {
+  orderId  String       @map("order_id")
+  order    Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  version  Int
+  at       DateTime     @db.Timestamptz(3)
+  actor    String
+  previous OrderStatus?
+  status   OrderStatus
+  reason   String
+
+  @@id([orderId, version])
+  @@map("order_history")
+}
+
+model RequestKey {
+  sessionId   String  @map("session_id")
+  session     Session @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  operation   String
+  key         String
+  fingerprint String
+  orderId     String  @map("order_id")
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@id([sessionId, operation, key])
+  @@index([orderId, operation])
+  @@map("request_keys")
+}
+
+model GuestAccess {
+  sessionId String  @map("session_id")
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  orderId   String  @map("order_id")
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  readOnly  Boolean @map("read_only")
+
+  @@id([sessionId, orderId])
+  @@index([orderId])
+  @@map("guest_access")
+}
+
+model AccessLink {
+  orderId    String    @id @map("order_id")
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+
+  @@map("access_links")
 }

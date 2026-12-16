@@ -33,7 +33,7 @@ test('local startup rejects missing, remote or unsafe configuration without disc
   assert.doesNotMatch(result.stderr + result.stdout, /private-test-value|postgresql:|node_modules/)
 })
 
-test('live stays available while readiness fails closed and orders remain unavailable', async t => {
+test('live stays available while readiness fails closed and orders reject an untrusted origin', async t => {
   const app = await createApp(readConfig(env))
   t.after(() => app.close())
   await app.listen(0, '127.0.0.1')
@@ -48,5 +48,5 @@ test('live stays available while readiness fails closed and orders remain unavai
     assert.deepEqual(await res.json(), body)
     assert.equal(res.headers.get('cache-control'), 'no-store')
   }
-  assert.equal((await fetch(base + '/api/v1/orders', { method: 'POST' })).status, 404)
+  assert.equal((await fetch(base + '/api/v1/orders', { method: 'POST' })).status, 403)
 })

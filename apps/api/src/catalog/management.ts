@@ -1,3 +1,4 @@
+import { lockInventory, usage } from '../orders/inventory.js'
 import { Body, Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import type { Prisma } from '../generated/prisma/client.js'
 import { Database } from '../database.js'
@@ -77,6 +78,7 @@ export class Management {
     const result = await this.db.$transaction(async (tx) => {
       // The same transaction lock protects role changes and the version check for this single store.
       await lockMembership(tx)
+      await lockInventory(tx)
       const actor = await tx.session.findFirst({
         where: {
           id: req.current.id,
@@ -144,6 +146,12 @@ export class Management {
         if (plan.day !== day) fail(409, 'DAY_CHANGED', 'Hari sudah berganti. Muat ulang jadwal.')
         unique(plan.hours.map((h) => h.hour))
         unique(plan.limits.map((l) => l.slug))
+        const held = await usage(tx, day)
+        if (
+          plan.hours.some((h) => h.capacity < (held.hours.get(midnight(day) + h.hour * 3600000) ?? 0)) ||
+          plan.limits.some((l) => l.capacity < (held.products.get(l.slug) ?? 0))
+        )
+          fail(409, 'CAPACITY_HELD', 'Kuota sudah dipakai pesanan. Periksa jumlahnya kembali.')
         const localDate = new Date(day)
         if (
           (await tx.product.count({ where: { slug: { in: plan.limits.map((l) => l.slug) } } })) !==

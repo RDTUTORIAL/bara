@@ -5,14 +5,16 @@ import { Database } from '../database.js'
 import type { Input } from '../access/contracts.js'
 import { maxToppings, quoteInput, slotQuery } from '../access/catalog-contracts.js'
 import { AccessBoundary, AccessErrors, type AccessRequest, Endpoint, fail, missing } from '../access/http.js'
+import { usage } from '../orders/inventory.js'
 import { businessDay, isOpen, midnight, priceItems, schedule } from './rules.js'
 
 export const CLOCK = Symbol('store clock')
 type Tx = Prisma.TransactionClient
 const snapshot = { isolationLevel: 'RepeatableRead' } as const
 
-export async function products(tx: Tx, day: string) {
+export async function products(tx: Tx, day: string, held?: Awaited<ReturnType<typeof usage>>) {
   // Keep related reads sequential on a single transaction connection.
+  const counts = (held ?? (await usage(tx, day))).products
   const rows = await tx.product.findMany({
     orderBy: { slug: 'asc' },
     include: { variants: { select: { sizeCm: true, price: true }, orderBy: { sizeCm: 'asc' } } },
@@ -23,7 +25,9 @@ export async function products(tx: Tx, day: string) {
   })
   const limits = await tx.dailyLimit.findMany({ where: { localDate: new Date(day) } })
   return rows.map((product) => {
-    const limit = limits.find((row) => row.productSlug === product.slug)?.capacity ?? 0
+    const limit =
+      (limits.find((row) => row.productSlug === product.slug)?.capacity ?? 0) -
+      (counts.get(product.slug) ?? 0)
     const options = prices.filter((row) => row.productSlug === product.slug)
     const available =
       product.active &&
@@ -72,15 +76,17 @@ async function windows(tx: Tx, now: Date, request: Input<'slots'>, qty: number) 
       { path: 'zone', message: 'Wilayah tidak tersedia.' },
     ])
   const hours = await kitchenHours(tx, businessDay(now))
-  return { store, zone, slots: schedule(now, store, hours, qty, zone) }
+  const held = await usage(tx, businessDay(now))
+  for (const hour of hours) hour.capacity -= held.hours.get(hour.startsAt.getTime()) ?? 0
+  return { store, zone, held, slots: schedule(now, store, hours, qty, zone) }
 }
 
 export async function calculate(tx: Tx, now: Date, selection: Input<'quote'>) {
   const { fulfillment } = selection
   const qty = selection.items.reduce((sum, line) => sum + line.qty, 0)
-  const { store, zone, slots } = await windows(tx, now, fulfillment, qty)
+  const { store, zone, held, slots } = await windows(tx, now, fulfillment, qty)
   if (!isOpen(now, store)) fail(409, 'STORE_CLOSED', 'Gerai sedang tidak menerima pesanan.')
-  const rows = await products(tx, businessDay(now))
+  const rows = await products(tx, businessDay(now), held)
   const items = priceItems(rows, selection.items)
   const slot = slots.find((s) => fulfillment.slotId === 'ASAP' || s.id === fulfillment.slotId)
   if (!slot)
@@ -100,7 +106,17 @@ export async function calculate(tx: Tx, now: Date, selection: Input<'quote'>) {
     total: subtotal + deliveryFee,
     currency: 'IDR' as const,
   }
-  return { versions, result }
+  return { versions, result, rows, slot, zone }
+}
+
+export async function recheckQuote(tx: Tx, now: Date, sessionId: string, id: string) {
+  const saved = await tx.quote.findFirst({ where: { id, sessionId } })
+  if (!saved) return missing()
+  if (saved.expiresAt <= now) fail(409, 'QUOTE_EXPIRED', 'Penawaran sudah berakhir. Periksa harga lagi.')
+  const current = await calculate(tx, now, quoteInput.parse(saved.selection))
+  if (!isDeepStrictEqual(saved.snapshot, { versions: current.versions, result: current.result }))
+    fail(409, 'PRICE_CHANGED', 'Harga atau layanan berubah. Periksa dan setujui kembali totalnya.')
+  return { saved, ...current }
 }
 
 @Controller('api/v1')
@@ -154,7 +170,12 @@ export class Catalog {
       }
       const expiresAt = new Date(now.getTime() + 300000)
       const { id } = await tx.quote.create({
-        data: { selection, sessionId: req.current.id, snapshot: current, expiresAt },
+        data: {
+          selection,
+          sessionId: req.current.id,
+          snapshot: { versions: current.versions, result: current.result },
+          expiresAt,
+        },
         select: { id: true },
       })
       return { ...current.result, id, expiresAt: expiresAt.toISOString() }
@@ -164,13 +185,7 @@ export class Catalog {
   @Endpoint('confirmQuote')
   confirm(@Req() req: AccessRequest, @Param('id') id: string) {
     return this.db.$transaction(async (tx) => {
-      const saved = await tx.quote.findFirst({ where: { id, sessionId: req.current.id } })
-      if (!saved) return missing()
-      const now = this.now()
-      if (saved.expiresAt <= now) fail(409, 'QUOTE_EXPIRED', 'Penawaran sudah berakhir. Periksa harga lagi.')
-      const current = await calculate(tx, now, quoteInput.parse(saved.selection))
-      if (!isDeepStrictEqual(saved.snapshot, current))
-        fail(409, 'PRICE_CHANGED', 'Harga atau layanan berubah. Periksa dan setujui kembali totalnya.')
+      const { saved, ...current } = await recheckQuote(tx, this.now(), req.current.id, id)
       return { ...current.result, id, expiresAt: saved.expiresAt.toISOString() }
     }, snapshot)
   }

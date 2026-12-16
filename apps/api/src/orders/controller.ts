@@ -1,0 +1,128 @@
+import { Body, Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
+import type { Prisma } from '../generated/prisma/client.js'
+import { Database } from '../database.js'
+import { CLOCK } from '../catalog/controller.js'
+import type { Input } from '../access/contracts.js'
+import { digest } from '../access/credentials.js'
+import { requestKey } from '../access/order-contracts.js'
+import {
+  AccessBoundary,
+  AccessErrors,
+  type AccessRequest,
+  Endpoint,
+  fail,
+  missing,
+  unauthorized,
+} from '../access/http.js'
+import { create, normalize } from './create.js'
+import { closeOrder, expireOrders, lockInventory } from './inventory.js'
+import { receipt, visible } from './receipt.js'
+type Tx = Prisma.TransactionClient
+
+async function lockSession(tx: Tx, sessionId: string) {
+  await tx.$queryRaw`SELECT id FROM sessions WHERE id=${sessionId} FOR UPDATE`
+  if (
+    !(await tx.session.findFirst({
+      where: { id: sessionId, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    }))
+  )
+    unauthorized()
+}
+const reused = () =>
+  fail(409, 'KEY_REUSED', 'Permintaan sudah digunakan dengan isian berbeda. Periksa pesananmu.')
+
+@Controller('api/v1')
+@UseFilters(AccessErrors)
+@UseInterceptors(AccessBoundary)
+export class Orders {
+  constructor(
+    @Inject(Database) private db: Database,
+    @Inject(CLOCK) private now: () => Date,
+  ) {}
+
+  @Endpoint('order')
+  async get(@Req() req: AccessRequest, @Param('id') id: string) {
+    await expireOrders(this.db, this.now())
+    return this.db.$transaction((tx) => receipt(tx, req.current, id), { isolationLevel: 'RepeatableRead' })
+  }
+
+  @Endpoint('createOrder')
+  async create(@Req() req: AccessRequest, @Body() raw: Input<'createOrder'>) {
+    const data = normalize(raw)
+    const result = await this.write(req, 'createOrder', data, async (tx, now, fingerprint) => {
+      const previous = await tx.order.findFirst({
+        where: { quoteId: data.quoteId, ...visible(req.current, true) },
+        select: {
+          id: true,
+          requests: { where: { operation: 'createOrder' }, take: 1, select: { fingerprint: true } },
+        },
+      })
+      if (previous) {
+        if (previous.requests[0]?.fingerprint !== fingerprint) reused()
+        return previous.id
+      }
+      return create(tx, req.current, now, data)
+    })
+    req.res.set('Location', '/api/v1/orders/' + result.id)
+    return result
+  }
+
+  @Endpoint('cancelOrder')
+  cancel(@Req() req: AccessRequest, @Param('id') id: string, @Body() data: Input<'cancelOrder'>) {
+    return this.write(req, 'cancelOrder', { id, ...data }, async (tx, now) => {
+      const order = await tx.order.findFirst({
+        where: { id, ...visible(req.current, true) },
+        include: { payment: true },
+      })
+      if (!order) return missing()
+      if (
+        order.fulfillmentStatus !== 'AWAITING_PAYMENT' ||
+        order.payment?.status !== 'PENDING' ||
+        order.payment.payBy <= now
+      )
+        fail(409, 'ORDER_CHANGED', 'Pesanan sudah berubah. Periksa kembali buktinya.')
+      await closeOrder(tx, id, now, req.current.userId ? 'CUSTOMER' : 'GUEST')
+      return id
+    })
+  }
+
+  private async write(
+    req: AccessRequest,
+    operation: 'createOrder' | 'cancelOrder',
+    input: object,
+    run: (tx: Tx, now: Date, fingerprint: string) => Promise<string>,
+  ) {
+    const parsed = requestKey.safeParse(req.get('Idempotency-Key'))
+    if (!parsed.success) return fail(400, 'INVALID_KEY', 'Kunci permintaan tidak valid.')
+    const scope = { sessionId: req.current.id, operation, key: parsed.data }
+    const fingerprint = digest(JSON.stringify(input))
+    await expireOrders(this.db, this.now())
+    return this.db.$transaction(async (tx) => {
+      const [lock] = await tx.$queryRaw<
+        { ok: boolean }[]
+      >`SELECT pg_try_advisory_xact_lock(240218,hashtext(${JSON.stringify(scope)})) AS ok`
+      if (!lock.ok) {
+        req.res.set('Retry-After', '1')
+        fail(202, 'PROCESSING', 'Permintaan sedang diproses.')
+      }
+      await lockInventory(tx)
+      await lockSession(tx, req.current.id)
+      const prior = await tx.requestKey.findUnique({ where: { sessionId_operation_key: scope } })
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) reused()
+        if (
+          !(await tx.order.findFirst({
+            where: { id: prior.orderId, ...visible(req.current, true) },
+            select: { id: true },
+          }))
+        )
+          return missing()
+        return receipt(tx, req.current, prior.orderId)
+      }
+      const orderId = await run(tx, this.now(), fingerprint)
+      await tx.requestKey.create({ data: { ...scope, orderId, fingerprint } })
+      return receipt(tx, req.current, orderId)
+    })
+  }
+}

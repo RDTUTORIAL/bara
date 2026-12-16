@@ -1,3 +1,4 @@
+import { orderTests } from './orders.mjs'
 import { quoteTests } from './quotes.mjs'
 import assert from 'node:assert/strict'
 import { TOTP } from 'otpauth'
@@ -59,6 +60,7 @@ export async function staffTests(t, base, db, config, clock) {
     await guest.call('POST', '/sessions', { email: employee, password }, 401)
     await t.test('catalog, versioned staff edits, quotes, expiry and session isolation', () =>
       quoteTests(base, db, owner, a, clock))
+    await orderTests(t, base, db, owner, clock)
     const target = users + '/' + active.value.actor.id
     const role = { role: 'CASHIER', reason: 'ROLE_CHANGE' }
     const updates = await Promise.all([1, 2].map(() => owner.call('PATCH', target, role, null, version)))

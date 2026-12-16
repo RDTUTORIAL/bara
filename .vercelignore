@@ -12,5 +12,6 @@ apps/api/src/*
 apps/api/src/access/*
 !apps/api/src/access/contracts.ts
 !apps/api/src/access/catalog-contracts.ts
+!apps/api/src/access/order-contracts.ts
 apps/api/prisma/
 apps/api/test/

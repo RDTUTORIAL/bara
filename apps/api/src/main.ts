@@ -1,3 +1,5 @@
+import { Database } from './database.js'
+import { expireOrders } from './orders/inventory.js'
 import { createApp } from './app.js'
 import { readConfig } from './config.js'
 
@@ -6,6 +8,10 @@ async function start() {
   const app = await createApp(config)
   app.enableShutdownHooks()
   await app.listen(config.port, '127.0.0.1')
+  const db = app.get(Database)
+  const sweep = () => expireOrders(db, new Date()).catch(() => console.error('Pemeriksaan tenggat pesanan akan diulang.'))
+  void sweep()
+  setInterval(sweep, 10000).unref()
   console.log('BARA API berjalan di', await app.getUrl())
 }
 

@@ -1,15 +1,16 @@
+import { orderRoutes, phone, token } from './order-contracts.js'
+export {token}
 import { catalogRoutes } from './catalog-contracts.js'
 import { z } from 'zod'
 
 export const email = z.email().max(254).toLowerCase()
 export const password = z.string().min(15).max(128)
-export const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 const credentials = z.strictObject({ email, password })
 const confirm = z.strictObject({ token, password })
 const ok = z.strictObject({ ok: z.literal(true) })
 const profile = z.strictObject({
   name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().max(20).refine(v => /^(?:\+?62|0)8\d{8,11}$/.test(v.replace(/[\s()-]/g, ''))),
+  phone,
 })
 const address = z.strictObject({
   label: z.string().trim().min(1).max(40),
@@ -53,6 +54,7 @@ type Route = {
 
 export const routes = {
   ...catalogRoutes,
+  ...orderRoutes,
   session: { method: 'GET', path: '/session', status: 200, output: session },
   register: { method: 'POST', path: '/accounts', status: 202, input: credentials, output: ok, limited: true },
   verify: { method: 'POST', path: '/account-verifications', status: 200, input: confirm, output: ok, limited: true },

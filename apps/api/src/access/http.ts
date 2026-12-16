@@ -57,10 +57,10 @@ export function accessHttp(app: INestApplication, config: Config) {
     res.vary('Origin')
     const allowed = /^\/staff(?:\/|$)/i.test(req.path) ? config.staffOrigin : config.shopOrigin
     if (req.headers.origin === allowed) {
-      res.set({ 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Credentials': 'true' })
+      res.set({ 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Expose-Headers': 'Location, Retry-After' })
       if (req.method === 'OPTIONS') {
         res.set({
-          'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-Token, If-Match',
+          'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-Token, If-Match, Idempotency-Key',
           'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE',
         })
         return res.sendStatus(204)
@@ -191,6 +191,7 @@ export class AccessBoundary implements NestInterceptor {
     if (route.auth === 'OWNER' && user?.role !== 'OWNER') denied()
     if (route.method !== 'GET') {
       if (req.get('X-CSRF-Token') !== digest('csrf:' + req.raw)) denied()
+      if (name === 'createOrder' || name === 'cancelOrder') this.limit(req, name + ':session:' + req.current.id, 30)
       if (route.limited) this.limit(req, name + ':session:' + req.current.id, 10)
       if (route.input && !req.is('application/json')) fail(415, 'JSON_REQUIRED', 'Gunakan JSON.')
       const parsed = (route.input ?? z.undefined()).safeParse(req.body)

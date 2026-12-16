@@ -1,3 +1,4 @@
+import { Orders } from './orders/controller.js'
 import { Catalog, CLOCK } from './catalog/controller.js'
 import { Management } from './catalog/management.js'
 import { Staff } from './access/staff.js'
@@ -23,7 +24,7 @@ class HealthController {
   async ready() {
     try {
       // A reachable server with no BARA schema is not ready yet.
-      await this.db.$queryRaw`SELECT prep_minutes FROM store_settings, sessions, quotes, service_slots, daily_limits LIMIT 0`
+      await this.db.$queryRaw`SELECT prep_minutes FROM store_settings, sessions, quotes, service_slots, daily_limits, orders, reservations, payments, guest_access LIMIT 0`
       return { status: 'ok' }
     } catch {
       throw new ServiceUnavailableException({ status: 'unavailable' })
@@ -31,7 +32,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, Accounts, Staff, Catalog, Management] })
+@Module({ controllers: [HealthController, Accounts, Staff, Catalog, Management, Orders] })
 class AppModule {}
 
 export async function createApp(config: Config, now = () => new Date()) {
