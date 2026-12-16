@@ -43,4 +43,4 @@
 
 - [x] Tambahkan `.github/workflows/ci.yml` dan petunjuk di `README.md`. Cegah artefak lokal masuk deployment.
 - [x] Uji `npm ci`, pemeriksaan tipe, unit dan integrasi, build dan alur browser dari salinan bersih. Uji start, shutdown dan pemulihan pada instalasi lokal. Catat hasil di [peta jalan](../../production/ROADMAP.md).
-- [ ] Audit dependensi, tinjau diff terhadap salinan awal, commit perubahan, minta review independen, dan jalankan pemeriksaan akhir.
+- [x] Audit dependensi, tinjau diff terhadap salinan awal, commit perubahan, minta review independen, dan jalankan pemeriksaan akhir.

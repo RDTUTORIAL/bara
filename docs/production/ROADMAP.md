@@ -33,8 +33,9 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 ### Bukti fase 1 pada 16 Desember 2026
 
 - Kondisi demo awal lulus 8 tes, build dan alur Chromium. Riwayat lokal dimulai dari `main` pada `0940d5f`. Salinan sebelum perubahan ada di `backup/pre-phase-1` pada `3f356a4` beserta bundle lokal yang diverifikasi. Cabang kerja `feature/phase-1-foundation` belum dipublikasikan.
-- Dua instalasi bersih memakai Node 24.24.0 dan 26.8.2. Pemeriksaan tipe, 8 tes web, 2 tes API, 1 skenario integrasi PostgreSQL, build web dan alur Chromium lulus pada keduanya. Perintah CI diuji lokal. Eksekusi di GitHub Actions masih menunggu publikasi cabang.
+- Dua instalasi bersih memakai Node 24.24.0 dan 26.8.2. Pemeriksaan tipe, 8 tes web, 3 tes konfigurasi dan API, 1 skenario integrasi PostgreSQL, build web dan alur Chromium lulus pada keduanya. Audit npm melaporkan 0 kerentanan. Workflow lulus actionlint. Perintah CI diuji lokal dengan Chromium sistem. Eksekusi di GitHub Actions masih menunggu publikasi cabang.
 - Dua kali migrasi dan seed pada PostgreSQL 17 tetap menghasilkan 1 gerai, 5 produk termasuk racikan, 9 varian, 14 opsi, 23 pasangan produk dan opsi serta 6 zona. Uji harga edit, pembatasan database, sandi salah dan hak peran terbatas lulus. Prisma tidak mendeteksi perbedaan skema.
+- Pengujian dua checkout dengan port berbeda membuktikan bahwa menghentikan database kedua tidak mengganggu instalasi pertama. Kode keenam zona ditetapkan independen dari nama tampilan. Perubahan tarif dan nama tetap tersimpan sesudah pengisian ulang.
 - Pada proses API yang sama, mematikan database mempertahankan respons 200 dari `/health/live`. Respons `/health/ready` berubah dari 200 menjadi 503 dan kembali ke 200 sesudah database dinyalakan. Akses pesanan dan pembayaran belum tersedia.
 
 ## 3. Uji penerimaan dari ujung ke ujung
