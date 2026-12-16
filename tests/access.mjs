@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
-import { letter, password } from '../apps/api/test/access.mjs'
+import { client, letter, password } from '../apps/api/test/access.mjs'
 import { code } from '../apps/api/test/staff.mjs'
 import { firstOwner } from '../apps/api/dist/access/staff.js'
 
@@ -164,7 +164,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await heading('Aktifkan akses staf')
   assert.equal(new URL(page.url()).hash, '')
   await fill('password', password)
-  await fill('code', code(invitation.secret))
+  await fill('code', code(invitation.secret, -1))
   await button('Aktifkan')
   await heading('Pemilik')
   await size(360, 'staff')
@@ -444,7 +444,28 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await restart()
   await page.goto(config.staffOrigin + '/staf')
   await heading('Pemilik')
+  const admin = client(base, config.staffOrigin)
+  const cookie = (await ctx.cookies(base)).find((c) => c.name === '__Host-bara-staff')
+  admin.state.cookie = cookie.name + '=' + cookie.value
+  await admin.begin()
+  await admin.call('POST', '/staff/reauthentications', { password, code: code(invitation.secret) }, 200)
+  const cook = 'oven@example.org'
+  await admin.call('POST', '/staff/users', { email: cook, role: 'KITCHEN' }, 201)
+  const ticket = letter(config.mailDir, cook, 'invite')
+  const oven = await browser.newPage({ reducedMotion: 'reduce' })
+  oven.setDefaultTimeout(8000)
+  oven.on('pageerror', (error) => errors.push(error.message))
+  oven.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  await oven.goto(ticket.url)
+  await oven.locator('[name=password]').fill(password)
+  await oven.locator('[name=code]').fill(code(ticket.secret))
+  await oven.getByRole('button', { name: 'Aktifkan', exact: true }).click()
+  await oven.getByText('Belum ada tiket dapur.').waitFor()
+  await oven.getByText('Terhubung langsung').waitFor()
   await operationsBrowser({
+    oven,
     buyer,
     page,
     config,
@@ -454,6 +475,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
       receipt = url
     },
   })
+  await oven.close()
   assert.equal(snapVisits, 2)
   await buyers.close()
   await page.bringToFront()
@@ -493,6 +515,13 @@ export async function delayedStaffCheck(page, origin) {
       },
     })
   })
+  await page.route('**/api/v1/staff/events', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: ': test\n\n',
+      headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' },
+    }),
+  )
   await page.route('**/api/v1/staff/orders*', (route) =>
     route.fulfill({
       headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' },

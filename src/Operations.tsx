@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Input, Output } from '../apps/api/src/access/contracts'
-import { AccessError, request, requestKey, watchSession, type Access } from './access'
+import { watchOrders } from './live'
+import { AccessError, apiBase, request, requestKey, watchSession, type Access } from './access'
 import { stages } from './fulfillment'
 import { windowLabel, wita } from './Menu'
 import { rupiah } from './order'
@@ -240,6 +241,7 @@ function Queue({
   const [page, setPage] = useState<Output<'tickets'> | Output<'staffOrders'>>()
   const [revision, reload] = useState(0)
   const [error, setError] = useState('')
+  const [connection, setConnection] = useState('')
   const [notice, setNotice] = useState('')
   const last = useRef({ fingerprint: '', key: '' })
   const refresh = () => {
@@ -254,25 +256,20 @@ function Queue({
   }
   useEffect(() => {
     if (busy) return
-    let active = true
-    const stop = watchSession(async () => {
-      try {
-        const result = kitchen ? await request('tickets', filters) : await request('staffOrders', filters)
-        if (active) {
-          setPage(result)
-          setError('')
-        }
-      } catch (e) {
-        if (active) {
-          setPage(undefined)
-          setError(message(e))
-        }
-      }
-    }, 10000)
-    return () => {
-      active = false
-      stop()
-    }
+    return watchOrders(
+      apiBase + '/staff/events',
+      async () => (kitchen ? request('tickets', filters) : request('staffOrders', filters)),
+      (result) => {
+        setPage(result)
+        setError('')
+        return result.items
+      },
+      (e) => {
+        setPage(undefined)
+        setError(message(e))
+      },
+      setConnection,
+    )
   }, [kitchen, filters, revision, busy])
   const submit: Submit = async (row, change) => {
     if (busy || access.busy) return
@@ -315,7 +312,9 @@ function Queue({
           Muat ulang
         </button>
       </div>
-      <p className="ops-hint">Urut mulai persiapan · WITA · Diperbarui tiap 10 detik</p>
+      <p className="ops-hint">
+        Urut mulai persiapan · WITA · <span role="status">{busy ? 'Menyimpan…' : connection}</span>
+      </p>
       <fieldset disabled={busy || access.busy} aria-label={kitchen ? 'Tiket' : 'Pesanan'}>
         {!kitchen && <Filter apply={apply} />}
         {notice && (

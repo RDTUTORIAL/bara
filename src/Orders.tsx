@@ -1,3 +1,4 @@
+import { watchOrders } from './live'
 import { stages } from './fulfillment'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -8,7 +9,7 @@ import {
   requestKey,
   takeGuestLink,
   useAccess,
-  watchSession,
+  apiBase,
   type Session,
 } from './access'
 import { refreshMenu, windowLabel, wita } from './Menu'
@@ -176,7 +177,7 @@ export default function Orders() {
       ) : (
         <div key={session.csrfToken}>
           {id ? (
-            <Receipt id={id} session={session} />
+            <Receipt key={id} id={id} session={session} />
           ) : token ? (
             <Redeem token={token} session={session} />
           ) : (
@@ -304,25 +305,25 @@ function Receipt({ id, session }: { id: string; session: Session }) {
   const [order, setOrder] = useState<Order>()
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
+  const [connection, setConnection] = useState('')
+  function accept(data: Order) {
+    setOrder((old) => (old && old.version > data.version ? old : data))
+  }
   useEffect(() => {
-    let active = true
-    const stop = watchSession(async () => {
-      try {
-        const data = await request('order', undefined, undefined, id)
-        if (!active) return
-        setOrder((old) => (old && old.version > data.version ? old : data))
+    return watchOrders(
+      apiBase + '/orders/' + encodeURIComponent(id) + '/events',
+      () => request('order', undefined, undefined, id),
+      (data) => {
+        accept(data)
         setError('')
-      } catch (e) {
-        if (!active) return
-        stop()
+        return [data]
+      },
+      (e) => {
         setOrder(undefined)
         setError(problem(e))
-      }
-    })
-    return () => {
-      active = false
-      stop()
-    }
+      },
+      setConnection,
+    )
   }, [id, refresh])
   if (error)
     return (
@@ -351,6 +352,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
           {status(order)}
         </h1>
         <p className="orders-note">{paymentNote(order)}</p>
+        <p className="orders-note" role="status">{connection}</p>
         {order.additionalRefundStatus && (
           <p className="orders-note" role="status">
             {
@@ -420,7 +422,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
           ))}
         </ol>
       </section>
-      {order.allowedActions.length > 0 && <Actions order={order} session={session} changed={setOrder} />}
+      {order.allowedActions.length > 0 && <Actions order={order} session={session} changed={accept} />}
     </article>
   )
 }

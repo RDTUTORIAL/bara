@@ -4,6 +4,7 @@ import { endpoints } from './accessRoutes'
 
 export const localAccess = location.hostname === '127.0.0.1' && import.meta.env.DEV
 export const staffSite = localAccess && import.meta.env.MODE === 'staff'
+export const apiBase = 'http://127.0.0.1:' + (import.meta.env.VITE_API_PORT || '3000') + '/api/v1'
 function readGuestLink() {
   if (!localAccess || staffSite || location.pathname !== '/pesanan' || !location.hash.startsWith('#akses='))
     return
@@ -79,9 +80,7 @@ export async function request<K extends Operation>(
 ): Promise<Output<K>> {
   const [method, pattern] = endpoints[operation]
   const url =
-    'http://127.0.0.1:' +
-    (import.meta.env.VITE_API_PORT || '3000') +
-    '/api/v1' +
+    apiBase +
     pattern.replace(/:(id|slug|code)/, encodeURIComponent(id ?? '')) +
     (method === 'GET' && data ? '?' + new URLSearchParams(data as Record<string, string>) : '')
   if (!localAccess) throw new AccessError('Akun hanya tersedia di situs lokal.')
