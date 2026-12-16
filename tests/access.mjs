@@ -401,7 +401,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   assert.equal(remaining[0].qty, 1)
   assert.deepEqual(remaining[0].recipe.toppings, [])
   await shopping.close()
-  const receipt = buyer.url()
+  let receipt = buyer.url()
   // Trap the entire host. No requests are sent outside this browser test.
   let snapVisits = 0
   await buyer.route('https://app.sandbox.midtrans.com/**', async (route) => {
@@ -444,7 +444,17 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await restart()
   await page.goto(config.staffOrigin + '/staf')
   await heading('Pemilik')
-  await operationsBrowser({ buyer, page, config, settle, next })
+  await operationsBrowser({
+    buyer,
+    page,
+    config,
+    settle,
+    next,
+    setReturnUrl: (url) => {
+      receipt = url
+    },
+  })
+  assert.equal(snapVisits, 2)
   await buyers.close()
   await page.bringToFront()
   const second = await ctx.newPage()

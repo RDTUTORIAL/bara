@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export async function operationsBrowser({ buyer, page, config, settle, next }) {
+export async function operationsBrowser({ buyer, page, config, settle, next, setReturnUrl }) {
   // Checkout the pizza left in the second tab. The gateway stays entirely local.
   await buyer.goto(config.shopOrigin + '/checkout')
   await buyer.locator('[name=name]').fill('Kadek')
@@ -12,18 +12,18 @@ export async function operationsBrowser({ buyer, page, config, settle, next }) {
   await buyer.getByText(/Berlaku sampai/).waitFor()
   await next.click()
   await buyer.waitForURL('**/pesanan/*')
-  await buyer.unroute('https://app.sandbox.midtrans.com/**')
-  const url = buyer.url() + '?return=local'
-  await buyer.route('https://app.sandbox.midtrans.com/**', (route) =>
-    route.fulfill({ status: 302, headers: { location: url } }),
-  )
+  // Keep the gateway route installed across both orders. Changing the route
+  // while Chromium loads the receipt can interrupt requests already in flight.
+  const url = buyer.url()
   await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
+  setReturnUrl(url)
   const response = buyer.waitForResponse(
     (r) => r.url().endsWith('/payment-session') && r.request().method() === 'POST',
   )
   await buyer.getByRole('button', { name: 'Lanjutkan pembayaran' }).click()
   assert.equal((await response).status(), 200)
-  await buyer.waitForURL('**/pesanan/*?return=local')
+  await buyer.waitForURL(url + '?transaction_status=settlement&status_code=200')
+  await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
   await settle()
   await buyer.reload()
   await buyer.getByRole('heading', { name: 'Pembayaran diterima' }).waitFor()
