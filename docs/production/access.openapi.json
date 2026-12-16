@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "BARA · Akses, menu, pesanan dan pembayaran sandbox",
-    "version": "1.3.0"
+    "title": "BARA · Operasional gerai dan pembayaran sandbox",
+    "version": "1.4.0"
   },
   "servers": [
     {
@@ -2242,7 +2242,14 @@
                             "enum": [
                               "AWAITING_PAYMENT",
                               "AWAITING_ACCEPTANCE",
-                              "CANCELLED"
+                              "CANCELLED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "BAKING",
+                              "PACKED",
+                              "READY_FOR_PICKUP",
+                              "OUT_FOR_DELIVERY",
+                              "COMPLETED"
                             ]
                           },
                           "paymentStatus": {
@@ -2447,7 +2454,14 @@
                       "enum": [
                         "AWAITING_PAYMENT",
                         "AWAITING_ACCEPTANCE",
-                        "CANCELLED"
+                        "CANCELLED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "BAKING",
+                        "PACKED",
+                        "READY_FOR_PICKUP",
+                        "OUT_FOR_DELIVERY",
+                        "COMPLETED"
                       ]
                     },
                     "paymentStatus": {
@@ -2659,7 +2673,14 @@
                             "enum": [
                               "AWAITING_PAYMENT",
                               "AWAITING_ACCEPTANCE",
-                              "CANCELLED"
+                              "CANCELLED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "BAKING",
+                              "PACKED",
+                              "READY_FOR_PICKUP",
+                              "OUT_FOR_DELIVERY",
+                              "COMPLETED"
                             ]
                           },
                           "reason": {
@@ -2674,7 +2695,16 @@
                               "REFUND_REQUESTED",
                               "REFUND_CONFIRMED",
                               "ADDITIONAL_REFUND",
-                              "PAYMENT_RESTORED"
+                              "PAYMENT_RESTORED",
+                              "ACCEPT",
+                              "REJECT",
+                              "CANCEL",
+                              "PREPARE",
+                              "BAKE",
+                              "PACK",
+                              "READY_FOR_PICKUP",
+                              "DISPATCH",
+                              "COMPLETE"
                             ]
                           }
                         },
@@ -3151,7 +3181,14 @@
                       "enum": [
                         "AWAITING_PAYMENT",
                         "AWAITING_ACCEPTANCE",
-                        "CANCELLED"
+                        "CANCELLED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "BAKING",
+                        "PACKED",
+                        "READY_FOR_PICKUP",
+                        "OUT_FOR_DELIVERY",
+                        "COMPLETED"
                       ]
                     },
                     "paymentStatus": {
@@ -3363,7 +3400,14 @@
                             "enum": [
                               "AWAITING_PAYMENT",
                               "AWAITING_ACCEPTANCE",
-                              "CANCELLED"
+                              "CANCELLED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "BAKING",
+                              "PACKED",
+                              "READY_FOR_PICKUP",
+                              "OUT_FOR_DELIVERY",
+                              "COMPLETED"
                             ]
                           },
                           "reason": {
@@ -3378,7 +3422,16 @@
                               "REFUND_REQUESTED",
                               "REFUND_CONFIRMED",
                               "ADDITIONAL_REFUND",
-                              "PAYMENT_RESTORED"
+                              "PAYMENT_RESTORED",
+                              "ACCEPT",
+                              "REJECT",
+                              "CANCEL",
+                              "PREPARE",
+                              "BAKE",
+                              "PACK",
+                              "READY_FOR_PICKUP",
+                              "DISPATCH",
+                              "COMPLETE"
                             ]
                           }
                         },
@@ -3512,7 +3565,14 @@
                       "enum": [
                         "AWAITING_PAYMENT",
                         "AWAITING_ACCEPTANCE",
-                        "CANCELLED"
+                        "CANCELLED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "BAKING",
+                        "PACKED",
+                        "READY_FOR_PICKUP",
+                        "OUT_FOR_DELIVERY",
+                        "COMPLETED"
                       ]
                     },
                     "paymentStatus": {
@@ -3724,7 +3784,14 @@
                             "enum": [
                               "AWAITING_PAYMENT",
                               "AWAITING_ACCEPTANCE",
-                              "CANCELLED"
+                              "CANCELLED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "BAKING",
+                              "PACKED",
+                              "READY_FOR_PICKUP",
+                              "OUT_FOR_DELIVERY",
+                              "COMPLETED"
                             ]
                           },
                           "reason": {
@@ -3739,7 +3806,16 @@
                               "REFUND_REQUESTED",
                               "REFUND_CONFIRMED",
                               "ADDITIONAL_REFUND",
-                              "PAYMENT_RESTORED"
+                              "PAYMENT_RESTORED",
+                              "ACCEPT",
+                              "REJECT",
+                              "CANCEL",
+                              "PREPARE",
+                              "BAKE",
+                              "PACK",
+                              "READY_FOR_PICKUP",
+                              "DISPATCH",
+                              "COMPLETE"
                             ]
                           }
                         },
@@ -3841,6 +3917,1013 @@
         }
       }
     },
+    "/staff/reports/daily": {
+      "get": {
+        "operationId": "dailyReport",
+        "description": "ADMIN",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "orders": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "completed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "cancelled": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "qris": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "bankTransfer": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "gross": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "refunded": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "openCases": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "orders",
+                    "completed",
+                    "cancelled",
+                    "qris",
+                    "bankTransfer",
+                    "gross",
+                    "refunded",
+                    "openCases"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/staff/orders": {
+      "get": {
+        "operationId": "staffOrders",
+        "description": "STAFF",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[1-9]\\d?|100)$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PICKUP",
+                "DELIVERY"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "AWAITING_PAYMENT",
+                "AWAITING_ACCEPTANCE",
+                "CANCELLED",
+                "ACCEPTED",
+                "PREPARING",
+                "BAKING",
+                "PACKED",
+                "READY_FOR_PICKUP",
+                "OUT_FOR_DELIVERY",
+                "COMPLETED"
+              ]
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9-]{1,24}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "fulfillmentStatus": {
+                            "type": "string",
+                            "enum": [
+                              "AWAITING_PAYMENT",
+                              "AWAITING_ACCEPTANCE",
+                              "CANCELLED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "BAKING",
+                              "PACKED",
+                              "READY_FOR_PICKUP",
+                              "OUT_FOR_DELIVERY",
+                              "COMPLETED"
+                            ]
+                          },
+                          "paymentStatus": {
+                            "type": "string",
+                            "enum": [
+                              "PENDING",
+                              "CANCELLED",
+                              "EXPIRED",
+                              "FAILED",
+                              "PAID",
+                              "REVIEW",
+                              "REFUND_PENDING",
+                              "REFUNDED"
+                            ]
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "currency": {
+                            "type": "string",
+                            "const": "IDR"
+                          },
+                          "payBy": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "PICKUP",
+                              "DELIVERY"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "endsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "prepStartAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "attention": {
+                            "type": "string",
+                            "enum": [
+                              "REMINDER",
+                              "ESCALATED"
+                            ]
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "ACCEPT",
+                                "REJECT",
+                                "CANCEL",
+                                "PREPARE",
+                                "BAKE",
+                                "PACK",
+                                "READY_FOR_PICKUP",
+                                "DISPATCH",
+                                "COMPLETE"
+                              ]
+                            }
+                          },
+                          "ticketId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "zoneName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "version",
+                          "createdAt",
+                          "fulfillmentStatus",
+                          "paymentStatus",
+                          "total",
+                          "currency",
+                          "payBy",
+                          "mode",
+                          "startsAt",
+                          "endsAt",
+                          "prepStartAt",
+                          "actions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/staff/orders/{id}": {
+      "get": {
+        "operationId": "staffOrder",
+        "description": "STAFF",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "fulfillmentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "AWAITING_PAYMENT",
+                        "AWAITING_ACCEPTANCE",
+                        "CANCELLED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "BAKING",
+                        "PACKED",
+                        "READY_FOR_PICKUP",
+                        "OUT_FOR_DELIVERY",
+                        "COMPLETED"
+                      ]
+                    },
+                    "paymentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "CANCELLED",
+                        "EXPIRED",
+                        "FAILED",
+                        "PAID",
+                        "REVIEW",
+                        "REFUND_PENDING",
+                        "REFUNDED"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "const": "IDR"
+                    },
+                    "payBy": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "PICKUP",
+                        "DELIVERY"
+                      ]
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "prepStartAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "attention": {
+                      "type": "string",
+                      "enum": [
+                        "REMINDER",
+                        "ESCALATED"
+                      ]
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ACCEPT",
+                          "REJECT",
+                          "CANCEL",
+                          "PREPARE",
+                          "BAKE",
+                          "PACK",
+                          "READY_FOR_PICKUP",
+                          "DISPATCH",
+                          "COMPLETE"
+                        ]
+                      }
+                    },
+                    "ticketId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "zoneName": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "sizeCm": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "qty": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "sizeCm",
+                          "qty",
+                          "options"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "courier": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 80,
+                      "pattern": "^[\\p{L}\\p{M} .'-]+$"
+                    },
+                    "kitchenNote": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 140,
+                      "pattern": "^[\\p{L}\\p{M} .,!?'-]+$"
+                    },
+                    "contact": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "version",
+                    "createdAt",
+                    "fulfillmentStatus",
+                    "paymentStatus",
+                    "total",
+                    "currency",
+                    "payBy",
+                    "mode",
+                    "startsAt",
+                    "endsAt",
+                    "prepStartAt",
+                    "actions",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/staff/tickets": {
+      "get": {
+        "operationId": "tickets",
+        "description": "STAFF",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[1-9]\\d?|100)$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "PICKUP",
+                              "DELIVERY"
+                            ]
+                          },
+                          "fulfillmentStatus": {
+                            "type": "string",
+                            "enum": [
+                              "AWAITING_PAYMENT",
+                              "AWAITING_ACCEPTANCE",
+                              "CANCELLED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "BAKING",
+                              "PACKED",
+                              "READY_FOR_PICKUP",
+                              "OUT_FOR_DELIVERY",
+                              "COMPLETED"
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "prepStartAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "endsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "onHold": {
+                            "type": "boolean"
+                          },
+                          "ticketId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kitchenNote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 140,
+                            "pattern": "^[\\p{L}\\p{M} .,!?'-]+$"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "sizeCm": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "qty": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "options": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "sizeCm",
+                                "qty",
+                                "options"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "ACCEPT",
+                                "REJECT",
+                                "CANCEL",
+                                "PREPARE",
+                                "BAKE",
+                                "PACK",
+                                "READY_FOR_PICKUP",
+                                "DISPATCH",
+                                "COMPLETE"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "mode",
+                          "fulfillmentStatus",
+                          "version",
+                          "prepStartAt",
+                          "startsAt",
+                          "endsAt",
+                          "onHold",
+                          "ticketId",
+                          "items",
+                          "actions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/staff/orders/{id}/transitions": {
+      "post": {
+        "operationId": "transition",
+        "description": "STAFF",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{32,128}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "staff": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "ACCEPT"
+                      },
+                      "kitchenNote": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 140,
+                        "pattern": "^[\\p{L}\\p{M} .,!?'-]+$"
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "REJECT",
+                          "CANCEL"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "SOLD_OUT",
+                          "SLOT_UNAVAILABLE",
+                          "NO_COURIER",
+                          "CUSTOMER_REQUEST",
+                          "STORE_ISSUE"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "DISPATCH"
+                      },
+                      "courier": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 80,
+                        "pattern": "^[\\p{L}\\p{M} .'-]+$"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "courier"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "PREPARE",
+                          "BAKE",
+                          "PACK",
+                          "READY_FOR_PICKUP",
+                          "COMPLETE"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "fulfillmentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "AWAITING_PAYMENT",
+                        "AWAITING_ACCEPTANCE",
+                        "CANCELLED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "BAKING",
+                        "PACKED",
+                        "READY_FOR_PICKUP",
+                        "OUT_FOR_DELIVERY",
+                        "COMPLETED"
+                      ]
+                    },
+                    "ticketId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "version",
+                    "fulfillmentStatus"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/staff/payments/cases": {
       "get": {
         "operationId": "paymentCases",
@@ -3878,6 +4961,9 @@
                           "kind": {
                             "type": "string"
                           },
+                          "awaitingCourier": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -3889,6 +4975,7 @@
                           "reference",
                           "transactionId",
                           "kind",
+                          "awaitingCourier",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -3964,6 +5051,13 @@
                   "evidence": {
                     "type": "string",
                     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]{5,99}$"
+                  },
+                  "handover": {
+                    "type": "string",
+                    "enum": [
+                      "DELIVERED",
+                      "NOT_DELIVERED"
+                    ]
                   }
                 },
                 "required": [

@@ -21,6 +21,7 @@ const issue = z.strictObject({
   reference: z.string(),
   transactionId: z.string(),
   kind: z.string(),
+  awaitingCourier: z.boolean(),
   createdAt: z.iso.datetime(),
 })
 const eligible = z.strictObject({
@@ -42,7 +43,11 @@ export const paymentRoutes = {
     path: '/staff/payments/cases/:id/resolutions',
     auth: 'OWNER',
     status: 200,
-    input: z.strictObject({ decision: z.enum(['RESTORE', 'REVERSED', 'CHECKED']), evidence }),
+    input: z.strictObject({
+      decision: z.enum(['RESTORE', 'REVERSED', 'CHECKED']),
+      evidence,
+      handover: z.enum(['DELIVERED', 'NOT_DELIVERED']).optional(),
+    }),
     output: z.strictObject({ ok: z.literal(true) }),
   },
   refunds: {

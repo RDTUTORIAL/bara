@@ -41,14 +41,15 @@ for (const [name, route] of Object.entries(routes)) {
       },
     )
   }
-  if (name === 'orders') {
-    const fields = json(input)['application/json'].schema.properties
+  if (method === 'GET' && input && name !== 'slots') {
+    const { properties: fields, required } = json(input)['application/json'].schema
     for (const [name, schema] of Object.entries(fields))
-      parameters.push({ name, in: 'query', required: false, schema })
+      parameters.push({ name, in: 'query', required: required?.includes(name) ?? false, schema })
   }
   const processing = ['createOrder', 'cancelOrder', 'paymentSession'].includes(name)
   const repeatable =
-    processing || ['approveRefund', 'requestRefund', 'manualRefund', 'resolvePaymentCase'].includes(name)
+    processing ||
+    ['transition', 'approveRefund', 'requestRefund', 'manualRefund', 'resolvePaymentCase'].includes(name)
   if (repeatable)
     parameters.push({
       name: 'Idempotency-Key',
@@ -58,7 +59,7 @@ for (const [name, route] of Object.entries(routes)) {
     })
   if (method !== 'GET' && name !== 'midtrans')
     parameters.push({ name: 'X-CSRF-Token', in: 'header', required: true, schema: { type: 'string' } })
-  if ((method === 'PATCH' && path.startsWith('/staff/')) || method === 'PUT')
+  if ((method === 'PATCH' && path.startsWith('/staff/')) || method === 'PUT' || name === 'transition')
     parameters.push({ name: 'If-Match', in: 'header', required: true, schema: { type: 'string' } })
   const url = path.replace(/:(\w+)/, '{$1}')
   const scope = path.startsWith('/staff/') ? 'staff' : 'shop'
@@ -79,6 +80,9 @@ for (const [name, route] of Object.entries(routes)) {
       [status]: {
         description: 'Berhasil',
         ...(output && { content: json(output) }),
+        ...(['staffOrder', 'transition'].includes(name) && {
+          headers: { ETag: { schema: { type: 'string' } } },
+        }),
         ...(name === 'createOrder' && { headers: { Location: { schema: { type: 'string' } } } }),
       },
       ...(processing && {
@@ -96,7 +100,7 @@ for (const [name, route] of Object.entries(routes)) {
 client.push('} as const', '')
 const doc = {
   openapi: '3.1.0',
-  info: { title: 'BARA · Akses, menu, pesanan dan pembayaran sandbox', version: '1.3.0' },
+  info: { title: 'BARA · Operasional gerai dan pembayaran sandbox', version: '1.4.0' },
   servers: [{ url: '/api/v1' }],
   paths,
   components: {

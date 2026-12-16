@@ -45,10 +45,10 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
     if (current) return Response.json(current)
     return Response.json({ status_code: '404' }, { status: 404 })
   }
-  const app = await createApp({ ...config, midtrans: sandbox }, now, transport)
+  let app = await createApp({ ...config, midtrans: sandbox }, now, transport)
   await app.listen(0, '127.0.0.1')
   try {
-    const base = await app.getUrl()
+    let base = await app.getUrl()
     let buyer = client(base)
     const other = client(base)
     await buyer.begin()
@@ -473,9 +473,31 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
         assert.equal(result.fulfillmentStatus, 'CANCELLED')
       },
     )
-    const cashier=client(base,staff)
-    Object.assign(cashier.state,staffCashier.state)
-    await operationsTests(t,{base,db,clock,now,owner,cook,cashier,record,set,notify,tick,held})
+    // Run the next shift in a fresh process scope. Persist sessions and orders,
+    // keep the real per-IP limits on Snap creation in both suites.
+    await app.close()
+    app = await createApp({ ...config, midtrans: sandbox }, now, transport)
+    await app.listen(0, '127.0.0.1')
+    base = await app.getUrl()
+    function resume(previous) {
+      const next = client(base, staff)
+      Object.assign(next.state, previous.state)
+      return next
+    }
+    await operationsTests(t, {
+      base,
+      db,
+      clock,
+      now,
+      owner: resume(owner),
+      cook: resume(cook),
+      cashier: resume(staffCashier),
+      record,
+      set,
+      notify,
+      tick,
+      held,
+    })
   } finally {
     clock.set('17:21')
     await app.close()

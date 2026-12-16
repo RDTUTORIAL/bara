@@ -160,4 +160,90 @@ export async function operationsTests(
       }
     },
   )
+  const daily = '/staff/reports/daily?date=2026-12-16'
+  const dispute = async (o, status = 'chargeback') => {
+    await notify(set({ ...o.r, transaction_status: status }))
+    await tick()
+    return (await get(owner, '/staff/payments/cases')).items.find(
+      (c) => c.transactionId === o.r.transaction_id && c.kind === 'REVERSAL',
+    )
+  }
+  const decide = (issue, decision, status = 200, handover) =>
+    owner.call(
+      'POST',
+      '/staff/payments/cases/' + issue.id + '/resolutions',
+      { decision, evidence: 'CHECK-9857', handover },
+      status,
+      key(),
+    )
+  await t.test(
+    'a dispute freezes kitchen work, owner can restore the verified stage, reversal consumes used quota',
+    async () => {
+      start()
+      const o = await make()
+      const active = await move(cook, await move(cashier, o, 'ACCEPT'), 'PREPARE')
+      const issue = await dispute(o, 'partial_chargeback')
+      const ticket = (await get(cook, tickets)).items.find((x) => x.id === o.id)
+      assert.equal(ticket.onHold, true)
+      assert.deepEqual(ticket.actions, [])
+      await action(cook, ticket, 'BAKE', 409)
+      await decide(issue, 'RESTORE', 409)
+      set(o.r)
+      clock.set('17:04')
+      await tick()
+      await decide(issue, 'RESTORE')
+      const restored = await get(cashier, orders + '/' + o.id)
+      assert.equal(restored.fulfillmentStatus, active.fulfillmentStatus)
+      await move(cook, restored, 'BAKE')
+      const reversed = await dispute(o)
+      await decide(reversed, 'REVERSED')
+      assert.equal((await get(buyer, '/orders/' + o.id)).fulfillmentStatus, 'CANCELLED')
+      assert.equal(await held(o), 'CONSUMED')
+      assert.equal(await db.refund.count({ where: { attemptId: o.r.transaction_id } }), 0)
+      assert.ok((await db.kitchenTicket.findUnique({ where: { orderId: o.id } })).closedAt)
+    },
+  )
+  await t.test('handover confirmation is mandatory when a disputed delivery has left the shop', async () => {
+    start()
+    const o = await make(true)
+    const box = await packed(await move(cashier, o, 'ACCEPT'))
+    await move(cashier, box, { action: 'DISPATCH', courier: 'Made' })
+    const issue = await dispute(o)
+    await decide(issue, 'REVERSED', 409)
+    await decide(issue, 'REVERSED', 200, 'DELIVERED')
+    assert.equal((await get(buyer, '/orders/' + o.id)).fulfillmentStatus, 'COMPLETED')
+    assert.equal(await held(o), 'CONSUMED')
+  })
+  await t.test(
+    'daily report excludes unpaid amounts, respects WITA, and retains completed orders after a dispute',
+    async () => {
+      start()
+      await get(cook, daily, 403)
+      await get(cashier, daily, 403)
+      await get(owner, '/staff/reports/daily?date=2026-02-30', 400)
+      await get(owner, '/staff/reports/daily', 400)
+      const before = await get(owner, daily)
+      assert.ok(before.refunded > 0)
+      await make(false, false)
+      const unpaid = await get(owner, daily)
+      assert.equal(unpaid.orders, before.orders + 1)
+      assert.equal(unpaid.gross, before.gross)
+      const o = await make()
+      const box = await packed(await move(cashier, o, 'ACCEPT'))
+      await move(cashier, await move(cashier, box, 'READY_FOR_PICKUP'), 'COMPLETE')
+      const after = await get(owner, daily)
+      assert.equal(after.completed, before.completed + 1)
+      assert.equal(after.gross, before.gross + o.total)
+      assert.equal(after.qris, before.qris + o.total)
+      const issue = await dispute(o)
+      assert.equal((await get(owner, daily)).openCases, after.openCases + 1)
+      await decide(issue, 'REVERSED')
+      assert.equal((await get(buyer, '/orders/' + o.id)).fulfillmentStatus, 'COMPLETED')
+      assert.equal((await get(owner, daily)).completed, after.completed)
+      assert.equal((await get(owner, daily)).openCases, after.openCases)
+      assert.equal((await get(owner, '/staff/reports/daily?date=2026-12-17')).orders, 0)
+      await db.order.update({ where: { id: o.id }, data: { createdAt: new Date('2026-12-16T16:00:00Z') } })
+      assert.equal((await get(owner, '/staff/reports/daily?date=2026-12-17')).orders, 1)
+    },
+  )
 }

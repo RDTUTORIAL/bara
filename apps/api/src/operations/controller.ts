@@ -1,3 +1,4 @@
+import { dailyReport } from './report.js'
 import { Body, Controller, Inject, Param, Query, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import type { Prisma, Role } from '../generated/prisma/client.js'
 import type { Input } from '../access/contracts.js'
@@ -75,6 +76,12 @@ export class Operations {
     @Inject(Database) private db: Database,
     @Inject(CLOCK) private now: () => Date,
   ) {}
+  @Endpoint('dailyReport')
+  report(@Query() raw: unknown) {
+    const query = operationRoutes.dailyReport.input.safeParse(raw)
+    if (!query.success) return fail(400, 'INVALID_INPUT', 'Pilih tanggal laporan yang valid.')
+    return dailyReport(this.db, query.data.date)
+  }
   @Endpoint('staffOrders')
   async list(@Req() req: AccessRequest, @Query() raw: unknown) {
     const role = req.current.user!.role

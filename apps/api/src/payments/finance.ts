@@ -56,7 +56,21 @@ export class Finance {
       orderBy: { createdAt: 'asc' },
       select: { id: true, reference: true, transactionId: true, kind: true, createdAt: true },
     })
-    return { items: rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })) }
+    const outbound = await this.db.payment.findMany({
+      where: {
+        reference: { in: rows.map((r) => r.reference) },
+        order: { fulfillmentStatus: 'OUT_FOR_DELIVERY' },
+      },
+      select: { reference: true },
+    })
+    const refs = new Set(outbound.map((r) => r.reference))
+    return {
+      items: rows.map((r) => ({
+        ...r,
+        awaitingCourier: refs.has(r.reference),
+        createdAt: r.createdAt.toISOString(),
+      })),
+    }
   }
   @Endpoint('refunds')
   async list() {
@@ -234,7 +248,7 @@ export class Finance {
           !a ||
           p.merchantId !== this.gateway.merchant ||
           p.status !== 'REVIEW' ||
-          p.order.fulfillmentStatus !== 'AWAITING_ACCEPTANCE' ||
+          ['AWAITING_PAYMENT', 'CANCELLED'].includes(p.order.fulfillmentStatus) ||
           (issue.transactionId && a.id !== issue.transactionId) ||
           a.verifiedAt < issue.createdAt ||
           now.getTime() - a.verifiedAt.getTime() > minute
@@ -262,19 +276,26 @@ export class Finance {
             now,
             'PAYMENT_RESTORED',
             'PAID',
-            'AWAITING_ACCEPTANCE',
+            p.order.fulfillmentStatus,
             undefined,
             actor,
           )
         } else {
           if (!['chargeback', 'refund'].includes(a.status)) return blocked()
+          const stage = p.order.fulfillmentStatus
+          if (stage === 'OUT_FOR_DELIVERY' && !body.handover) return blocked()
+          const delivered =
+            stage === 'COMPLETED' || (stage === 'OUT_FOR_DELIVERY' && body.handover === 'DELIVERED')
+          if (stage === 'OUT_FOR_DELIVERY')
+            await audit(tx, req.requestId, 'COURIER_CHECK', actor, p.orderId, body.handover!)
+
           await transition(
             tx,
             p.orderId,
             now,
             'PAYMENT_CLOSED',
             a.status === 'refund' ? 'REFUNDED' : 'CANCELLED',
-            'CANCELLED',
+            delivered ? 'COMPLETED' : 'CANCELLED',
             undefined,
             actor,
           )

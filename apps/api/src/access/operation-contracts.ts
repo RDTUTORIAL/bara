@@ -77,7 +77,26 @@ export const queueQuery = page.extend({
     .optional(),
 })
 const cursor = z.uuid().nullable()
+const count = z.int().nonnegative()
 export const operationRoutes = {
+  dailyReport: {
+    method: 'GET',
+    path: '/staff/reports/daily',
+    status: 200,
+    auth: 'ADMIN',
+    input: z.strictObject({ date: z.iso.date() }),
+    output: z.strictObject({
+      date: z.iso.date(),
+      orders: count,
+      completed: count,
+      cancelled: count,
+      qris: count,
+      bankTransfer: count,
+      gross: count,
+      refunded: count,
+      openCases: count,
+    }),
+  },
   staffOrders: {
     method: 'GET',
     path: '/staff/orders',
