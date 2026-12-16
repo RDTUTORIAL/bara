@@ -1,3 +1,5 @@
+import { prepareRefund, sendRefund } from './refunds.js'
+import type { Refund } from '../generated/prisma/client.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { CLOCK } from '../catalog/controller.js'
@@ -99,6 +101,7 @@ export class PaymentWorker {
     const retry = failed || missing
     missing = missing || referenceMissing
     const close: string[] = []
+    const dispatch: Refund[] = []
     await this.db.$transaction(async (tx) => {
       await lockInventory(tx)
       const now = this.now()
@@ -108,6 +111,12 @@ export class PaymentWorker {
       if (current.sessionState === 'UNKNOWN') await incident(tx, reference, '', 'SESSION_UNKNOWN', now)
       for (const id of mismatches) await review(tx, current, id, 'MISMATCH', now)
       for (const r of seen.values()) await apply(tx, p.orderId, r, now)
+      if (!failed && !mismatches.length) {
+        for (const r of seen.values()) {
+          const refund = await prepareRefund(tx, p.orderId, r, now)
+          if (refund) dispatch.push(refund)
+        }
+      }
       const latest = await tx.payment.findUniqueOrThrow({ where })
       const statuses = [...seen.values()].map((r) => r.transaction_status)
       const complete = !failed && !missing && !mismatches.length && seen.size > 0
@@ -138,8 +147,14 @@ export class PaymentWorker {
       if (failures === 5 && (failed || current.status !== 'PENDING'))
         await incident(tx, reference, '', 'STATUS_UNAVAILABLE', now)
       const pending = latest.status === 'PENDING'
+      const unconfirmed = await tx.refund.findMany({
+        where: { state: { in: ['APPROVED', 'SUBMITTED'] }, attempt: { orderId: p.orderId } },
+      })
+      for (const r of unconfirmed)
+        if (r.sentAt && now.getTime() - r.sentAt.getTime() > 10 * minute)
+          await incident(tx, reference, r.attemptId, 'REFUND_UNKNOWN', now)
       const delay =
-        pending || close.length
+        pending || close.length || unconfirmed.length
           ? minute
           : failures
             ? Math.min(2 ** Math.min(failures, 10), 720) * minute
@@ -161,6 +176,7 @@ export class PaymentWorker {
         data: { nextCheckAt, failures, leaseUntil: null, leaseId: null, lastCheckAt: now },
       })
     })
+    for (const refund of dispatch) await sendRefund(this.db, this.gateway, refund, reference, this.now())
     for (const id of close) {
       try {
         await this.gateway.close(id, p.status === 'CANCELLED' ? 'cancel' : 'expire')

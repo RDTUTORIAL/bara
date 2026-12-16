@@ -23,16 +23,17 @@ export async function lockMembership(tx: Tx) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(240216)`
 }
 
-async function membership(tx: Tx, req?: AccessRequest) {
+export async function membership(tx: Tx, req?: AccessRequest, allowAdmin = false) {
   await lockMembership(tx)
   if (!req) return
   const session = await tx.session.findFirst({
     where: {
       id: req.current.id, staff: true, revokedAt: null, expiresAt: { gt: new Date() },
-      user: { active: true, role: 'OWNER', verifiedAt: { not: null } },
+      user: { active: true, role: allowAdmin ? { in: ['OWNER', 'ADMIN'] } : 'OWNER', verifiedAt: { not: null } },
     },
   })
   if (!session) return unauthorized()
+  if (allowAdmin) return
   if (!session.reauthenticatedAt || Date.now() - session.reauthenticatedAt.getTime() >= 300000) {
     fail(403, 'REAUTH_REQUIRED', 'Konfirmasi ulang sandi dan kode autentikator.')
   }

@@ -1,3 +1,4 @@
+import { confirmRefund } from './refunds.js'
 import { z } from 'zod'
 import type { Payment, Prisma } from '../generated/prisma/client.js'
 import { providerId } from '../access/payment-contracts.js'
@@ -52,12 +53,25 @@ export async function apply(tx: Tx, orderId: string, r: Observation, now: Date) 
   if (old && (old.orderId !== orderId || old.channel !== channel))
     return review(tx, p, id, 'IDENTITY_MISMATCH', now)
   const paidAt = old?.paidAt ?? (status === 'settlement' ? paidTime(r.settlement_time) : null)
-  const data = { status, channel, fraud: r.fraud_status ?? null, verifiedAt: now, paidAt }
+  const fullRefund =
+    status === 'refund' &&
+    rupiah(String(r.refund_amount)) === p.amount &&
+    (!r.fraud_status || r.fraud_status === 'accept')
+  const data = {
+    status: status === 'refund' && !fullRefund ? 'unconfirmed_refund' : status,
+    channel,
+    fraud: r.fraud_status ?? null,
+    verifiedAt: now,
+    paidAt,
+  }
   await tx.paymentAttempt.upsert({
     where: { id },
     create: { ...data, id, orderId, amount: p.amount },
     update: data,
   })
+  if (fullRefund && old?.refund?.state === 'CONFIRMED') return
+  if (fullRefund && old?.refund?.state === 'SUBMITTED' && old.refund.approvedBy)
+    return confirmRefund(tx, orderId, old.refund, now, 'MIDTRANS-' + id)
   if (
     ['partial_refund', 'partial_chargeback', 'chargeback', 'refund'].includes(status) ||
     (p.primaryId === id && status !== 'settlement') ||

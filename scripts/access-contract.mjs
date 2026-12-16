@@ -46,7 +46,9 @@ for (const [name, route] of Object.entries(routes)) {
     for (const [name, schema] of Object.entries(fields))
       parameters.push({ name, in: 'query', required: false, schema })
   }
-  const repeatable = name === 'createOrder' || name === 'cancelOrder'
+  const processing = ['createOrder', 'cancelOrder', 'paymentSession'].includes(name)
+  const repeatable =
+    processing || ['approveRefund', 'requestRefund', 'manualRefund', 'resolvePaymentCase'].includes(name)
   if (repeatable)
     parameters.push({
       name: 'Idempotency-Key',
@@ -54,7 +56,7 @@ for (const [name, route] of Object.entries(routes)) {
       required: true,
       schema: json(requestKey)['application/json'].schema,
     })
-  if (method !== 'GET')
+  if (method !== 'GET' && name !== 'midtrans')
     parameters.push({ name: 'X-CSRF-Token', in: 'header', required: true, schema: { type: 'string' } })
   if ((method === 'PATCH' && path.startsWith('/staff/')) || method === 'PUT')
     parameters.push({ name: 'If-Match', in: 'header', required: true, schema: { type: 'string' } })
@@ -64,9 +66,14 @@ for (const [name, route] of Object.entries(routes)) {
   paths[url] ??= {}
   paths[url][method.toLowerCase()] = {
     operationId: name,
-    description: route.public ? 'Publik' : (auth ?? 'Sesi ' + scope),
+    description:
+      name === 'midtrans'
+        ? 'Tanda tangan Midtrans wajib dalam JSON. Kolom tambahan diabaikan.'
+        : route.public
+          ? 'Publik'
+          : (auth ?? 'Sesi ' + scope),
     parameters,
-    security: bootstrap || route.public ? [] : [{ [scope]: [] }],
+    security: bootstrap || route.public || name === 'midtrans' ? [] : [{ [scope]: [] }],
     ...(input && method !== 'GET' && { requestBody: { required: true, content: json(input) } }),
     responses: {
       [status]: {
@@ -74,7 +81,7 @@ for (const [name, route] of Object.entries(routes)) {
         ...(output && { content: json(output) }),
         ...(name === 'createOrder' && { headers: { Location: { schema: { type: 'string' } } } }),
       },
-      ...(repeatable && {
+      ...(processing && {
         202: {
           description: 'Sedang diproses',
           headers: { 'Retry-After': { schema: { type: 'integer' } } },
@@ -89,7 +96,7 @@ for (const [name, route] of Object.entries(routes)) {
 client.push('} as const', '')
 const doc = {
   openapi: '3.1.0',
-  info: { title: 'BARA · Akses, menu dan pesanan lokal', version: '1.2.0' },
+  info: { title: 'BARA · Akses, menu, pesanan dan pembayaran sandbox', version: '1.3.0' },
   servers: [{ url: '/api/v1' }],
   paths,
   components: {

@@ -33,6 +33,7 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
       if (lose) throw new Error('lost response')
       return Response.json({ token: 'not stored', redirect_url: redirectUrl }, { status: 201 })
     }
+    if (url.endsWith('/refund')) throw new Error('lost after send')
     const current = statuses.get(url.split('/').at(-2))
     if (current) return Response.json(current)
     return Response.json({ status_code: '404' }, { status: 404 })
@@ -240,6 +241,95 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
         assert.equal(await db.refund.count({ where: { attemptId: paid.transaction_id } }), 0)
       },
     )
+    const owner = client(base, staff),
+      cook = client(base, staff)
+    Object.assign(owner.state, staffOwner.state)
+    Object.assign(cook.state, employee.state)
+    const refunds = '/staff/refunds'
+    const cases = '/staff/payments/cases'
+    const lookup = async (id) =>
+      (await owner.call('GET', refunds, undefined, 200)).value.items.find((x) => x.attemptId === id)
+    const approve = (r, expected = 202, k = key()) =>
+      owner.call('POST', refunds + '/' + r.id + '/approvals', undefined, expected, k)
+    await t.test('only a recently verified owner may approve one full refund per transaction', async () => {
+      await cook.call('GET', refunds, undefined, 403)
+      await cook.call('GET', cases, undefined, 403)
+      const r = await lookup(extra.transaction_id)
+      assert.equal(r.state, 'REQUESTED')
+      assert.equal(r.amount, first.total)
+      assert.ok(!JSON.stringify(r).includes('0812'))
+      const path = '/staff/orders/' + first.id + '/refunds'
+      const body = { attemptId: r.attemptId, reason: 'OVERPAYMENT' }
+      await owner.call('POST', path, { ...body, amount: 1 }, 400, key())
+      await owner.call('POST', path, body, 400, {})
+      assert.equal((await owner.call('POST', path, body, 200, key())).value.id, r.id)
+      await cook.call('POST', refunds + '/' + r.id + '/approvals', undefined, 403, key())
+      await db.session.updateMany({
+        where: { staff: true },
+        data: { reauthenticatedAt: new Date(Date.now() - 301000) },
+      })
+      assert.equal((await approve(r, 403)).value.code, 'REAUTH_REQUIRED')
+      await db.session.updateMany({ where: { staff: true }, data: { reauthenticatedAt: new Date() } })
+      const k = key()
+      await Promise.all([approve(r, 202, k), approve(r, 202, k)])
+      await tick()
+      const sent = calls.filter((c) => c.url.endsWith('/refund'))
+      assert.equal(sent.length, 1)
+      assert.equal(sent[0].body.refund_key, r.id)
+      assert.equal(sent[0].body.amount, first.total)
+      assert.ok(sent[0].url.endsWith('/' + extra.transaction_id + '/refund'))
+      assert.equal((await lookup(extra.transaction_id)).state, 'SUBMITTED')
+      assert.equal((await read(first)).additionalRefundStatus, 'REFUND_PENDING')
+      clock.set('17:45')
+      await tick()
+      assert.equal(calls.filter((c) => c.url.endsWith('/refund')).length, 1)
+      await notify(set({ ...extra, transaction_status: 'refund', refund_amount: extra.gross_amount }))
+      await tick()
+      const receipt = await read(first)
+      assert.equal(receipt.additionalRefundStatus, 'REFUNDED')
+      assert.equal(receipt.paymentStatus, 'PAID')
+      assert.equal((await lookup(extra.transaction_id)).state, 'CONFIRMED')
+      await approve(r, 202, k)
+      await tick()
+      assert.equal(calls.filter((c) => c.url.endsWith('/refund')).length, 1)
+    })
+    await t.test('manual transfer evidence and primary refund are scoped to the correct order', async () => {
+      const r = await lookup(late.transaction_id)
+      const path = refunds + '/' + r.id + '/manual-confirmations'
+      await owner.call('POST', path, { evidence: 'BANK-1234' }, 409, key())
+      await approve(r)
+      await tick()
+      assert.equal((await lookup(late.transaction_id)).state, 'MANUAL')
+      await owner.call('POST', path, { evidence: '' }, 400, key())
+      await owner.call('POST', path, { evidence: 'BANK-1234' }, 200, key())
+      assert.equal((await lookup(late.transaction_id)).state, 'CONFIRMED')
+      assert.equal((await read({ id: r.orderId })).paymentStatus, 'REFUNDED')
+      const path2 = '/staff/orders/' + first.id + '/refunds'
+      const body = { attemptId: primary.transaction_id, reason: 'ORDER_CANCELLED' }
+      await owner.call('POST', path2, { ...body, attemptId: r.attemptId }, 404, key())
+      const k = key()
+      const requested = (await owner.call('POST', path2, body, 200, k)).value
+      await owner.call('POST', path2, { ...body, reason: 'OVERPAYMENT' }, 409, k)
+      assert.equal((await read(first)).paymentStatus, 'REFUND_PENDING')
+      assert.equal(await held(first), 'RELEASED')
+      await approve(requested)
+      await notify(set({ ...primary, transaction_status: 'partial_refund' }))
+      await tick()
+      assert.equal((await read(first)).paymentStatus, 'REVIEW')
+      assert.equal((await lookup(primary.transaction_id)).state, 'REVIEW')
+      assert.equal(calls.filter((c) => c.url.endsWith('/refund')).length, 1)
+      const issue = (await owner.call('GET', cases, undefined, 200)).value.items.find(
+        (i) => i.transactionId === primary.transaction_id,
+      )
+      assert.ok(issue)
+      await owner.call(
+        'POST',
+        cases + '/' + issue.id + '/resolutions',
+        { decision: 'RESTORE', evidence: 'TEST-1234' },
+        409,
+        key(),
+      )
+    })
   } finally {
     clock.set('17:21')
     await app.close()

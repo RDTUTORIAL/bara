@@ -1,7 +1,83 @@
 import { z } from 'zod'
 
 export const providerId = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/)
+const evidence = z
+  .string()
+  .trim()
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._/-]{5,99}$/)
+const refund = z.strictObject({
+  id: z.uuid(),
+  orderId: z.uuid(),
+  number: z.string(),
+  attemptId: providerId,
+  channel: providerId,
+  amount: z.int().positive(),
+  state: z.enum(['REQUESTED', 'APPROVED', 'MANUAL', 'SUBMITTED', 'REVIEW', 'CONFIRMED']),
+  reason: z.string(),
+  createdAt: z.iso.datetime(),
+})
+const issue = z.strictObject({
+  id: z.uuid(),
+  reference: z.string(),
+  transactionId: z.string(),
+  kind: z.string(),
+  createdAt: z.iso.datetime(),
+})
+const eligible = z.strictObject({
+  orderId: z.uuid(),
+  number: z.string(),
+  attemptId: providerId,
+  amount: z.int().positive(),
+})
 export const paymentRoutes = {
+  paymentCases: {
+    method: 'GET',
+    path: '/staff/payments/cases',
+    auth: 'ADMIN',
+    status: 200,
+    output: z.strictObject({ items: z.array(issue) }),
+  },
+  resolvePaymentCase: {
+    method: 'POST',
+    path: '/staff/payments/cases/:id/resolutions',
+    auth: 'OWNER',
+    status: 200,
+    input: z.strictObject({ decision: z.enum(['RESTORE', 'REVERSED', 'CHECKED']), evidence }),
+    output: z.strictObject({ ok: z.literal(true) }),
+  },
+  refunds: {
+    method: 'GET',
+    path: '/staff/refunds',
+    auth: 'ADMIN',
+    status: 200,
+    output: z.strictObject({ items: z.array(refund), eligible: z.array(eligible) }),
+  },
+  requestRefund: {
+    method: 'POST',
+    path: '/staff/orders/:id/refunds',
+    auth: 'ADMIN',
+    status: 200,
+    input: z.strictObject({
+      attemptId: providerId,
+      reason: z.enum(['ORDER_CANCELLED', 'OVERPAYMENT', 'LATE_PAYMENT']),
+    }),
+    output: refund,
+  },
+  approveRefund: {
+    method: 'POST',
+    path: '/staff/refunds/:id/approvals',
+    auth: 'OWNER',
+    status: 202,
+    output: refund,
+  },
+  manualRefund: {
+    method: 'POST',
+    path: '/staff/refunds/:id/manual-confirmations',
+    auth: 'OWNER',
+    status: 200,
+    input: z.strictObject({ evidence }),
+    output: refund,
+  },
   midtrans: {
     method: 'POST',
     path: '/webhooks/midtrans',
