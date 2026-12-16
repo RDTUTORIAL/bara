@@ -1,3 +1,4 @@
+import { PaymentWorker } from './payments/worker.js'
 import { Midtrans } from './payments/midtrans.js'
 import { Payments } from './payments/controller.js'
 import { Orders } from './orders/controller.js'
@@ -43,6 +44,7 @@ export async function createApp(config: Config, now = () => new Date(), transpor
     {
       module: AppModule,
       providers: [
+        PaymentWorker,
         { provide: Midtrans, useValue: new Midtrans(config, transport) },
         { provide: CLOCK, useValue: now },
         { provide: CONFIG, useValue: config },

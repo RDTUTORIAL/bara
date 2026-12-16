@@ -1,4 +1,5 @@
-import { Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
+import type { Input } from '../access/contracts.js'
+import { Body, Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import type { Prisma } from '../generated/prisma/client.js'
 import { Database } from '../database.js'
@@ -47,6 +48,57 @@ export class Payments {
     @Inject(Midtrans) private gateway: Midtrans,
     @Inject(CLOCK) private now: () => Date,
   ) {}
+  @Endpoint('midtrans')
+  async notification(@Body() event: Input<'midtrans'>) {
+    const {
+      order_id: reference,
+      transaction_id: transactionId,
+      transaction_status: status,
+      gross_amount: amount,
+      status_code,
+      signature_key,
+      refund_key,
+      refund_amount,
+    } = event
+    if (!this.gateway.signed(reference, status_code, amount, signature_key))
+      return fail(403, 'INVALID_SIGNATURE', 'Notifikasi tidak sah.')
+    const fingerprint = digest(
+      JSON.stringify([reference, transactionId, status, amount, status_code, refund_key, refund_amount]),
+    )
+    await this.db.$transaction(async (tx) => {
+      await lockInventory(tx)
+      const now = this.now()
+      const payment = await tx.payment.findUnique({ where: { reference } })
+      const known = payment && payment.merchantId === this.gateway.merchant && payment.sessionState !== 'NONE'
+      const saved = await tx.paymentEvent.createMany({
+        data: [
+          {
+            fingerprint,
+            reference,
+            transactionId,
+            status,
+            amount,
+            receivedAt: now,
+            result: known ? 'QUEUED' : 'QUARANTINED',
+          },
+        ],
+        skipDuplicates: true,
+      })
+      if (!saved.count) return
+      if (!known) {
+        await tx.paymentCase.createMany({
+          data: [
+            { reference, transactionId: transactionId ?? '', kind: 'UNKNOWN_REFERENCE', createdAt: now },
+          ],
+          skipDuplicates: true,
+        })
+        return
+      }
+      await tx.payment.update({ where: { reference }, data: { nextCheckAt: now } })
+    })
+    return { ok: true }
+  }
+
   @Endpoint('paymentSession')
   async open(@Req() req: AccessRequest, @Param('id') orderId: string) {
     if (!this.gateway.merchant) return fail(409, 'PAYMENTS_DISABLED', 'Pembayaran belum aktif.')
@@ -118,7 +170,7 @@ export class Payments {
           sessionCipher: this.gateway.seal(result.reference, url),
           leaseId: null,
           leaseUntil: null,
-          nextCheckAt: new Date(now.getTime() + 60000),
+          nextCheckAt: new Date(Math.min(now.getTime() + 60000, result.payBy.getTime())),
         },
       })
       if (!stored.count) return changed()

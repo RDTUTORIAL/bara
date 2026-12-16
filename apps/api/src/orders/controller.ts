@@ -155,9 +155,28 @@ export class Orders {
   @Endpoint('order')
   async get(@Req() req: AccessRequest, @Param('id') id: string) {
     await expireOrders(this.db, this.now())
-    return this.db.$transaction((tx) => receipt(tx, req.current, id, this.gateway.merchant, this.now()), {
-      isolationLevel: 'RepeatableRead',
-    })
+    const now = this.now()
+    const result = await this.db.$transaction(
+      (tx) => receipt(tx, req.current, id, this.gateway.merchant, now),
+      {
+        isolationLevel: 'RepeatableRead',
+      },
+    )
+    // Refresh after returning from Snap. Never read a status from redirect parameters.
+    if (!result.readOnly && this.gateway.merchant && result.paymentStatus === 'PENDING') {
+      await this.db.payment.updateMany({
+        where: {
+          orderId: id,
+          merchantId: this.gateway.merchant,
+          sessionState: 'OPEN',
+          leaseId: null,
+          nextCheckAt: { gt: now },
+          OR: [{ lastCheckAt: null }, { lastCheckAt: { lt: new Date(now.getTime() - 15000) } }],
+        },
+        data: { nextCheckAt: now },
+      })
+    }
+    return result
   }
 
   @Endpoint('createOrder')

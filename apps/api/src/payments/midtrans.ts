@@ -78,6 +78,7 @@ export class Midtrans {
     if (!response.ok) throw new Error('Midtrans belum memberi hasil.')
     const json: unknown = await response.json()
     if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('Balasan tidak valid.')
+    if (method === 'GET' && 'status_code' in json && json.status_code === '404') return null
     return json as Record<string, unknown>
   }
   async open(orderId: string, reference: string, amount: bigint, now: Date, payBy: Date) {

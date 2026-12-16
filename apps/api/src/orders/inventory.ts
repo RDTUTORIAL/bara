@@ -1,3 +1,4 @@
+import { grace, incident, transition } from '../payments/state.js'
 import type { Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../database.js'
 type Tx = Prisma.TransactionClient
@@ -9,7 +10,7 @@ export async function lockInventory(tx: Tx) {
 
 export async function usage(tx: Tx, day: string) {
   const held = await tx.reservation.findMany({
-    where: { localDate: new Date(day), status: 'HELD' },
+    where: { localDate: new Date(day), status: { in: ['HELD', 'COMMITTED'] } },
     select: { productSlug: true, qty: true, order: { select: { kitchenSlotId: true } } },
   })
   const products = new Map<string, number>()
@@ -22,36 +23,33 @@ export async function usage(tx: Tx, day: string) {
   return { products, hours }
 }
 
-// Caller owns the inventory lock. Only a pending order may free a hold.
+// Caller owns the store lock. Never reopen a released reservation.
 export async function closeOrder(tx: Tx, id: string, now: Date, actor: 'SYSTEM' | 'GUEST' | 'CUSTOMER') {
+  const p = await tx.payment.findUniqueOrThrow({ where: { orderId: id } })
+  const active = !!p.reference && p.sessionState !== 'NONE'
   const expired = actor === 'SYSTEM'
-  const order = await tx.order.update({
-    where: { id, fulfillmentStatus: 'AWAITING_PAYMENT', payment: { status: 'PENDING' } },
-    data: {
-      fulfillmentStatus: 'CANCELLED',
-      version: { increment: 1 },
-      payment: {
-        update: { sessionState: 'CLOSED', sessionCipher: null, status: expired ? 'EXPIRED' : 'CANCELLED' },
-      },
-      reservations: { updateMany: { where: { status: 'HELD' }, data: { status: 'RELEASED' } } },
-    },
-    select: { version: true },
-  })
-  await tx.orderHistory.create({
-    data: {
-      orderId: id,
-      version: order.version,
-      at: now,
-      actor,
-      previous: 'AWAITING_PAYMENT',
-      status: 'CANCELLED',
-      reason: expired ? 'PAYMENT_EXPIRED' : 'CHANGE_PLANS',
-    },
-  })
+  if (active) {
+    await tx.payment.update({ where: { orderId: id }, data: { nextCheckAt: now } })
+    if (expired) await incident(tx, p.reference!, '', 'DEADLINE_UNKNOWN', now)
+  }
+  await transition(
+    tx,
+    id,
+    now,
+    expired ? (active ? 'PAYMENT_REVIEW' : 'PAYMENT_EXPIRED') : 'CHANGE_PLANS',
+    expired ? (active ? 'REVIEW' : 'EXPIRED') : 'CANCELLED',
+    'CANCELLED',
+    undefined,
+    actor,
+  )
 }
 
 export async function expireOrders(db: Database, now: Date) {
-  const where = { status: 'PENDING' as const, payBy: { lte: now } }
+  const where: Prisma.PaymentWhereInput = {
+    status: { in: ['PENDING', 'REVIEW'] },
+    order: { fulfillmentStatus: 'AWAITING_PAYMENT' },
+    OR: [{ sessionState: 'NONE', payBy: { lte: now } }, { payBy: { lte: new Date(now.getTime() - grace) } }],
+  }
   if (!(await db.payment.findFirst({ where, select: { orderId: true } }))) return
   let more = true
   while (more)

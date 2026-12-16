@@ -169,6 +169,14 @@ export class AccessBoundary implements NestInterceptor {
     const route: Definition = routes[name]
     const staff = route.path.startsWith('/staff/')
     req.requestId = req.res.locals.requestId
+    if (name === 'midtrans') {
+      this.limit(req, 'webhook:' + req.ip, 240)
+      if (!req.is('application/json')) fail(415, 'JSON_REQUIRED', 'Gunakan JSON.')
+      const parsed = routes.midtrans.input.safeParse(req.body)
+      if (!parsed.success) return fail(400, 'INVALID_INPUT', 'Notifikasi tidak valid.')
+      req.body = parsed.data
+      return next.handle().pipe(map(data => routes.midtrans.output.parse(data)))
+    }
     if ((!route.public || req.headers.origin !== undefined) && req.headers.origin !== (staff ? this.config.staffOrigin : this.config.shopOrigin)) denied()
     this.limit(req, 'ip:' + req.ip, 240)
     const validated = () => next.handle().pipe(map(data => route.output?.parse(data)))

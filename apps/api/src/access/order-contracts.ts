@@ -14,14 +14,23 @@ const address = z.string().trim().min(8).max(500).optional()
 const note = z.string().trim().max(250).optional()
 const create = z.strictObject({ quoteId: z.uuid(), contact, address, note, paymentMethod: z.literal('SNAP') })
 const money = z.int().nonnegative()
-const status = z.enum(['AWAITING_PAYMENT', 'CANCELLED'])
+const status = z.enum(['AWAITING_PAYMENT', 'AWAITING_ACCEPTANCE', 'CANCELLED'])
 const summary = z.strictObject({
   id: z.uuid(),
   number: z.string(),
   version: z.int(),
   createdAt: z.iso.datetime(),
   fulfillmentStatus: status,
-  paymentStatus: z.enum(['PENDING', 'CANCELLED', 'EXPIRED']),
+  paymentStatus: z.enum([
+    'PENDING',
+    'CANCELLED',
+    'EXPIRED',
+    'FAILED',
+    'PAID',
+    'REVIEW',
+    'REFUND_PENDING',
+    'REFUNDED',
+  ]),
   total: money,
   currency: z.literal('IDR'),
   payBy: z.iso.datetime(),
@@ -30,6 +39,8 @@ const summary = z.strictObject({
   endsAt: z.iso.datetime(),
 })
 const receipt = summary.extend({
+  checkingPayment: z.boolean(),
+  additionalRefundStatus: z.enum(['REFUND_PENDING', 'REFUNDED', 'REVIEW']).optional(),
   readOnly: z.boolean(),
   zoneName: z.string().optional(),
   subtotal: money,
@@ -61,7 +72,18 @@ const receipt = summary.extend({
       version: z.int(),
       at: z.iso.datetime(),
       status,
-      reason: z.enum(['ORDER_CREATED', 'PAYMENT_EXPIRED', 'CHANGE_PLANS']),
+      reason: z.enum([
+        'ORDER_CREATED',
+        'PAYMENT_EXPIRED',
+        'CHANGE_PLANS',
+        'PAYMENT_VERIFIED',
+        'PAYMENT_REVIEW',
+        'PAYMENT_CLOSED',
+        'REFUND_REQUESTED',
+        'REFUND_CONFIRMED',
+        'ADDITIONAL_REFUND',
+        'PAYMENT_RESTORED',
+      ]),
     }),
   ),
 })

@@ -13,7 +13,7 @@ export function visible(session: Session, write = false): Prisma.OrderWhereInput
 }
 
 export const overview = {
-  payment: { select: { status: true, payBy: true, merchantId: true, sessionState: true } },
+  payment: { select: { status: true, payBy: true, merchantId: true, sessionState: true, primaryId: true } },
 } as const
 export function summary(row: Prisma.OrderGetPayload<{ include: typeof overview }>) {
   const { id, number, version, createdAt, fulfillmentStatus, total, slotId, mode, payment } = row
@@ -77,7 +77,11 @@ export async function receipt(
   const allowedActions: string[] = []
   const info = readOnly ? null : await tx.orderContact.findUniqueOrThrow({ where: { orderId: id } })
   if (info) {
-    if (base.fulfillmentStatus === 'AWAITING_PAYMENT' && base.paymentStatus === 'PENDING')
+    if (
+      base.fulfillmentStatus === 'AWAITING_PAYMENT' &&
+      base.paymentStatus === 'PENDING' &&
+      row.payment!.payBy > now
+    )
       allowedActions.push('CANCEL')
     if (
       base.paymentStatus === 'PENDING' &&
@@ -90,8 +94,25 @@ export async function receipt(
       allowedActions.push('OPEN_PAYMENT')
     if (!row.userId) allowedActions.push('SHARE')
   }
+  const payment = row.payment!
+  const extra = payment.primaryId
+    ? await tx.refund.findMany({
+        where: { attempt: { orderId: id }, attemptId: { not: payment.primaryId } },
+        select: { state: true },
+      })
+    : []
   return {
     ...base,
+    checkingPayment:
+      payment.status === 'PENDING' &&
+      (payment.sessionState === 'UNKNOWN' || payment.sessionState === 'CREATING' || payment.payBy <= now),
+    additionalRefundStatus: !extra.length
+      ? undefined
+      : extra.some((r) => r.state === 'REVIEW')
+        ? 'REVIEW'
+        : extra.every((r) => r.state === 'CONFIRMED')
+          ? 'REFUNDED'
+          : 'REFUND_PENDING',
     subtotal: Number(row.subtotal),
     deliveryFee: row.deliveryFee,
     zoneName: row.zoneName ?? undefined,

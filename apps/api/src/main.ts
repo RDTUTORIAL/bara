@@ -1,3 +1,4 @@
+import { PaymentWorker } from './payments/worker.js'
 import { Database } from './database.js'
 import { expireOrders } from './orders/inventory.js'
 import { createApp } from './app.js'
@@ -9,6 +10,10 @@ async function start() {
   app.enableShutdownHooks()
   await app.listen(config.port, '127.0.0.1')
   const db = app.get(Database)
+  const worker = app.get(PaymentWorker)
+  const check = () => worker.tick().catch(() => console.error('Pemeriksaan pembayaran akan diulang.'))
+  void check()
+  setInterval(check,5000).unref()
   const sweep = () => expireOrders(db, new Date()).catch(() => console.error('Pemeriksaan tenggat pesanan akan diulang.'))
   void sweep()
   setInterval(sweep, 10000).unref()
