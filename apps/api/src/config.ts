@@ -1,3 +1,4 @@
+import { stageDomain } from './access/stage-domain.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -6,16 +7,28 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   const mode = env.APP_ENV
   const databaseUrl = env.DATABASE_URL ?? ''
   const port = env.API_PORT ?? '3000'
-  const invalid = () => new Error('Konfigurasi lokal tidak valid. Periksa apps/api/.env.')
+  const staging = mode === 'staging'
+  const domain = staging ? stageDomain(env.BARA_STAGE_DOMAIN) : undefined
+  const invalid = () =>
+    new Error(
+      staging ? 'Konfigurasi staging tidak valid.' : 'Konfigurasi lokal tidak valid. Periksa apps/api/.env.',
+    )
 
   // Local services may only access the dedicated loopback database. No URL overrides.
   const db = /^postgresql:\/\/bara:([A-Za-z0-9_-]+)@127\.0\.0\.1:([1-9]\d{0,4})\/(bara|bara_test)$/.exec(
     databaseUrl,
   )
-  if (
+  if (env.PAYMENTS_MODE !== 'disabled' && env.PAYMENTS_MODE !== 'sandbox') throw invalid()
+  if (staging) {
+    if (
+      env.NODE_ENV !== 'production' ||
+      port !== '3000' ||
+      !/^postgresql:\/\/bara:[a-f0-9]{64}@db:5432\/bara_staging$/.test(databaseUrl)
+    )
+      throw invalid()
+  } else if (
     (mode !== 'development' && mode !== 'test') ||
     env.NODE_ENV === 'production' ||
-    (env.PAYMENTS_MODE !== 'disabled' && env.PAYMENTS_MODE !== 'sandbox') ||
     !db ||
     Number(db[2]) > 65535 ||
     db[3] !== (mode === 'test' ? 'bara_test' : 'bara') ||
@@ -32,7 +45,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       MIDTRANS_SIGNATURE_SECRET: signatureSecret,
     } = env
     if (
-      mode !== 'development' ||
+      mode === 'test' ||
       !merchantId ||
       !/^[a-zA-Z0-9_-]{3,64}$/.test(merchantId) ||
       !serverKey ||
@@ -53,8 +66,9 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     port: Number(port),
     factorKey: Buffer.from(key, 'hex'),
     mailDir: join(homedir(), '.local', 'state', 'bara', 'mail-' + instance),
-    shopOrigin: 'http://127.0.0.1:5173',
-    staffOrigin: 'http://127.0.0.1:5174',
+    apiHost: domain ? 'api.' + domain : undefined,
+    shopOrigin: domain ? 'https://shop.' + domain : 'http://127.0.0.1:5173',
+    staffOrigin: domain ? 'https://staff.' + domain : 'http://127.0.0.1:5174',
   }
 }
 

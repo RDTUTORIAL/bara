@@ -50,11 +50,15 @@ const invalid = (res: Response, status: number, code: string, message: string) =
   res.status(status).json({ requestId: res.locals.requestId, code, message, fields: [] })
 
 export function accessHttp(app: INestApplication, config: Config) {
+  // Staging exposes only Caddy. Trust exactly one reverse proxy for client IP and TLS.
+  if (config.apiHost) app.getHttpAdapter().getInstance().set('trust proxy', 1)
   const parse = json({ limit: '16kb', inflate: false })
   app.use('/api/v1', (req: Request, res: Response, next: NextFunction) => {
     res.locals.requestId = randomUUID()
     res.set({ 'Cache-Control': 'no-store', 'X-Request-Id': res.locals.requestId, 'X-Content-Type-Options': 'nosniff' })
     res.vary('Origin')
+    if (config.apiHost && (!req.secure || req.headers.host !== config.apiHost))
+      return invalid(res, 403, 'FORBIDDEN', 'Gunakan alamat API resmi.')
     const allowed = /^\/staff(?:\/|$)/i.test(req.path) ? config.staffOrigin : config.shopOrigin
     if (req.headers.origin === allowed) {
       res.set({ 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Expose-Headers': 'Location, Retry-After, ETag' })

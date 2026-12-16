@@ -2,9 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Input, Operation, Output } from '../apps/api/src/access/contracts'
 import { endpoints } from './accessRoutes'
 
-export const localAccess = location.hostname === '127.0.0.1' && import.meta.env.DEV
-export const staffSite = localAccess && import.meta.env.MODE === 'staff'
-export const apiBase = 'http://127.0.0.1:' + (import.meta.env.VITE_API_PORT || '3000') + '/api/v1'
+const domain = import.meta.env.VITE_STAGE_DOMAIN
+const staff = import.meta.env.MODE === 'staging-staff'
+export const wrongHost = !!domain && location.origin !== 'https://' + (staff ? 'staff.' : 'shop.') + domain
+export const localAccess = domain ? !wrongHost : location.hostname === '127.0.0.1' && import.meta.env.DEV
+export const staffSite = localAccess && (staff || import.meta.env.MODE === 'staff')
+export const apiBase = domain
+  ? 'https://api.' + domain + '/api/v1'
+  : 'http://127.0.0.1:' + (import.meta.env.VITE_API_PORT || '3000') + '/api/v1'
 function readGuestLink() {
   if (!localAccess || staffSite || location.pathname !== '/pesanan' || !location.hash.startsWith('#akses='))
     return
@@ -83,7 +88,7 @@ export async function request<K extends Operation>(
     apiBase +
     pattern.replace(/:(id|slug|code)/, encodeURIComponent(id ?? '')) +
     (method === 'GET' && data ? '?' + new URLSearchParams(data as Record<string, string>) : '')
-  if (!localAccess) throw new AccessError('Akun hanya tersedia di situs lokal.')
+  if (!localAccess) throw new AccessError('Akun tidak tersedia di situs demo.')
   const response = await fetch(url, {
     method,
     credentials: 'include',

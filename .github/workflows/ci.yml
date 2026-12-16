@@ -42,3 +42,6 @@ jobs:
           curl --fail --retry 10 --retry-connrefused --retry-delay 1 "$BARA_URL" -o /dev/null
           npm run test:browser
           npm run test:access
+      - name: Check isolated HTTPS staging
+        if: matrix.node == 24
+        run: npm run test:staging

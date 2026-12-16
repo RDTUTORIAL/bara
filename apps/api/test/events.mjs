@@ -80,7 +80,7 @@ export async function streamTests(t, { base, db, buyer, cashier, cook, make, mov
       assert.equal((await kitchen()).version, accepted.version + 1)
       // Interrupt just the listener on this disposable test database.
       const killed = await db.$queryRaw`SELECT pg_terminate_backend(pid) AS done FROM pg_stat_activity
-        WHERE datname=current_database() AND usename=current_user AND query='LISTEN bara_orders' AND state='idle'`
+        WHERE datname=current_database() AND usename=current_user AND application_name='bara-orders'`
       assert.deepEqual(killed, [{ done: true }])
       assert.equal(await watch(), null)
       assert.equal(await kitchen(), null)

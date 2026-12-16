@@ -15,7 +15,7 @@ import { Cursor, inOut, spring, ui } from './motion'
 import { Icon } from './Icons'
 import { nav } from './nav'
 
-import { localAccess, staffSite } from './access'
+import { localAccess, staffSite, wrongHost } from './access'
 import './access.css'
 
 const Orders = lazy(() => import('./Orders'))
@@ -186,7 +186,11 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
     <MotionConfig reducedMotion="user">
-      {staffSite ? (
+      {wrongHost ? (
+        <main>
+          <h1>Alamat situs tidak sesuai</h1>
+        </main>
+      ) : staffSite ? (
         <Suspense fallback={<p role="status">Membuka sesi…</p>}>
           <Staff />
         </Suspense>

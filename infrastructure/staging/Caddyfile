@@ -1,0 +1,3 @@
+api.{$BARA_STAGE_DOMAIN} {
+	reverse_proxy api:3000
+}

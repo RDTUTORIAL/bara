@@ -1,0 +1,52 @@
+# Staging BARA di satu VPS
+
+Latihan ini hanya untuk identitas fiktif. Sebelum membuka akses eksternal, siapkan pengiriman surat terverifikasi, kanal faktor kedua terpisah dan retensi data. Gunakan VPS khusus staging dengan Docker Compose v2 atau lebih baru. Pakai data simulasi saja. Jangan hubungkan database, kredensial, atau layanan surat produksi. Jalankan perintah dari root repositori dalam shell bersih. Variabel shell dapat menimpa berkas env.
+
+## Domain dan web
+
+Ganti `stage.example.org` dengan domain staging yang dikuasai. Gunakan nama domain saja, tanpa protokol, port, path, atau wildcard.
+
+- Arahkan DNS `api.stage.example.org` ke VPS. Buka TCP 80 dan 443 untuk Caddy. Batasi akses administrasi ke operator. Jangan publikasikan port 3000 atau 5432.
+- Buat dua proyek Vercel dari root repositori dengan output `dist`. Pasang `VITE_STAGE_DOMAIN=stage.example.org` saat build keduanya. Simpan semua rahasia di VPS.
+- Untuk `shop.stage.example.org` gunakan `npm run build:staging:shop`. Untuk `staff.stage.example.org` gunakan `npm run build:staging:staff`. Pasang domain masing-masing di Vercel dan ikuti petunjuk DNS proyek.
+
+## Konfigurasi privat
+
+Salin `infrastructure/staging/env.example` sekali ke `/etc/bara/staging.env` di luar repositori. Batasi direktori ke mode 0700 dan berkas ke 0600 milik operator. Isi dengan pengelola rahasia. Buat nilai acak terpisah untuk sandi database dan kunci faktor, masing-masing 32 byte dalam 64 digit heksadesimal huruf kecil. Simpan kunci faktor agar tetap sama saat mengganti container. Jangan mencetak konfigurasi lengkap ke log.
+
+Biarkan `PAYMENTS_MODE=disabled` untuk pengujian biasa. Untuk simulasi Midtrans gunakan `sandbox` dan isi ketiga variabel MIDTRANS dengan kredensial sandbox khusus staging. Jangan masukkan rahasia ke Vercel, argumen build, atau variabel VITE.
+
+## Urutan manual
+
+Hentikan proses bila satu langkah gagal. Periksa cadangan volume database sebelum migrasi ulang. Gunakan proyek Compose staging terpisah dari pengembangan lokal.
+
+```sh
+stage_compose() {
+  docker compose --env-file /etc/bara/staging.env -f infrastructure/staging/compose.yaml "$@"
+}
+stage_compose config --quiet
+stage_compose build api
+stage_compose up -d --wait db
+stage_compose run --rm --no-deps api npm run db:migrate
+stage_compose run --rm --no-deps api npm run db:seed
+stage_compose up -d api caddy
+stage_compose ps
+```
+
+PostgreSQL 17 menjalankan `infrastructure/init.sql` hanya pada volume kosong. Skrip membuat pengguna aplikasi `bara` untuk `bara_staging` di `db:5432`. Mengubah sandi di berkas env saja tidak mengubah sandi pada volume lama. Jalankan seed saat menyiapkan katalog simulasi. Lewati langkah seed pada pembaruan biasa agar katalog tidak tertimpa.
+
+Volume `inbox` menyimpan surat uji privat di `/home/node/.local/state/bara` dalam container API. Hanya operator berwenang yang boleh membacanya. Jangan pasang volume ini di Caddy atau menyalin isi surat ke log. Untuk pemilik simulasi pertama, jalankan `stage_compose exec api node apps/api/dist/owner.js owner@example.org`. Buka undangan dalam terminal privat memakai `stage_compose exec api node apps/api/dist/inbox.js`. Kunci autentikator hanya ditampilkan lewat perintah terpisah dengan tambahan `--factor`. Kedua nilai masih disimpan dalam surat yang sama. Jangan gunakan akun asli.
+
+Pertahankan volume database, inbox, dan sertifikat saat menghentikan stack dengan `stage_compose down` tanpa opsi penghapusan volume.
+
+## Pemeriksaan
+
+Caddy otomatis mengurus sertifikat HTTPS publik dan pengalihan HTTP untuk host API. Periksa sertifikat, akses dari kedua origin web, penolakan origin asing, cookie aman, dan penerimaan peristiwa SSE tanpa menunggu koneksi ditutup. Pastikan hanya Caddy yang memiliki port publik dan host lain tidak mencapai API.
+
+## Uji HTTPS lokal
+
+Jalankan `npm run test:staging` dari root dengan Docker Compose yang mendukung `!override`, curl dan Chromium Playwright. Gunakan `CHROMIUM_PATH` jika perlu. Skrip membangun dua situs, menjalankan migrasi dan seed di PostgreSQL terpisah, serta menguji API dan undangan simulasi. Caddy menggantikan host statis untuk pengujian dan hanya membuka port HTTPS acak di loopback. Curl memeriksa sertifikat API dengan CA lokal. Hanya konteks Chromium sementara yang mengabaikan galat CA. Tidak ada perubahan pada DNS atau sertifikat sistem.
+
+Periksa `shop.stage.bara.test`, `staff.stage.bara.test` dan `api.stage.bara.test` melalui tes ini. Nama tersebut hanya berlaku di dalam tes. Skrip menghapus proyek Docker sementara sesudah pengujian. Tes lokal tidak menguji DNS publik, konfigurasi Vercel yang terpasang, penerbitan sertifikat publik atau callback Midtrans. Untuk uji pembayaran ikuti [panduan sandbox](../../README.md#fase-5--midtrans-sandbox) dengan alamat API staging.
+
+Caddy meneruskan aliran [text/event-stream](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming) secara langsung. Pertahankan satu lapisan proxy di depan API agar alamat klien dan HTTPS dikenali. Jika API bermasalah, jeda layanan lewat layar gerai, periksa `stage_compose ps`, pulihkan versi terakhir yang kompatibel dengan skema dan periksa kembali status pesanan sebelum membuka gerai.

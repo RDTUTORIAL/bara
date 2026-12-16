@@ -206,3 +206,7 @@ Panel **Pembayaran dan pengembalian** memakai elemen buka-tutup bawaan browser d
 Layar staf memakai satu kolom dengan judul peran yang lebih ringkas. Kasir dan dapur langsung melihat antrean masing-masing. Pemilik dan admin berpindah antara Kasir, Dapur dan Laporan. Tiket berwarna flour, angka jam sejajar, pengingat berwarna ember gelap dan tombol tindakan berlabel sesuai tahap. Filter dan keputusan pembatalan bisa dibuka dengan papan ketik. Kontak hanya diminta saat kasir membuka rincian. Instruksi dapur memakai kolom khusus.
 
 Antrean mengikuti urutan persiapan WITA. Perubahan versi menutup formulir lama. Jika pembacaan gagal, tindakan menghilang sampai data terbaru tersedia. Bukti dan riwayat pembeli membedakan siap diambil, sedang diantar dan selesai. Perubahan tahap memakai teks dan pengumuman pembaca layar tanpa animasi baru. Tidak ada aset atau token visual baru.
+
+## Fase 7 · Status pesanan
+
+Bukti, antrean dan tiket menampilkan status koneksi dalam teks kecil beratribut `role="status"`. Saat jaringan putus, status pesanan mengikuti data terkonfirmasi terakhir hingga pembacaan berhasil atau layar menampilkan galat. Koneksi yang kembali memicu pembacaan ulang tanpa memindahkan fokus. Dapur tetap melihat tiket dan catatan persiapan saja. Tidak ada perubahan token visual, aset atau animasi. Build staging yang dibuka di host yang salah menampilkan peringatan, tanpa mengaktifkan sesi.

@@ -8,7 +8,7 @@ async function start() {
   const config = readConfig(process.env)
   const app = await createApp(config)
   app.enableShutdownHooks()
-  await app.listen(config.port, '127.0.0.1')
+  await app.listen(config.port, config.mode === 'staging' ? '0.0.0.0' : '127.0.0.1')
   const db = app.get(Database)
   const worker = app.get(PaymentWorker)
   const check = () => worker.tick().catch(() => console.error('Pemeriksaan pembayaran akan diulang.'))
@@ -21,6 +21,6 @@ async function start() {
 }
 
 start().catch(() => {
-  console.error('BARA API gagal dimulai. Periksa konfigurasi lokal dan port API.')
+  console.error('BARA API gagal dimulai. Periksa konfigurasi dan port API.')
   process.exitCode = 1
 })

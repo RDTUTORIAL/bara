@@ -47,6 +47,7 @@ export class OrderEvents implements OnModuleDestroy {
   // A lost LISTEN terminates all streams. Reconnecting clients reload from REST.
   private async listen() {
     const client = new Client({
+      application_name: 'bara-orders',
       connectionString: this.config.databaseUrl,
       connectionTimeoutMillis: 2500,
       query_timeout: 3000,

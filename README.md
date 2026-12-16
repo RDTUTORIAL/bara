@@ -1,6 +1,6 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Fase 6 menghubungkan checkout, pembayaran uji, kasir, dapur dan serah terima di lingkungan lokal. Gunakan data contoh. Antrean memerlukan pembayaran terverifikasi. Midtrans Sandbox nonaktif secara bawaan. Build publik tetap demo.
+Situs pizza kayu bakar di Canggu. Fase 7 menyinkronkan status pesanan pelanggan, kasir dan dapur lewat API. Gunakan data contoh. Antrean memerlukan pembayaran terverifikasi. Midtrans Sandbox nonaktif secara bawaan. Build publik tetap demo.
 
 ## Menjalankan aplikasi
 
@@ -109,7 +109,13 @@ Untuk mencoba sendiri, gunakan pesanan baru yang sudah lunas lewat [sandbox](#fa
 4. **Admin atau pemilik** bisa membatalkan pesanan aktif yang sudah diterima dengan alasan. Pengembalian penuh masuk untuk persetujuan pemilik. Bila pembayaran disengketakan, hentikan pekerjaan dan hubungi kurir bila sudah berangkat. Pemilik memeriksa bukti di **Pembayaran dan pengembalian**. Jika ada beberapa masalah pada transaksi utama, selesaikan kasus pendamping dengan **Selesai tanpa perubahan dana**. Tiket tetap ditahan sampai kasus terakhir ditangani. Jika pembayaran dibalik dalam perjalanan, catat apakah pesanan sudah diserahkan.
 5. **Laporan** merangkum pesanan yang dibuat pada tanggal WITA pilihan, dana masuk bruto menurut waktu bayar, pengembalian terkonfirmasi dan kasus terbuka. Cocokkan dengan laporan merchant secara manual.
 
-Antrean membaca ulang tiap 10 detik saat terlihat. Jika permintaan terputus, pilih **Muat ulang** dan periksa tahap terkini sebelum mengulang. Gunakan filter tahap untuk mencari pesanan selesai atau batal. Saat layanan terganggu, minta admin menjeda pesanan baru di **Gerai dan menu**. Tunai belum aktif. Pembaruan langsung lewat SSE dan staging masuk fase 7.
+Antrean dan bukti pesanan mengikuti perubahan langsung dari server. Jika permintaan terputus, pilih **Muat ulang** dan periksa tahap terkini sebelum mengulang. Gunakan filter tahap untuk mencari pesanan selesai atau batal. Saat layanan terganggu, minta admin menjeda pesanan baru di **Gerai dan menu**. Tunai belum aktif.
+
+## Fase 7 · Pembaruan langsung dan staging
+
+Buka bukti pelanggan, layar kasir dan layar dapur di tiga profil browser terpisah. Saat kasir menerima pesanan lunas, tiket muncul di dapur. Putuskan jaringan pembeli, jalankan langkah persiapan di dapur lalu sambungkan kembali. Status terbaru harus muncul tanpa memuat ulang. “Terhubung langsung” berarti koneksi SSE dan pembacaan API berhasil. “Pembaruan berkala” berarti layar mengandalkan pemeriksaan cadangan. Jika koneksi gagal berkali-kali, jeda naik dari 10 hingga 60 detik. Waktu yang berlalu tidak pernah memajukan pesanan.
+
+Jalankan `npm run test:access` untuk skenario tiga layar dan `npm run test:staging` untuk [uji HTTPS terisolasi serta petunjuk VPS](docs/production/STAGING.md). Tes kedua memakai Docker Compose, curl dan Chromium. Keduanya tidak perlu kunci Midtrans.
 
 ### Batas lingkungan lokal
 

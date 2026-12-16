@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!src/order.ts
+!apps/api/package.json
+!apps/api/tsconfig.json
+!apps/api/prisma.config.ts
+!apps/api/prisma/schema.prisma
+!apps/api/prisma/seed.mjs
+!apps/api/prisma/migrations/**/*.sql
+!apps/api/prisma/migrations/migration_lock.toml
+!apps/api/src/**/*.ts
+apps/api/src/generated/

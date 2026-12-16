@@ -164,7 +164,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await heading('Aktifkan akses staf')
   assert.equal(new URL(page.url()).hash, '')
   await fill('password', password)
-  await fill('code', code(invitation.secret, -1))
+  await fill('code', code(invitation.secret))
   await button('Aktifkan')
   await heading('Pemilik')
   await size(360, 'staff')
@@ -448,7 +448,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   const cookie = (await ctx.cookies(base)).find((c) => c.name === '__Host-bara-staff')
   admin.state.cookie = cookie.name + '=' + cookie.value
   await admin.begin()
-  await admin.call('POST', '/staff/reauthentications', { password, code: code(invitation.secret) }, 200)
+  await admin.call('POST', '/staff/reauthentications', { password, code: code(invitation.secret, 1) }, 200)
   const cook = 'oven@example.org'
   await admin.call('POST', '/staff/users', { email: cook, role: 'KITCHEN' }, 201)
   const ticket = letter(config.mailDir, cook, 'invite')

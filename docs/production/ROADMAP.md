@@ -78,7 +78,14 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 - [x] [Layar staf](../../README.md#fase-6--operasional-gerai), filter, pengingat, keputusan kasir dan satu tiket per pesanan.
 - [x] Tahap dapur, kuota terpakai, ambil sendiri, kurir internal dan konfirmasi serah terima.
 - [x] Penolakan, pembatalan, pengembalian, penahanan saat sengketa dan laporan harian WITA.
-- [ ] Validasi lintas perangkat gerai dan staging dengan SSE pada fase 7. Tunai menunggu prosedur pemilik.
+- [ ] Tunai menunggu prosedur pemilik.
+
+### Fase 7 · Sinkronisasi dan staging
+
+- [x] Petunjuk SSE setelah commit, hak baca per pesanan dan peran, pemulihan REST dan penanda koneksi.
+- [x] Tiga sesi Chromium dengan pembayaran simulasi, pembeli offline selama persiapan, pemulihan hingga serah terima dan laporan.
+- [x] Konfigurasi [staging HTTPS](STAGING.md) untuk dua build web dan satu API di belakang Caddy beserta tes lokal terisolasi.
+- [ ] Pasang domain, VPS dan sertifikat publik, siapkan kanal surat dan faktor kedua terpisah, uji perangkat gerai fisik dan callback Midtrans Sandbox dengan akun merchant khusus.
 
 ## 3. Uji penerimaan dari ujung ke ujung
 

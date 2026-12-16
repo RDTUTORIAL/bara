@@ -8,6 +8,9 @@
     "@prisma/config@7.10.1": { "effect": "3.22.6" }
   },
   "scripts": {
+    "build:staging:shop": "tsc --noEmit && vite build --mode staging-shop",
+    "build:staging:staff": "tsc --noEmit && vite build --mode staging-staff",
+    "test:staging": "node scripts/test-staging.mjs",
     "build:api": "npm run build -w @bara/api",
     "start:api": "npm start -w @bara/api",
     "owner:invite": "node --env-file=apps/api/.env apps/api/dist/owner.js",
