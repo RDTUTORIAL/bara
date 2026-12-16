@@ -96,6 +96,13 @@ export const orderRoutes = {
     input: z.strictObject({ token }),
     output: z.strictObject({ id: z.uuid() }),
   },
+  resolveOrder: {
+    method: 'POST',
+    path: '/quotes/:id/resolve',
+    status: 200,
+    limited: true,
+    output: z.strictObject({ orderId: z.uuid().nullable() }),
+  },
   createOrder: { method: 'POST', path: '/orders', status: 201, input: create, output: receipt },
   order: { method: 'GET', path: '/orders/:id', status: 200, output: receipt },
   cancelOrder: {

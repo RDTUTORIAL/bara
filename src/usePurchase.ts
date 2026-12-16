@@ -41,9 +41,9 @@ export function usePurchase() {
   const [initial] = useState(read)
   const current = useRef(initial)
   const mounted = useRef(true)
-  const [state, setState] = useState<'checking' | 'uncertain' | 'missing' | 'saving' | undefined>(
-    initial ? 'checking' : undefined,
-  )
+  const [state, setState] = useState<
+    'checking' | 'uncertain' | 'missing' | 'sessionChanged' | 'saving' | undefined
+  >(initial ? 'checking' : undefined)
 
   function remember(attempt?: Attempt) {
     current.current = attempt
@@ -66,15 +66,16 @@ export function usePurchase() {
     if (!pending) return
     setState('checking')
     try {
-      await request('session', undefined)
-      const { items } = await request('orders', { quoteId: pending.quoteId })
-      if (!items.length) {
+      const session = await request('session', undefined)
+      const { orderId } = await request('resolveOrder', undefined, session, pending.quoteId)
+      if (!orderId) {
+        remember()
         setState('missing')
         return
       }
-      finish(await request('order', undefined, undefined, items[0].id))
-    } catch {
-      setState('uncertain')
+      finish(await request('order', undefined, undefined, orderId))
+    } catch (error) {
+      setState(error instanceof AccessError && error.status === 404 ? 'sessionChanged' : 'uncertain')
     }
   }
   useEffect(() => {
@@ -118,8 +119,8 @@ export function usePurchase() {
     state,
     place,
     recover,
-    resume(quoteId?: string) {
-      if (quoteId !== current.current?.quoteId) remember()
+    resume() {
+      remember()
       setState(undefined)
     },
   }

@@ -128,6 +128,28 @@ export class Orders {
       return { id: orderId }
     })
   }
+
+  // A history read can miss an uncommitted checkout. Serialize recovery with creation:
+  // either the order already exists, or this quote can never create one again.
+  @Endpoint('resolveOrder')
+  resolve(@Req() req: AccessRequest, @Param('id') quoteId: string) {
+    return this.db.$transaction(async (tx) => {
+      await lockInventory(tx)
+      await lockSession(tx, req.current.id)
+      const order = await tx.order.findFirst({
+        where: { quoteId, ...visible(req.current, true) },
+        select: { id: true },
+      })
+      if (order) return { orderId: order.id }
+      const quote = await tx.quote.updateMany({
+        where: { id: quoteId, sessionId: req.current.id, order: null },
+        data: { expiresAt: new Date(0) },
+      })
+      if (!quote.count) return missing()
+      return { orderId: null }
+    })
+  }
+
   @Endpoint('order')
   async get(@Req() req: AccessRequest, @Param('id') id: string) {
     await expireOrders(this.db, this.now())

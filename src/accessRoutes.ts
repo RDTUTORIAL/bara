@@ -13,6 +13,7 @@ export const endpoints = {
   orders: ['GET', '/orders'],
   shareOrder: ['POST', '/orders/:id/access-links'],
   guestAccess: ['POST', '/guest-access'],
+  resolveOrder: ['POST', '/quotes/:id/resolve'],
   createOrder: ['POST', '/orders'],
   order: ['GET', '/orders/:id'],
   cancelOrder: ['POST', '/orders/:id/cancellations'],

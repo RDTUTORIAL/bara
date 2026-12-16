@@ -20,6 +20,25 @@ export async function historyTests(t, base, db, clock) {
   const path = '/orders/' + order.id
   const link = async () => (await original.call('POST', path + '/access-links', undefined, 201)).value.token
   const redeem = (c, token, status) => c.call('POST', '/guest-access', { token }, status)
+  await t.test('recovery fences a delayed checkout and never discards a committed order', async () => {
+    const resolve = (c, id, status = 200) => c.call('POST', '/quotes/' + id + '/resolve', undefined, status)
+    const pending = await quote(original)
+    await resolve(one, pending.id, 404)
+    assert.equal((await resolve(original, pending.id)).value.orderId, null)
+    assert.equal(
+      (await original.call('POST', '/orders', payload(pending.id), 409, key())).value.code,
+      'QUOTE_EXPIRED',
+    )
+    assert.equal((await resolve(original, q.id)).value.orderId, order.id)
+    const racing = await quote(one)
+    const [write, result] = await Promise.all([
+      one.call('POST', '/orders', payload(racing.id), null, key()),
+      resolve(one, racing.id),
+    ])
+    if (result.value.orderId === null) assert.equal(write.status, 409)
+    else assert.equal(result.value.orderId, write.value.id)
+    assert.deepEqual((await resolve(one, racing.id)).value, result.value)
+  })
   await t.test(
     'owner-only history, opaque one-time links, replacement, expiry and read-only access',
     async () => {

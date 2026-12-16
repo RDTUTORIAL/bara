@@ -284,17 +284,32 @@ export function Checkout() {
           {checking
             ? 'Memeriksa pesanan…'
             : purchase.state === 'missing'
-              ? 'Pesanan belum ditemukan'
+              ? 'Pesanan belum dibuat'
               : 'Hasil pesanan belum pasti'}
         </h1>
         {!checking && (
           <>
-            <p>Keranjangmu masih tersimpan. Periksa lagi sebelum memesan ulang.</p>
-            <button type="button" className="button" onClick={() => void purchase.recover()}>
-              Periksa pesanan
-            </button>
-            {purchase.state === 'missing' && (
-              <button type="button" className="back" onClick={() => purchase.resume(quote?.id)}>
+            <p>
+              {purchase.state === 'missing'
+                ? 'Penawaran tadi sudah ditutup. Keranjangmu masih tersimpan.'
+                : purchase.state === 'sessionChanged'
+                  ? 'Sesi sudah berubah. Periksa riwayat di akun semula sebelum memesan lagi.'
+                  : 'Keranjangmu masih tersimpan. Periksa lagi sebelum memesan ulang.'}
+            </p>
+            {purchase.state !== 'missing' && (
+              <button type="button" className="button" onClick={() => void purchase.recover()}>
+                Periksa pesanan
+              </button>
+            )}
+            {(purchase.state === 'missing' || purchase.state === 'sessionChanged') && (
+              <button
+                type="button"
+                className="back"
+                onClick={() => {
+                  purchase.resume()
+                  offer.back(1)
+                }}
+              >
                 Kembali ke checkout
               </button>
             )}
