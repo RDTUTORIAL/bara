@@ -57,7 +57,7 @@ export function accessHttp(app: INestApplication, config: Config) {
     res.vary('Origin')
     const allowed = /^\/staff(?:\/|$)/i.test(req.path) ? config.staffOrigin : config.shopOrigin
     if (req.headers.origin === allowed) {
-      res.set({ 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Expose-Headers': 'Location, Retry-After' })
+      res.set({ 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Expose-Headers': 'Location, Retry-After, ETag' })
       if (req.method === 'OPTIONS') {
         res.set({
           'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-Token, If-Match, Idempotency-Key',

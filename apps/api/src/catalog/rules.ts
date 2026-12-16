@@ -70,11 +70,11 @@ export function schedule(
   hours: { startsAt: Date; capacity: number }[],
   qty: number,
   zone?: { minMinutes: number; maxMinutes: number },
+  earliest = now.getTime() + 20 * minute,
 ) {
   if (!isOpen(now, store)) return []
   const start = midnight(businessDay(now))
   const until = start + store.closesAtMinute * minute
-  const earliest = now.getTime() + 20 * minute
   const min = (store.prepMinutes + (zone?.minMinutes ?? 0)) * minute
   const max = (store.prepMinutes + (zone?.maxMinutes ?? 0)) * minute
   const slots = []

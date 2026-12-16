@@ -1,37 +1,15 @@
 import type { Input } from '../access/contracts.js'
 import { Body, Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
-import type { Prisma } from '../generated/prisma/client.js'
 import { Database } from '../database.js'
 import { CLOCK } from '../catalog/controller.js'
 import { digest } from '../access/credentials.js'
-import { requestKey } from '../access/order-contracts.js'
+import { claimKey } from '../access/mutations.js'
 import { AccessBoundary, AccessErrors, type AccessRequest, Endpoint, fail, missing } from '../access/http.js'
 import { lockSession } from '../orders/controller.js'
 import { lockInventory } from '../orders/inventory.js'
 import { visible } from '../orders/receipt.js'
 import { Midtrans } from './midtrans.js'
-
-export async function claimKey(
-  tx: Prisma.TransactionClient,
-  req: AccessRequest,
-  operation: string,
-  orderId: string,
-  input: object,
-) {
-  const parsed = requestKey.safeParse(req.get('Idempotency-Key'))
-  if (!parsed.success) return fail(400, 'INVALID_KEY', 'Kunci permintaan tidak valid.')
-  const scope = { sessionId: req.current.id, operation, key: parsed.data }
-  const fingerprint = digest(JSON.stringify(input))
-  const prior = await tx.requestKey.findUnique({ where: { sessionId_operation_key: scope } })
-  if (prior) {
-    if (prior.fingerprint !== fingerprint)
-      fail(409, 'KEY_REUSED', 'Kunci ini sudah digunakan untuk permintaan lain.')
-    return false
-  }
-  await tx.requestKey.create({ data: { ...scope, orderId, fingerprint } })
-  return true
-}
 
 const changed = () => fail(409, 'PAYMENT_CLOSED', 'Pembayaran tidak dapat dibuka. Muat ulang bukti pesanan.')
 function checking(req: AccessRequest): never {

@@ -14,8 +14,19 @@ const address = z.string().trim().min(8).max(500).optional()
 const note = z.string().trim().max(250).optional()
 const create = z.strictObject({ quoteId: z.uuid(), contact, address, note, paymentMethod: z.literal('SNAP') })
 const money = z.int().nonnegative()
-const status = z.enum(['AWAITING_PAYMENT', 'AWAITING_ACCEPTANCE', 'CANCELLED'])
-const summary = z.strictObject({
+export const status = z.enum([
+  'AWAITING_PAYMENT',
+  'AWAITING_ACCEPTANCE',
+  'CANCELLED',
+  'ACCEPTED',
+  'PREPARING',
+  'BAKING',
+  'PACKED',
+  'READY_FOR_PICKUP',
+  'OUT_FOR_DELIVERY',
+  'COMPLETED',
+])
+export const summary = z.strictObject({
   id: z.uuid(),
   number: z.string(),
   version: z.int(),
@@ -83,6 +94,15 @@ const receipt = summary.extend({
         'REFUND_CONFIRMED',
         'ADDITIONAL_REFUND',
         'PAYMENT_RESTORED',
+        'ACCEPT',
+        'REJECT',
+        'CANCEL',
+        'PREPARE',
+        'BAKE',
+        'PACK',
+        'READY_FOR_PICKUP',
+        'DISPATCH',
+        'COMPLETE',
       ]),
     }),
   ),

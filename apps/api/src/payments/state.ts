@@ -26,6 +26,8 @@ export async function transition(
     select: { fulfillmentStatus: true },
   })
   if (before.fulfillmentStatus === 'CANCELLED' && status !== 'CANCELLED') throw new Error('Pesanan tertutup.')
+  if (status === 'CANCELLED' || status === 'COMPLETED')
+    await tx.kitchenTicket.updateMany({ where: { orderId, closedAt: null }, data: { closedAt: now } })
   const order = await tx.order.update({
     where: { id: orderId },
     data: {
@@ -36,7 +38,9 @@ export async function transition(
         reservations: {
           updateMany: {
             where: { status: { in: ['HELD', 'COMMITTED'] } },
-            data: { status: status === 'CANCELLED' ? 'RELEASED' : 'COMMITTED' },
+            data: {
+              status: status === 'CANCELLED' ? 'RELEASED' : status === 'PREPARING' ? 'CONSUMED' : 'COMMITTED',
+            },
           },
         },
       }),

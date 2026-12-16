@@ -7,8 +7,11 @@ export async function historyTests(t, base, db, clock) {
     one = client(base),
     two = client(base)
   await Promise.all([original.begin(), one.begin(), two.begin()])
-  await db.serviceSlot.updateMany({ data: { capacity: 10 } })
-  await db.dailyLimit.updateMany({ data: { capacity: 10 } })
+  // Keep ten spare units even after earlier checkout and kitchen test cases.
+  const used = await db.reservation.aggregate({ where: { status: { not: 'RELEASED' } }, _sum: { qty: true } })
+  const capacity = 10 + (used._sum.qty ?? 0)
+  await db.serviceSlot.updateMany({ data: { capacity } })
+  await db.dailyLimit.updateMany({ data: { capacity } })
   const q = await quote(original)
   const { value: order } = await original.call(
     'POST',

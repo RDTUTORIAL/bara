@@ -223,6 +223,13 @@ enum OrderStatus {
   AWAITING_PAYMENT
   CANCELLED
   AWAITING_ACCEPTANCE
+  ACCEPTED
+  PREPARING
+  BAKING
+  PACKED
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  COMPLETED
 }
 
 enum PaymentStatus {
@@ -240,6 +247,7 @@ enum ReservationStatus {
   HELD
   RELEASED
   COMMITTED
+  CONSUMED
 }
 
 enum FulfillmentMode {
@@ -275,6 +283,7 @@ model Order {
   history           OrderHistory[]
   requests          RequestKey[]
   grants            GuestAccess[]
+  ticket            KitchenTicket?
   link              AccessLink?
 
   @@index([userId, createdAt, id])
@@ -492,4 +501,16 @@ model Refund {
 
   @@index([state, createdAt])
   @@map("refunds")
+}
+
+model KitchenTicket {
+  id          String    @id @default(uuid())
+  orderId     String    @unique @map("order_id")
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  acceptedAt  DateTime  @map("accepted_at") @db.Timestamptz(3)
+  kitchenNote String?   @map("kitchen_note")
+  courier     String?
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  @@map("kitchen_tickets")
 }

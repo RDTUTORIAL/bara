@@ -62,14 +62,21 @@ export async function staffTests(t, base, db, config, clock) {
     await t.test('catalog, versioned staff edits, quotes, expiry and session isolation', () =>
       quoteTests(base, db, owner, a, clock))
     await orderTests(t, base, db, owner, clock)
-    await paymentTests(t,db,config,clock,clock.now,owner,b)
+    const cashier = client(base, staff)
+    await cashier.begin()
+    const counter = 'counter@example.org'
+    await owner.call('POST', users, { email: counter, role: 'CASHIER' }, 201)
+    const letter3 = letter(config.mailDir, counter, 'invite')
+    await cashier.call('POST', activate, { token: letter3.token, password, code: code(letter3.secret) }, 200)
+    await paymentTests(t,db,config,clock,clock.now,owner,b,cashier)
     const target = users + '/' + active.value.actor.id
     const role = { role: 'CASHIER', reason: 'ROLE_CHANGE' }
     const updates = await Promise.all([1, 2].map(() => owner.call('PATCH', target, role, null, version)))
     assert.deepEqual(updates.map(r => r.status).sort(), [200, 412])
     for (const c of [a,b]) assert.equal((await c.begin()).value.actor.role, 'ANONYMOUS')
     const list = (await owner.call('GET', users, undefined, 200)).value.items
-    assert.equal(list.length, 2)
+    assert.equal(list.length, 3)
+    assert.equal(list.find(s => s.email === counter).role, 'CASHIER')
     const id = active.value.actor.id
     assert.equal(list.find(s => s.id === id).role, 'CASHIER')
     assert.ok(!JSON.stringify(list).includes('password'))

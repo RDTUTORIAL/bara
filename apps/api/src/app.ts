@@ -1,3 +1,4 @@
+import { Operations } from './operations/controller.js'
 import { Finance } from './payments/finance.js'
 import { PaymentWorker } from './payments/worker.js'
 import { Midtrans } from './payments/midtrans.js'
@@ -29,7 +30,7 @@ class HealthController {
     try {
       // A reachable server with no BARA schema is not ready yet.
       await this.db
-        .$queryRaw`SELECT prep_minutes FROM store_settings, sessions, quotes, service_slots, daily_limits, orders, reservations, payments, guest_access, payment_attempts, payment_events, payment_cases, refunds LIMIT 0`
+        .$queryRaw`SELECT prep_minutes FROM store_settings, sessions, quotes, service_slots, daily_limits, orders, reservations, payments, guest_access, payment_attempts, payment_events, payment_cases, refunds, kitchen_tickets LIMIT 0`
       return { status: 'ok' }
     } catch {
       throw new ServiceUnavailableException({ status: 'unavailable' })
@@ -37,7 +38,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, Accounts, Staff, Catalog, Management, Orders, Payments, Finance] })
+@Module({ controllers: [HealthController, Accounts, Staff, Catalog, Management, Orders, Payments, Finance, Operations] })
 class AppModule {}
 
 export async function createApp(config: Config, now = () => new Date(), transport?: typeof fetch) {

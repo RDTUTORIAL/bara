@@ -1,3 +1,4 @@
+import { match } from '../access/mutations.js'
 import { lockInventory, usage } from '../orders/inventory.js'
 import { Body, Controller, Inject, Param, Req, UseFilters, UseInterceptors } from '@nestjs/common'
 import type { Prisma } from '../generated/prisma/client.js'
@@ -19,12 +20,6 @@ import { businessDay, midnight } from './rules.js'
 
 type Tx = Prisma.TransactionClient
 const invalid = (): never => fail(422, 'INVALID_OPTION', 'Periksa jam, kapasitas dan pilihan menu.')
-function match(req: AccessRequest, version: number) {
-  const etag = req.get('If-Match')
-  if (!etag) fail(428, 'VERSION_REQUIRED', 'Sertakan versi terakhir.')
-  if (etag !== '"' + version + '"')
-    fail(412, 'VERSION_CHANGED', 'Data sudah berubah. Muat ulang sebelum menyimpan.')
-}
 function unique(keys: (string | number)[]) {
   if (new Set(keys).size !== keys.length) invalid()
 }

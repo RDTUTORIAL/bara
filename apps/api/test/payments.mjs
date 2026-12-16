@@ -1,3 +1,4 @@
+import { operationsTests } from './operations.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { client, staff } from './access.mjs'
@@ -10,7 +11,7 @@ export const sandbox = {
 }
 export const redirectUrl =
   'https://app.sandbox.midtrans.com/snap/v2/vtweb/c4f75ea5-5c1c-444c-9b78-f41e67fa31af'
-export async function paymentTests(t, db, config, clock, now, staffOwner, employee) {
+export async function paymentTests(t, db, config, clock, now, staffOwner, employee, staffCashier) {
   await db.serviceSlot.updateMany({ data: { capacity: 100 } })
   await db.dailyLimit.updateMany({ data: { capacity: 100 } })
   clock.set('17:22')
@@ -472,6 +473,9 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
         assert.equal(result.fulfillmentStatus, 'CANCELLED')
       },
     )
+    const cashier=client(base,staff)
+    Object.assign(cashier.state,staffCashier.state)
+    await operationsTests(t,{base,db,clock,now,owner,cook,cashier,record,set,notify,tick,held})
   } finally {
     clock.set('17:21')
     await app.close()

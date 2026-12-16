@@ -1,3 +1,4 @@
+import { operationRoutes } from './operation-contracts.js'
 import { paymentRoutes } from './payment-contracts.js'
 import { orderRoutes, phone, token } from './order-contracts.js'
 export {token}
@@ -56,6 +57,7 @@ type Route = {
 export const routes = {
   ...catalogRoutes,
   ...orderRoutes,
+  ...operationRoutes,
   ...paymentRoutes,
   session: { method: 'GET', path: '/session', status: 200, output: session },
   register: { method: 'POST', path: '/accounts', status: 202, input: credentials, output: ok, limited: true },
