@@ -3,15 +3,7 @@ import { stages } from './fulfillment'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
-import {
-  AccessError,
-  request,
-  requestKey,
-  takeGuestLink,
-  useAccess,
-  apiBase,
-  type Session,
-} from './access'
+import { AccessError, request, requestKey, takeGuestLink, useAccess, apiBase, type Session } from './access'
 import { refreshMenu, windowLabel, wita } from './Menu'
 import { Prices } from './Cart'
 import { rupiah } from './order'
@@ -306,6 +298,19 @@ function Receipt({ id, session }: { id: string; session: Session }) {
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [connection, setConnection] = useState('')
+  const [lastRead, setLastRead] = useState('')
+  const retry = (
+    <button
+      className="back"
+      onClick={() => {
+        setError('')
+        setRefresh((n) => n + 1)
+      }}
+    >
+      Coba lagi
+    </button>
+  )
+  const lastUpdate = lastRead && <p className="orders-note">Terakhir diperbarui {lastRead} WITA</p>
   function accept(data: Order) {
     setOrder((old) => (old && old.version > data.version ? old : data))
   }
@@ -315,6 +320,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
       () => request('order', undefined, undefined, id),
       (data) => {
         accept(data)
+        setLastRead(wita(new Date().toISOString()))
         setError('')
         return [data]
       },
@@ -330,15 +336,8 @@ function Receipt({ id, session }: { id: string; session: Session }) {
       <>
         <h1 className="page-title">Bukti belum tersedia</h1>
         <p role="alert">{error}</p>
-        <button
-          className="back"
-          onClick={() => {
-            setError('')
-            setRefresh((n) => n + 1)
-          }}
-        >
-          Coba lagi
-        </button>
+        {lastUpdate}
+        {retry}
       </>
     )
   if (!order) return <p role="status">Membuka bukti…</p>
@@ -352,7 +351,15 @@ function Receipt({ id, session }: { id: string; session: Session }) {
           {status(order)}
         </h1>
         <p className="orders-note">{paymentNote(order)}</p>
-        <p className="orders-note" role="status">{connection}</p>
+        <p className="orders-note" role="status">
+          {connection}
+        </p>
+        {(connection === 'Koneksi terputus' || connection === 'Pembaruan berkala') && (
+          <>
+            {lastUpdate}
+            {retry}
+          </>
+        )}
         {order.additionalRefundStatus && (
           <p className="orders-note" role="status">
             {

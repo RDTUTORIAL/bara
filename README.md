@@ -113,7 +113,7 @@ Antrean dan bukti pesanan mengikuti perubahan langsung dari server. Jika permint
 
 ## Fase 7 · Pembaruan langsung dan staging
 
-Buka bukti pelanggan, layar kasir dan layar dapur di tiga profil browser terpisah. Saat kasir menerima pesanan lunas, tiket muncul di dapur. Putuskan jaringan pembeli, jalankan langkah persiapan di dapur lalu sambungkan kembali. Status terbaru harus muncul tanpa memuat ulang. “Terhubung langsung” berarti koneksi SSE dan pembacaan API berhasil. “Pembaruan berkala” berarti layar mengandalkan pemeriksaan cadangan. Jika koneksi gagal berkali-kali, jeda naik dari 10 hingga 60 detik. Waktu yang berlalu tidak pernah memajukan pesanan.
+Buka bukti pelanggan, layar kasir dan layar dapur di tiga profil browser terpisah. Saat kasir menerima pesanan lunas, tiket muncul di dapur. Putuskan jaringan pembeli, jalankan langkah persiapan di dapur lalu sambungkan kembali. Status terbaru harus muncul tanpa memuat ulang. “Terhubung langsung” berarti koneksi SSE dan pembacaan API berhasil. “Pembaruan berkala” berarti layar mengandalkan pemeriksaan cadangan. Saat koneksi terganggu, periksa jam pembaruan terakhir di bukti dan pilih “Coba lagi” bila perlu. Jika koneksi gagal berkali-kali, jeda naik dari 10 hingga 60 detik. Waktu yang berlalu tidak pernah memajukan pesanan.
 
 Jalankan `npm run test:access` untuk skenario tiga layar dan `npm run test:staging` untuk [uji HTTPS terisolasi serta petunjuk VPS](docs/production/STAGING.md). Tes kedua memakai Docker Compose, curl dan Chromium. Keduanya tidak perlu kunci Midtrans.
 

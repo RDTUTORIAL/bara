@@ -76,6 +76,11 @@ export function watchOrders<T>(
     label(fallback)
   }
 
+  function offline() {
+    disconnect()
+    label('Koneksi terputus')
+  }
+
   function connect() {
     if (document.hidden || stopped) return
     let stream: EventSource
@@ -120,7 +125,7 @@ export function watchOrders<T>(
   }
   label('Menyambungkan…')
   resume()
-  window.addEventListener('offline', disconnect)
+  window.addEventListener('offline', offline)
   window.addEventListener('online', resume)
   window.addEventListener('focus', resume)
   window.addEventListener('pageshow', resume)
@@ -131,7 +136,7 @@ export function watchOrders<T>(
     clearTimeout(watchdog)
     source?.close()
     source = undefined
-    window.removeEventListener('offline', disconnect)
+    window.removeEventListener('offline', offline)
     window.removeEventListener('online', resume)
     window.removeEventListener('focus', resume)
     window.removeEventListener('pageshow', resume)

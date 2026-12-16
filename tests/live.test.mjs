@@ -143,7 +143,7 @@ test('going offline closes the stream and coming back immediately resyncs', asyn
   await flush()
   window.dispatchEvent(new Event('offline'))
   assert.ok(streams[0].closed)
-  assert.notEqual(states.at(-1), 'Terhubung langsung')
+  assert.equal(states.at(-1), 'Koneksi terputus')
   const count = results.length
   window.dispatchEvent(new Event('online'))
   await flush()

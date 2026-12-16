@@ -43,6 +43,7 @@ export function watchSession(check: () => Promise<void>, interval = 5000) {
   void tick()
   const timer = window.setInterval(tick, interval)
   changes?.addEventListener('message', tick)
+  window.addEventListener('online', tick)
   window.addEventListener('focus', tick)
   window.addEventListener('pageshow', tick)
   document.addEventListener('visibilitychange', tick)
@@ -50,6 +51,7 @@ export function watchSession(check: () => Promise<void>, interval = 5000) {
     stopped = true
     clearInterval(timer)
     changes?.removeEventListener('message', tick)
+    window.removeEventListener('online', tick)
     window.removeEventListener('focus', tick)
     window.removeEventListener('pageshow', tick)
     document.removeEventListener('visibilitychange', tick)
