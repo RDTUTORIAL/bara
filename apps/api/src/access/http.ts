@@ -61,7 +61,7 @@ export function accessHttp(app: INestApplication, config: Config) {
       if (req.method === 'OPTIONS') {
         res.set({
           'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-Token, If-Match',
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE',
         })
         return res.sendStatus(204)
       }
@@ -169,8 +169,10 @@ export class AccessBoundary implements NestInterceptor {
     const route: Definition = routes[name]
     const staff = route.path.startsWith('/staff/')
     req.requestId = req.res.locals.requestId
-    if (req.headers.origin !== (staff ? this.config.staffOrigin : this.config.shopOrigin)) denied()
+    if ((!route.public || req.headers.origin !== undefined) && req.headers.origin !== (staff ? this.config.staffOrigin : this.config.shopOrigin)) denied()
     this.limit(req, 'ip:' + req.ip, 240)
+    const validated = () => next.handle().pipe(map(data => route.output?.parse(data)))
+    if (route.public && route.method === 'GET') return validated()
     if (route.limited) this.limit(req, name + ':ip:' + req.ip, 30)
     const raw = getToken(req, staff)
     const current = raw ? await this.db.session.findFirst({
@@ -185,6 +187,7 @@ export class AccessBoundary implements NestInterceptor {
 
     const user = req.current.user
     if (route.auth && !user) unauthorized()
+    if (route.auth === 'ADMIN' && user?.role !== 'ADMIN' && user?.role !== 'OWNER') denied()
     if (route.auth === 'OWNER' && user?.role !== 'OWNER') denied()
     if (route.method !== 'GET') {
       if (req.get('X-CSRF-Token') !== digest('csrf:' + req.raw)) denied()
@@ -200,6 +203,6 @@ export class AccessBoundary implements NestInterceptor {
       req.body = parsed.data
       if (route.limited && req.body?.email) this.limit(req, name + ':email:' + digest(req.body.email), 10)
     }
-    return next.handle().pipe(map(data => route.output?.parse(data)))
+    return validated()
   }
 }

@@ -42,7 +42,9 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   const config = readConfig(env)
   config.mailDir = mkdtempSync(join(tmpdir(), 'bara-mail-'))
   t.after(() => rmSync(config.mailDir, { recursive: true, force: true }))
-  const app = await createApp(config)
+  let time='17:01'
+  const clock = { set(value) { time=value } }
+  const app = await createApp(config, () => new Date('2026-12-16T'+time+':00+08:00'))
   const db = new Database(config.databaseUrl)
   t.after(async () => {
     await app.close()
@@ -113,13 +115,15 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     data: { productSlug: 'racik', sizeCm: 33, price: 100000 },
   }), /variant_size/)
 
+  await db.variant.update({ where: key, data: { price: 85000 } })
+  await db.deliveryZone.update({ where: zoneKey, data: { name: 'Canggu', fee: 15000 } })
   if (process.env.BARA_ACCESS_BROWSER === '1') {
     const { accessBrowser } = await import('../../../tests/access.mjs')
     await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config))
     return
   }
   await buyerTests(t, base, db, config)
-  await staffTests(t, base, db, config)
+  await staffTests(t, base, db, config, clock)
   compose('stop', 'db')
   await probe('live', 200)
   await probe('ready', 503)

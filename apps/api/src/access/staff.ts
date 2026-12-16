@@ -19,8 +19,12 @@ function member({ id, email, active, role, verifiedAt, version }: User) {
 }
 
 // Serialize membership changes, including the initial invitation and last-owner check.
-async function membership(tx: Tx, req?: AccessRequest) {
+export async function lockMembership(tx: Tx) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(240216)`
+}
+
+async function membership(tx: Tx, req?: AccessRequest) {
+  await lockMembership(tx)
   if (!req) return
   const session = await tx.session.findFirst({
     where: {

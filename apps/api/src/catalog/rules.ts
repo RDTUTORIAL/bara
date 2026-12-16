@@ -85,7 +85,7 @@ export function schedule(
       const from = kitchen.startsAt.getTime()
       if (from < start + store.opensAtMinute * minute) continue
       const prep = Math.max(earliest, arrival - min, from)
-      if (prep >= from + hour || prep + max > end) continue
+      if (prep >= from + hour || prep + max >= end) continue
       const startsAt = new Date(arrival).toISOString()
       slots.push({
         id: startsAt,

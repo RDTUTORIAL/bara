@@ -1,3 +1,5 @@
+import { Catalog, CLOCK } from './catalog/controller.js'
+import { Management } from './catalog/management.js'
 import { Staff } from './access/staff.js'
 import { Accounts } from './access/accounts.js'
 import { CONFIG, accessHttp } from './access/http.js'
@@ -21,7 +23,7 @@ class HealthController {
   async ready() {
     try {
       // A reachable server with no BARA schema is not ready yet.
-      await this.db.$queryRaw`SELECT 1 FROM store_settings, sessions LIMIT 0`
+      await this.db.$queryRaw`SELECT prep_minutes FROM store_settings, sessions, quotes, service_slots, daily_limits LIMIT 0`
       return { status: 'ok' }
     } catch {
       throw new ServiceUnavailableException({ status: 'unavailable' })
@@ -29,13 +31,13 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, Accounts, Staff] })
+@Module({ controllers: [HealthController, Accounts, Staff, Catalog, Management] })
 class AppModule {}
 
-export async function createApp(config: Config) {
+export async function createApp(config: Config, now = () => new Date()) {
   const app = await NestFactory.create({
     module: AppModule,
-    providers: [{ provide: CONFIG, useValue: config }, { provide: Database, useFactory: () => new Database(config.databaseUrl) }],
+    providers: [{ provide: CLOCK, useValue: now }, { provide: CONFIG, useValue: config }, { provide: Database, useFactory: () => new Database(config.databaseUrl) }],
   }, { logger: false, abortOnError: false, bodyParser: false })
   accessHttp(app, config)
   return app

@@ -108,3 +108,7 @@ test('arrival window remains 18–19 when kitchen moves from 17:30 to 18:00', ()
     assert.equal(first.prepStartAt, at(prep).toISOString())
   }
 })
+
+test('delivery at exactly 18:00 belongs to the next arrival window', () => {
+  assert.equal(schedule(at('17:00'), store, hours, 1, zone)[0].startsAt, at('18:00').toISOString())
+})

@@ -18,20 +18,42 @@ for (const [name, route] of Object.entries(routes)) {
   const parameters = []
   if (path.includes(':id'))
     parameters.push({ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } })
+  for (const key of ['slug', 'code']) {
+    if (path.includes(':' + key))
+      parameters.push({ name: key, in: 'path', required: true, schema: { type: 'string' } })
+  }
+  if (method === 'GET' && input) {
+    const modes = json(input)['application/json'].schema.oneOf
+    parameters.push(
+      {
+        name: 'mode',
+        in: 'query',
+        required: true,
+        schema: { type: 'string', enum: modes.map((m) => m.properties.mode.const) },
+      },
+      {
+        name: 'zone',
+        in: 'query',
+        required: false,
+        description: 'Wajib hanya untuk DELIVERY.',
+        schema: modes.find((m) => m.properties.zone).properties.zone,
+      },
+    )
+  }
   if (method !== 'GET')
     parameters.push({ name: 'X-CSRF-Token', in: 'header', required: true, schema: { type: 'string' } })
-  if (name === 'changeStaff')
+  if ((method === 'PATCH' && path.startsWith('/staff/')) || method === 'PUT')
     parameters.push({ name: 'If-Match', in: 'header', required: true, schema: { type: 'string' } })
-  const url = path.replace(':id', '{id}')
+  const url = path.replace(/:(\w+)/, '{$1}')
   const scope = path.startsWith('/staff/') ? 'staff' : 'shop'
   const bootstrap = name === 'session' || name === 'staffSession'
   paths[url] ??= {}
   paths[url][method.toLowerCase()] = {
     operationId: name,
-    description: auth ?? 'Sesi ' + scope,
+    description: route.public ? 'Publik' : (auth ?? 'Sesi ' + scope),
     parameters,
-    security: bootstrap ? [] : [{ [scope]: [] }],
-    ...(input && { requestBody: { required: true, content: json(input) } }),
+    security: bootstrap || route.public ? [] : [{ [scope]: [] }],
+    ...(input && method !== 'GET' && { requestBody: { required: true, content: json(input) } }),
     responses: {
       [status]: { description: 'Berhasil', ...(output && { content: json(output) }) },
       default: { $ref: '#/components/responses/Error' },
@@ -42,7 +64,7 @@ for (const [name, route] of Object.entries(routes)) {
 client.push('} as const', '')
 const doc = {
   openapi: '3.1.0',
-  info: { title: 'BARA · Akses lokal', version: '1.0.0' },
+  info: { title: 'BARA · Akses dan menu lokal', version: '1.1.0' },
   servers: [{ url: '/api/v1' }],
   paths,
   components: {

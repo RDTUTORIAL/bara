@@ -1,10 +1,11 @@
+import { quoteTests } from './quotes.mjs'
 import assert from 'node:assert/strict'
 import { TOTP } from 'otpauth'
 import { client, letter, staff, shop, password } from './access.mjs'
 
 export const code = (secret, step = 0) => new TOTP({ secret }).generate({ timestamp: Date.now() + step * 30000 })
 
-export async function staffTests(t, base, db, config) {
+export async function staffTests(t, base, db, config, clock) {
   const owner = client(base, staff)
   const a = client(base, staff)
   const b = client(base, staff)
@@ -15,7 +16,7 @@ export async function staffTests(t, base, db, config) {
   const login = '/staff/sessions'
   const reauth = '/staff/reauthentications'
   const invite = { email: employee, role: 'KITCHEN' }
-  await t.test('staff invite, replay prevention, role boundaries and revocation', async () => {
+  await t.test('staff invite, replay prevention, role boundaries and revocation', async t => {
     const anon = await owner.begin()
     assert.equal(anon.value.actor.role, 'ANONYMOUS')
     assert.match(owner.state.cookie, /^__Host-bara-staff=/)
@@ -56,6 +57,8 @@ export async function staffTests(t, base, db, config) {
     await guest.begin()
     await guest.call('GET', '/me', undefined, 401, { cookie: b.state.cookie.replace('staff', 'shop') })
     await guest.call('POST', '/sessions', { email: employee, password }, 401)
+    await t.test('catalog, versioned staff edits, quotes, expiry and session isolation', () =>
+      quoteTests(base, db, owner, a, clock))
     const target = users + '/' + active.value.actor.id
     const role = { role: 'CASHIER', reason: 'ROLE_CHANGE' }
     const updates = await Promise.all([1, 2].map(() => owner.call('PATCH', target, role, null, version)))

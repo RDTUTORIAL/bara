@@ -1,3 +1,4 @@
+import { catalogRoutes } from './catalog-contracts.js'
 import { z } from 'zod'
 
 export const email = z.email().max(254).toLowerCase()
@@ -40,16 +41,18 @@ export const failure = z.strictObject({
 })
 
 type Route = {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   path: string
   status: number
   input?: z.ZodType
   output?: z.ZodType
-  auth?: 'CUSTOMER' | 'STAFF' | 'OWNER'
+  auth?: 'CUSTOMER' | 'STAFF' | 'ADMIN' | 'OWNER'
+  public?: boolean
   limited?: boolean
 }
 
 export const routes = {
+  ...catalogRoutes,
   session: { method: 'GET', path: '/session', status: 200, output: session },
   register: { method: 'POST', path: '/accounts', status: 202, input: credentials, output: ok, limited: true },
   verify: { method: 'POST', path: '/account-verifications', status: 200, input: confirm, output: ok, limited: true },
