@@ -47,6 +47,8 @@ export async function transition(
     },
     select: { version: true },
   })
+  // NOTIFY is delivered by PostgreSQL only when this transaction commits.
+  await tx.$queryRaw`SELECT pg_notify('bara_orders', ${orderId})::text`
   await tx.orderHistory.create({
     data: {
       orderId,

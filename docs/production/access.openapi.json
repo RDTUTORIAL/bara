@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BARA · Operasional gerai dan pembayaran sandbox",
-    "version": "1.4.0"
+    "version": "1.5.0"
   },
   "servers": [
     {
@@ -10,6 +10,108 @@
     }
   ],
   "paths": {
+    "/orders/{id}/events": {
+      "get": {
+        "operationId": "orderEvents",
+        "description": "Sesi shop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "shop": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE order.updated berisi JSON nomor dan versi. Baca ulang REST saat tersambung. heartbeat setiap 10 detik.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-order-updated": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string",
+                      "pattern": "^BR-[A-F0-9]{16}$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/staff/events": {
+      "get": {
+        "operationId": "staffEvents",
+        "description": "STAFF",
+        "parameters": [],
+        "security": [
+          {
+            "staff": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE order.updated berisi JSON nomor dan versi. Baca ulang REST saat tersambung. heartbeat setiap 10 detik.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-order-updated": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string",
+                      "pattern": "^BR-[A-F0-9]{16}$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/catalog": {
       "get": {
         "operationId": "catalog",

@@ -1,3 +1,4 @@
+import { OrderEvents } from './events.js'
 import { Operations } from './operations/controller.js'
 import { Finance } from './payments/finance.js'
 import { PaymentWorker } from './payments/worker.js'
@@ -38,7 +39,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, Accounts, Staff, Catalog, Management, Orders, Payments, Finance, Operations] })
+@Module({ controllers: [HealthController, OrderEvents, Accounts, Staff, Catalog, Management, Orders, Payments, Finance, Operations] })
 class AppModule {}
 
 export async function createApp(config: Config, now = () => new Date(), transport?: typeof fetch) {

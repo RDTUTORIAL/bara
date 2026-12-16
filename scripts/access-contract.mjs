@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import { requestKey } from '../apps/api/dist/access/order-contracts.js'
-import { routes, failure } from '../apps/api/dist/access/contracts.js'
+import { routes, failure, orderHint } from '../apps/api/dist/access/contracts.js'
 
 function json(schema) {
   const dto = z.toJSONSchema(schema, { target: 'draft-2020-12' })
@@ -80,6 +80,10 @@ for (const [name, route] of Object.entries(routes)) {
       [status]: {
         description: 'Berhasil',
         ...(output && { content: json(output) }),
+        ...((name === 'orderEvents' || name === 'staffEvents') && {
+          description: 'SSE order.updated berisi JSON nomor dan versi. Baca ulang REST saat tersambung. heartbeat setiap 10 detik.',
+          content: { 'text/event-stream': { schema: { type: 'string' }, 'x-order-updated': json(orderHint)['application/json'].schema } },
+        }),
         ...(['staffOrder', 'transition'].includes(name) && {
           headers: { ETag: { schema: { type: 'string' } } },
         }),
@@ -100,7 +104,7 @@ for (const [name, route] of Object.entries(routes)) {
 client.push('} as const', '')
 const doc = {
   openapi: '3.1.0',
-  info: { title: 'BARA · Operasional gerai dan pembayaran sandbox', version: '1.4.0' },
+  info: { title: 'BARA · Operasional gerai dan pembayaran sandbox', version: '1.5.0' },
   servers: [{ url: '/api/v1' }],
   paths,
   components: {

@@ -54,7 +54,10 @@ type Route = {
   limited?: boolean
 }
 
+export const orderHint = z.strictObject({ number: z.string().regex(/^BR-[A-F0-9]{16}$/), version: z.int().positive() })
 export const routes = {
+  orderEvents: {method:'GET',path:'/orders/:id/events',status:200},
+  staffEvents: {method:'GET',path:'/staff/events',status:200,auth:'STAFF'},
   ...catalogRoutes,
   ...orderRoutes,
   ...operationRoutes,

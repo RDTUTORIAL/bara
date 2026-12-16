@@ -1,3 +1,4 @@
+import { streamTests } from './events.mjs'
 import assert from 'node:assert/strict'
 import { client } from './access.mjs'
 import { item, key, payload, quote } from './orders.mjs'
@@ -296,4 +297,5 @@ export async function operationsTests(
     assert.equal(restored.fulfillmentStatus, 'PREPARING')
     await move(cook, restored, 'BAKE')
   })
+  await streamTests(t, { base, db, buyer, cashier, cook, make, move, start })
 }
