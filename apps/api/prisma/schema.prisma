@@ -78,13 +78,102 @@ model ProductOption {
 }
 
 model DeliveryZone {
-  code       String  @id
+  addresses  Address[]
+  code       String    @id
   name       String
   fee        Int
-  minMinutes Int     @map("min_minutes")
-  maxMinutes Int     @map("max_minutes")
-  active     Boolean @default(true)
-  version    Int     @default(1)
+  minMinutes Int       @map("min_minutes")
+  maxMinutes Int       @map("max_minutes")
+  active     Boolean   @default(true)
+  version    Int       @default(1)
 
   @@map("delivery_zones")
+}
+
+enum Role {
+  CUSTOMER
+  KITCHEN
+  CASHIER
+  ADMIN
+  OWNER
+}
+
+enum TokenKind {
+  VERIFY
+  RESET
+  INVITE
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  role         Role
+  active       Boolean        @default(true)
+  verifiedAt   DateTime?      @map("verified_at")
+  passwordHash String?        @map("password_hash")
+  secondFactor String?        @map("second_factor")
+  lastStep     Int?           @map("last_step")
+  name         String         @default("")
+  phone        String         @default("")
+  version      Int            @default(1)
+  sessions     Session[]
+  tokens       AccountToken[]
+  addresses    Address[]
+  actions      AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id                String    @id @default(uuid())
+  tokenHash         String    @unique @map("token_hash")
+  staff             Boolean
+  userId            String?   @map("user_id")
+  user              User?     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  expiresAt         DateTime  @map("expires_at")
+  revokedAt         DateTime? @map("revoked_at")
+  reauthenticatedAt DateTime? @map("reauthenticated_at")
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model AccountToken {
+  tokenHash  String    @id @map("token_hash")
+  kind       TokenKind
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+
+  @@index([userId, kind])
+  @@map("account_tokens")
+}
+
+model Address {
+  id           String       @id @default(uuid())
+  userId       String       @map("user_id")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  label        String
+  address      String
+  zone         String
+  deliveryZone DeliveryZone @relation(fields: [zone], references: [code], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  at        DateTime @default(now())
+  actorId   String?  @map("actor_id")
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action    String
+  targetId  String?  @map("target_id")
+  reason    String
+  requestId String   @map("request_id")
+
+  @@index([actorId, at])
+  @@map("audit_logs")
 }

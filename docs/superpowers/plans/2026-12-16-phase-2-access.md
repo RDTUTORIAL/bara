@@ -6,7 +6,7 @@
 
 **Tech Stack** — Node 24.11+ atau 26, Argon2id bawaan Node, OTPAuth, Zod, Vite dan Playwright.
 
-**Spec** — [Rancangan produksi](../specs/2026-12-16-bara-production-design.md), [API `1,3,4](../../production/API.md), [ERD](../../production/DATA.md), [urutan rilis](../../production/ROADMAP.md).
+**Spec** — [Rancangan produksi](../specs/2026-12-16-bara-production-design.md), [API §1,3,4](../../production/API.md), [ERD](../../production/DATA.md), [urutan rilis](../../production/ROADMAP.md).
 
 ## Global Constraints
 
@@ -26,7 +26,7 @@
 
 **Files** — `apps/api/prisma/schema.prisma`, migrasi `20261216010000_access`, `apps/api/src/{app,config,access/*}.ts`, `apps/api/test/{database.test,access}.mjs`, `infrastructure/db.mjs` dan manifes npm.
 
-**Interfaces** — `createApp(config)` menggunakan Database dan konfigurasi lokal. `GET /api/v1/session` menerbitkan `{ actor, csrfToken, expiresAt }`. Tambahkan rute pelanggan sesuai API `3, DTO ketat dan alamat per pemilik.
+**Interfaces** — `createApp(config)` menggunakan Database dan konfigurasi lokal. `GET /api/v1/session` menerbitkan `{ actor, csrfToken, expiresAt }`. Tambahkan rute pelanggan sesuai API §3, DTO ketat dan alamat per pemilik.
 
 - [ ] Uji dengan `npm run test:integration`. Sebelum implementasi `assert.equal(session.status, 200)` gagal dengan 404. Uji origin, CSRF, rotasi, pembatasan, reset, token paralel dan alamat milik orang lain.
 - [ ] Migrasikan data akses secara aditif, simpan hanya hash sesi dan token. Gunakan hash sandi asinkron, email lokal dengan fragmen tautan, konsumsi atomik dan pencabutan sesi pada reset.
@@ -36,7 +36,7 @@
 
 **Files** — `apps/api/src/access/{staff,credentials,contracts,http}.ts`, `apps/api/src/owner.ts`, `apps/api/test/staff.mjs` dan skrip npm.
 
-**Interfaces** — Gunakan sesi terpisah, kredensial, audit dan DTO dari tugas 1. Sediakan `GET /staff/session`, undangan, aktivasi, login TOTP, verifikasi ulang, logout dan `/staff/users` sesuai API `3. Pemilik pertama melalui perintah lokal sekali pakai.
+**Interfaces** — Gunakan sesi terpisah, kredensial, audit dan DTO dari tugas 1. Sediakan `GET /staff/session`, undangan, aktivasi, login TOTP, verifikasi ulang, logout dan `/staff/users` sesuai API §3. Pemilik pertama melalui perintah lokal sekali pakai.
 
 - [ ] Uji login lintas origin, faktor kedua sekali pakai, izin pemilik, versi, pencabutan dua sesi, perlindungan pemilik terakhir dan audit. Awalnya `assert.equal(login.status, 200)` belum terpenuhi.
 - [ ] Periksa izin di server setiap permintaan. Kunci perubahan staf, verifikasi ulang sebelum mutasi, batasi data audit dan simpan faktor kedua terenkripsi.
