@@ -27,6 +27,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:api
+      - run: node scripts/access-contract.mjs --check
       - run: npm run test:integration
       - run: npm run build
       - name: Test the demo checkout in Chromium
@@ -40,3 +41,4 @@ jobs:
           trap 'kill "$preview" 2>/dev/null || true' EXIT
           curl --fail --retry 10 --retry-connrefused --retry-delay 1 "$BARA_URL" -o /dev/null
           npm run test:browser
+          npm run test:access

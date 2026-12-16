@@ -7,6 +7,9 @@ infrastructure/
 .env*
 **/.env*
 apps/api/dist/
-apps/api/src/
+apps/api/src/*
+!apps/api/src/access/
+apps/api/src/access/*
+!apps/api/src/access/contracts.ts
 apps/api/prisma/
 apps/api/test/

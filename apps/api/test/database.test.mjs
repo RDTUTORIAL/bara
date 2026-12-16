@@ -113,6 +113,11 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     data: { productSlug: 'racik', sizeCm: 33, price: 100000 },
   }), /variant_size/)
 
+  if (process.env.BARA_ACCESS_BROWSER === '1') {
+    const { accessBrowser } = await import('../../../tests/access.mjs')
+    await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config))
+    return
+  }
   await buyerTests(t, base, db, config.mailDir)
   await staffTests(t, base, db, config)
   compose('stop', 'db')

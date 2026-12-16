@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Input, Operation, Output } from '../apps/api/src/access/contracts'
+import { endpoints } from './accessRoutes'
+
+export const localAccess = location.hostname === '127.0.0.1' && import.meta.env.DEV
+export const staffSite = localAccess && import.meta.env.MODE === 'staff'
+export type Session = Output<'session'>
+export type Profile = Output<'me'>
+export type Address = Output<'addAddress'>
+export type Member = Output<'invite'>
+
+export class AccessError extends Error {
+  constructor(
+    message: string,
+    readonly code = '',
+    readonly field = '',
+  ) {
+    super(message)
+  }
+}
+
+export async function request<K extends Operation>(
+  operation: K,
+  data: Input<K>,
+  session?: Session,
+  id?: string,
+  version?: number,
+): Promise<Output<K>> {
+  const [method, pattern] = endpoints[operation]
+  const url =
+    'http://127.0.0.1:' +
+    (import.meta.env.VITE_API_PORT || '3000') +
+    '/api/v1' +
+    pattern.replace(':id', encodeURIComponent(id ?? ''))
+  if (!localAccess) throw new AccessError('Akun hanya tersedia di situs lokal.')
+  const response = await fetch(url, {
+    method,
+    credentials: 'include',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+    headers: {
+      ...(data !== undefined && { 'Content-Type': 'application/json' }),
+      ...(session && method !== 'GET' && { 'X-CSRF-Token': session.csrfToken }),
+      ...(version && { 'If-Match': '"' + version + '"' }),
+    },
+    body: JSON.stringify(data),
+  })
+  const result = response.status === 204 ? undefined : await response.json()
+  if (!response.ok) throw new AccessError(result.message, result.code, result.fields?.[0]?.path)
+  return result
+}
+
+export function useAccess() {
+  const [session, setSession] = useState<Session>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const revision = useRef(0)
+  const refresh = useCallback(async () => {
+    const ticket = ++revision.current
+    try {
+      const current = await request(staffSite ? 'staffSession' : 'session', undefined)
+      if (ticket === revision.current) {
+        setSession((old) => (old?.csrfToken === current.csrfToken ? old : current))
+        setError((old) => (old === 'Koneksi terputus. Coba lagi.' ? '' : old))
+      }
+    } catch {
+      if (ticket !== revision.current) return
+      setSession(undefined)
+      setError('Koneksi terputus. Coba lagi.')
+    }
+  }, [])
+  useEffect(() => {
+    void refresh()
+    const focus = () => {
+      if (!document.hidden) void refresh()
+    }
+    window.addEventListener('focus', focus)
+    window.addEventListener('pageshow', focus)
+    const timer = window.setInterval(focus, staffSite ? 5000 : 30000)
+    return () => {
+      revision.current++
+      clearInterval(timer)
+      window.removeEventListener('focus', focus)
+      window.removeEventListener('pageshow', focus)
+    }
+  }, [refresh])
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    revision.current++
+    try {
+      await action()
+    } catch (e) {
+      if (e instanceof AccessError && ['SESSION_REQUIRED', 'FORBIDDEN'].includes(e.code)) await refresh()
+      setError(e instanceof AccessError ? e.message : 'Tidak bisa terhubung. Periksa koneksi dan coba lagi.')
+      if (e instanceof AccessError && e.field) {
+        document.querySelector<HTMLElement>('[name="' + CSS.escape(e.field) + '"]')?.focus()
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+  function replace(next: Session) {
+    revision.current++
+    setSession(next)
+  }
+  return { session, busy, error, notice, setNotice, setError, refresh, replace, run }
+}
+
+export type Access = ReturnType<typeof useAccess>
+
+// A link can open in a new tab or replace the fragment on a page already open.
+export function useLetter() {
+  const [letter, setLetter] = useState<{ kind: string; token: string }>()
+  useEffect(() => {
+    const read = () => {
+      const match = /^#(verify|reset|invite)=([^&]*)/.exec(location.hash)
+      if (!match) return
+      history.replaceState(history.state, '', location.pathname + location.search)
+      setLetter({ kind: match[1], token: match[2] })
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+  return { letter, clear: () => setLetter(undefined) }
+}

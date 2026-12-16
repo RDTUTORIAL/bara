@@ -1,3 +1,4 @@
+import { localAccess, request, type Address } from './access'
 import { useReducedMotion } from './preference'
 import { Thumbnail } from './Composition'
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
@@ -8,6 +9,7 @@ import { Icon } from './Icons'
 import { Seal } from './brand'
 import { Button, Words, out } from './motion'
 import {
+  area,
   emptyForm,
   whatsapp,
   zones,
@@ -191,7 +193,10 @@ function Summary({ items, delivery, zone }: { items: Line[]; delivery: boolean; 
 }
 
 export function Checkout() {
-  const { items, clear, delivery, setDelivery, zone } = useCart()
+  const { items, clear, delivery, setDelivery, zone, setZone } = useCart()
+  const [saved, setSaved] = useState<Address[]>([])
+  const [accountNote, setAccountNote] = useState('')
+  const useSavedProfile = localAccess && new URLSearchParams(location.search).get('akun') === '1'
   const [step, setStep] = useState(1)
   const [fields, setData] = useState(emptyForm)
   const data: Details = { ...fields, delivery }
@@ -199,6 +204,46 @@ export function Checkout() {
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!useSavedProfile) return
+    let open = true
+    let owner: string | undefined
+    const forget = () => {
+      if (!open) return
+      setSaved([])
+      setData(emptyForm)
+      setStep(1)
+      setAccountNote('Data akun tidak tersedia. Kamu tetap bisa mengisi formulir sebagai tamu.')
+    }
+    async function check() {
+      try {
+        const { actor } = await request('session', undefined)
+        if (!open) return
+        if (owner && actor.id !== owner) {
+          forget()
+          open = false
+        } else if (!owner && actor.role === 'CUSTOMER') {
+          owner = actor.id
+          const [info, list] = await Promise.all([request('me', undefined), request('addresses', undefined)])
+          if (!open) return
+          setData((old) => ({ ...old, name: old.name || info.name, phone: old.phone || info.phone }))
+          setSaved(list.items)
+        } else if (!owner) {
+          forget()
+          open = false
+        }
+      } catch {
+        forget()
+        open = false
+      }
+    }
+    void check()
+    window.addEventListener('focus', check)
+    return () => {
+      open = false
+      window.removeEventListener('focus', check)
+    }
+  }, [useSavedProfile])
   if (!items.length && !submitting)
     return (
       <div className="shop wrap empty">
@@ -287,6 +332,14 @@ export function Checkout() {
           <h2 tabIndex={-1}>{steps[step - 1]}</h2>
           {step === 1 ? (
             <div className="fields">
+              {localAccess && (
+                <div>
+                  <Link className="back" to="/akun?checkout=1">
+                    Gunakan data akun
+                  </Link>
+                  <p role="status">{accountNote || 'Tanpa akun pun kamu bisa langsung memesan.'}</p>
+                </div>
+              )}
               <label>
                 Nama lengkap
                 <input
@@ -332,6 +385,31 @@ export function Checkout() {
                   </label>
                 ))}
               </fieldset>
+              {data.delivery && saved.length > 0 && (
+                <label>
+                  Alamat tersimpan
+                  <select
+                    name="saved"
+                    value={
+                      saved.find((item) => item.address === data.address && item.zone === area(zone).code)
+                        ?.id ?? ''
+                    }
+                    onChange={(event) => {
+                      const item = saved.find((item) => item.id === event.target.value)
+                      const selected = zones.find((z) => z.code === item?.zone)
+                      if (selected) setZone(selected.name)
+                      change('address', item?.address ?? '')
+                    }}
+                  >
+                    <option value="">Isi sendiri</option>
+                    {saved.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {data.delivery && <Zone />}
               {data.delivery ? (
                 <label>

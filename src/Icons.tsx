@@ -1,4 +1,5 @@
 const paths = {
+  account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a8 6 0 0 1 16 0v1',
   cart: 'M3 8h18l-1.4 11a2 2 0 0 1-2 1.7H6.4a2 2 0 0 1-2-1.7L3 8ZM8 10V6a4 4 0 0 1 8 0v4',
   plus: 'M5 12h14M12 5v14',
   minus: 'M5 12h14',

@@ -2,7 +2,7 @@ import { useReducedMotion } from './preference'
 import { Sound, Embers } from './Atmosphere'
 import { Wordmark } from './brand'
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Routes, Route, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, MotionConfig, useMotionValueEvent, useScroll } from 'framer-motion'
 import './base.css'
@@ -13,6 +13,12 @@ import { Checkout, Confirmation, Detail, NotFound } from './Shop'
 import { Cursor, inOut, spring, ui } from './motion'
 import { Icon } from './Icons'
 import { nav } from './nav'
+
+import { localAccess, staffSite } from './access'
+import './access.css'
+
+const Account = lazy(() => import('./Account'))
+const Staff = lazy(() => import('./Staff'))
 
 function Header() {
   const { items, open, show } = useCart()
@@ -60,8 +66,18 @@ function Header() {
               {title}
             </Link>
           ))}
+          {localAccess && (
+            <Link className="access-mobile" to="/akun">
+              Akun saya
+            </Link>
+          )}
         </nav>
         <div className="header-actions">
+          {localAccess && (
+            <Link className="access-link" aria-label="Akun saya" to="/akun">
+              <Icon name="account" />
+            </Link>
+          )}
           <Sound />
           <button
             className="cart-btn"
@@ -120,6 +136,16 @@ function App() {
               <Route index element={<Home />} />
               <Route path="/menu/:slug" element={<Detail />} />
               <Route path="/racik" element={<Builder />} />
+              {localAccess && (
+                <Route
+                  path="/akun"
+                  element={
+                    <Suspense fallback={<p role="status">Membuka akun…</p>}>
+                      <Account />
+                    </Suspense>
+                  }
+                />
+              )}
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/pesanan/:id" element={<Confirmation />} />
               <Route path="*" element={<NotFound />} />
@@ -147,7 +173,13 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
     <MotionConfig reducedMotion="user">
-      <App />
+      {staffSite ? (
+        <Suspense fallback={<p role="status">Membuka sesi…</p>}>
+          <Staff />
+        </Suspense>
+      ) : (
+        <App />
+      )}
     </MotionConfig>
   </BrowserRouter>,
 )
