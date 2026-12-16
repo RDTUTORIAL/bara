@@ -180,3 +180,11 @@ Peracik memakai adonan 28 cm seharga Rp65.000. Dasar tomat atau minyak zaitun su
 Canggu adalah area awal. Perubahan di keranjang dan checkout memakai pilihan yang sama. Ringkasan menyimpan zona saat pesanan dibuat. Tautan WhatsApp menggunakan nomor contoh `6200000000000` dan hanya membuka pesan saat diketuk. Nama, nomor HP dan alamat tidak masuk ke pesan. Waktu buka dihitung dengan UTC+8. Di luar jam buka, label menghitung mundur ke pukul 16.00 WITA.
 
 Suara kayu dibuat dengan Web Audio setelah tombol suara ditekan, awalnya mati. Ketik “bara” di luar kolom isian untuk menampilkan percikan. Dengan pengurangan gerak, percikan memudar di tempat.
+
+## Fase 3 · Menu lokal dan penawaran
+
+Web lokal mempertahankan urutan foto, komposisi racikan, navigasi, animasi dan versi 2D. TanStack Query membaca katalog dan gerai saat dibuka, saat kembali ke tab dan tiap 30 detik selama aktif. React Context tetap memegang isi keranjang. Harga, opsi dan status mengikuti server. Di gerai yang dijeda, pelanggan dapat menyusun keranjang untuk melihat harga, tetapi tidak bisa mendapat penawaran. Produk yang dinonaktifkan dan bahan habis tetap ditandai. Jam pada tungku dan bagian kunjungan mengikuti WITA server.
+
+Tahap ketiga checkout lokal menampilkan waktu yang dijanjikan dan total di dekat tombol persetujuan meskipun ringkasan di ponsel tertutup. Jika harga berubah, tampilkan alasan dan total baru. Pilihan “Segera” tidak boleh mengubah janji yang sedang diperiksa. Kesalahan koneksi menawarkan percobaan ulang. Persetujuan lokal tidak membuat bukti pesanan atau menghapus keranjang. Build publik dan pratinjau mempertahankan simulasi.
+
+Pemilik dan admin memakai formulir gerai yang mengikuti layar akses. Kontrol buka dan jeda selalu terlihat di atas jadwal. Bagian yang bisa dibuka per produk dan area menjaga daftar pendek saat ditinjau di ponsel. Tidak ada aset, token visual atau pemilik animasi baru.

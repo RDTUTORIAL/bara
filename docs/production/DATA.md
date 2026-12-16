@@ -12,6 +12,12 @@ Sesi dan token sekali pakai berasal dari 32 byte acak, disimpan sebagai hash SHA
 
 Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AES-256-GCM dan terikat ke email. Langkah waktu terakhir mencegah penggunaan ulang kode. Perubahan keanggotaan staf memakai kunci transaksi bersama, pemeriksaan pemilik terakhir dan versi. Trigger database menolak perubahan, penghapusan dan pengosongan log audit. Untuk peluncuran, pisahkan hak migrasi dan layanan, tetapkan retensi dan siapkan pemulihan faktor kedua serta kunci.
 
+## Menu dan waktu yang sudah dimigrasikan
+
+[Migrasi fase 3](../../apps/api/prisma/migrations/20261216020000_catalog_quotes/migration.sql) menambah `prep_minutes` dengan nilai awal 10, `service_slots`, `daily_limits` dan `quotes`. Slot menyimpan satu jam produksi absolut. Tanggal kuota adalah hari di Bali. Saat belum ada baris, kapasitas efektif nol. Pengaturan jam dan kuota satu hari disimpan bersama dan menaikkan versi gerai. Perubahan tarif zona serta harga atau status produk punya versi masing-masing. Audit perubahan dan perubahan data memakai transaksi yang sama.
+
+`quotes.selection` menyimpan kombinasi ternormalisasi dan slot yang dijanjikan, termasuk hasil pemilihan “Segera”. `snapshot` menyimpan rincian harga, waktu janji dan versi yang diperiksa ulang. Penawaran mengacu langsung ke sesi. Kontak dan alamat checkout tidak disimpan di sana. Tenggat memiliki indeks dan diperiksa saat akses. Pembersihan otomatis dan retensi masih perlu ditetapkan sebelum staging. Penyimpanan pesanan serta reservasi pada model di bawah mengikuti fase 4.
+
 ## 1. Pelanggan, katalog dan kapasitas
 
 ```mermaid

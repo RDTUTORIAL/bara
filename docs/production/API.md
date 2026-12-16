@@ -2,15 +2,26 @@
 
 [Rencana produksi](../superpowers/specs/2026-12-16-bara-production-design.md) · [ERD](DATA.md) · [Alur transaksi](TRANSACTIONS.md) · [Peluncuran](ROADMAP.md)
 
-Bagian akses sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
+Akses, katalog, penawaran dan pengaturan gerai sudah tersedia di lingkungan lokal. Jalur lain adalah rancangan untuk fase selanjutnya. Gunakan awalan `/api/v1`, JSON UTF-8, nominal IDR bilangan bulat dan waktu ISO 8601 dengan offset. Contoh waktu memakai WITA. ID dan kontak contoh hanya untuk pengujian. ID publik selalu berupa string yang tidak boleh dipakai sebagai bukti identitas.
 
-## Implementasi fase 2
+## Implementasi lokal fase 2 dan 3
 
-[OpenAPI akses](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
+[OpenAPI akses dan menu](access.openapi.json) memuat jalur yang sudah berjalan, termasuk bentuk badan dan hasil. [Skema Zod](../../apps/api/src/access/contracts.ts) digunakan oleh NestJS, pembangkit OpenAPI dan tipe web. [Panduan lokal](../../README.md) memuat cara membuka undangan. Pada fase ini semua permintaan akun termasuk pembacaan harus berasal dari origin lokal terdaftar.
 
 - **Pelanggan.** Origin `http://127.0.0.1:5173`. Jalankan `GET /session` untuk memperoleh cookie `__Host-bara-shop` dan token CSRF. Aktor awal `GUEST`. Pendaftaran menerima email dan sandi, membalas 202. Verifikasi menerima token dan sandi pendaftaran. Login merotasi sesi menjadi `CUSTOMER`. Profil dan alamat diakses melalui `/me`. Alamat berisi `label`, `address` dan kode `zone`. Pengambilan kembali bukti tamu mengikuti implementasi pesanan fase 4.
 - **Staf.** Origin `http://127.0.0.1:5174`. Jalankan `GET /staff/session` untuk cookie `__Host-bara-staff` dan token CSRF. Aktor awal `ANONYMOUS`. `POST /staff/activations` menerima token undangan, sandi dan kode autentikator. Login, konfirmasi ulang dan logout ada di tabel bagian 3. Pemilik bisa membaca, mengundang dan memperbarui staf. Kirim nilai `version` di antara tanda kutip pada `If-Match` saat mengubah anggota. Peran valid adalah `KITCHEN`, `CASHIER`, `ADMIN` dan `OWNER`. Sesi yang dicabut ditolak pada akses berikutnya. Layar staf dan checkout dengan profil memeriksa sesi saat aktif setiap 5 detik, saat memperoleh fokus dan saat tab lain memberi tahu perubahan sesi. Hanya satu pemeriksaan berkala berjalan pada satu waktu. Permintaan yang melewati 8 detik menutup tampilan privat.
 - **Perlindungan lokal.** Batas JSON 16 KiB. Dalam satu menit per proses, maksimal 240 permintaan per IP. Operasi kredensial dan undangan dibatasi lagi per operasi, 30 per IP dan 10 per sesi serta per email jika dikirim. Kesalahan 429 menyertakan `Retry-After`. Data kontak dan token mentah tidak masuk log audit. Rujuk [panduan sesi OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) dan [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+### Katalog dan penawaran lokal
+
+- `GET /catalog`, `GET /store` dan `GET /slots` dapat dibaca tanpa sesi. Bila ada header Origin, gunakan origin toko. `/slots` menerima `mode=PICKUP` tanpa zona atau `mode=DELIVERY&zone=canggu`. Respons memakai waktu UTC ISO. UI menampilkan WITA. ID rentang adalah waktu mulai UTC lengkap, misalnya `2026-12-16T10:00:00.000Z`. Akhir rentang bersifat eksklusif. Kuota kosong menutup pilihan.
+- `POST /quotes` memerlukan sesi toko, origin dan token CSRF. Kirim 1–50 baris dengan 1–99 pizza per kombinasi. Baris yang sama digabung. Jangan sertakan kontak atau harga. `POST /quotes/{id}/confirm` memakai sesi yang sama dan badan kosong. Balasan 200 mengembalikan penawaran yang masih berlaku. ID milik sesi lain menghasilkan 404. Jika konfigurasi berubah atau 5 menit sudah lewat, minta penawaran baru dan persetujuan baru. Konfirmasi ini hanya memeriksa ulang. Fase 4 harus memeriksa lagi saat menyimpan pesanan dan menahan kuota.
+- Pemilik dan admin memakai `GET /staff/products` dan `GET /staff/store`. Untuk mengubah, kirim `If-Match` dari `version` objek terkait di antara tanda kutip. `PATCH /staff/products/{slug}` mendukung `active`, harga varian serta harga dan status opsi. `PUT /staff/zones/{code}` menyimpan `fee`, `active`, `minMinutes` dan `maxMinutes`. Pilot mempertahankan lima produk, foto, nama dan enam kode zona awal.
+- `PATCH /staff/store` menerima `paused`, `opensAtMinute` dan `closesAtMinute` pada batas jam, `prepMinutes`, serta `plan` untuk hari WITA berjalan. Satu versi melindungi jam dan kuota bersama. Hanya baris yang disertakan yang diperbarui. Rute terpisah untuk stok dan pembuatan produk pada tabel rancangan di bawah belum diterapkan. Contoh mengisi kapasitas memasak pukul 17.00 serta batas harian Margherita untuk semua ukuran dalam satu transaksi.
+
+```json
+{"plan":{"day":"2026-12-16","hours":[{"hour":17,"capacity":3}],"limits":[{"slug":"margherita","capacity":6}]}}
+```
 
 ## 1. Aturan bersama
 
@@ -54,10 +65,10 @@ Contoh respons `201` pada pukul 17.00 WITA memakai tarif demo.
 
 ```json
 {
-  "id":"quote_demo_01",
-  "expiresAt":"2026-12-16T17:05:00+08:00",
+  "id":"9dbde5aa-c7e6-49d2-888b-cebe90c1f96b",
+  "expiresAt":"2026-12-16T09:05:00.000Z",
   "items":[{"slug":"margherita","sizeCm":28,"extras":[],"qty":1,"unitPrice":85000,"lineTotal":85000}],
-  "fulfillment":{"mode":"DELIVERY","zone":"canggu","slotId":"slot_demo_18","startsAt":"2026-12-16T18:00:00+08:00","endsAt":"2026-12-16T19:00:00+08:00"},
+  "fulfillment":{"mode":"DELIVERY","zone":"canggu","slotId":"2026-12-16T10:00:00.000Z","startsAt":"2026-12-16T10:00:00.000Z","endsAt":"2026-12-16T11:00:00.000Z"},
   "subtotal":85000,"deliveryFee":15000,"total":100000,"currency":"IDR"
 }
 ```

@@ -1,10 +1,10 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Fase 2 menambahkan akun pelanggan dan staf ke API NestJS dan PostgreSQL lokal. Katalog web masih memakai data demo. Pemesanan, pembayaran dan pelacakan tetap berupa simulasi di browser.
+Situs pizza kayu bakar di Canggu. Fase 3 menghubungkan menu, harga, kuota, waktu penerimaan dan penawaran pelanggan ke API NestJS dan PostgreSQL lokal. Admin dan pemilik mengelolanya dari layar staf. Pesanan dan pembayaran sungguhan belum tersedia.
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 24.11+ pada seri 24 atau Node.js 26 dan npm. Jalankan semua perintah dari root proyek. Web dapat menjalankan demo tanpa Docker. Fitur akun memerlukan API dan PostgreSQL.
+Gunakan Node.js 24.11+ pada seri 24 atau Node.js 26 dan npm. Jalankan semua perintah dari root proyek. Pengembangan lokal di `127.0.0.1:5173` memerlukan API dan PostgreSQL di bawah. Untuk mencoba demo mandiri tanpa Docker gunakan `npm run build` lalu `npm run preview`.
 
 ```sh
 npm install
@@ -31,7 +31,7 @@ Setiap lokasi checkout memiliki nama proyek Compose sendiri. Jika menjalankan du
 | [Proses API](http://127.0.0.1:3000/health/live) | HTTP 200 selama proses melayani permintaan |
 | [Kesiapan database](http://127.0.0.1:3000/health/ready) | HTTP 200 bila API dapat membaca tabel pengaturan gerai. HTTP 503 bila koneksi atau migrasi belum siap. |
 
-Gerai dimulai dalam keadaan dijeda. Seed mengambil empat menu, racikan, varian, pilihan dan enam zona dari [data demo](src/order.ts). Mengulanginya menambahkan baris yang belum ada dan mempertahankan harga yang diubah. API akun tersedia di lokal. Katalog dan transaksi web masih mengikuti demo.
+Gerai dimulai dalam keadaan dijeda. Seed mengambil empat menu, racikan, varian, pilihan dan enam zona dari [data demo](src/order.ts). Mengulanginya menambahkan baris yang belum ada dan mempertahankan harga yang diubah. Selama API tidak dapat dihubungi, web lokal menawarkan percobaan ulang. Harga demo hanya digunakan di situs demo.
 
 | Perintah | Fungsi |
 | --- | --- |
@@ -45,9 +45,9 @@ Untuk berhenti, tekan Ctrl+C di terminal API dan web, lalu jalankan `npm run db:
 
 Lihat [peta jalan produksi](docs/production/ROADMAP.md) untuk batas setiap fase. Skema lokal menggunakan [Prisma dengan NestJS](https://docs.nestjs.com/recipes/prisma) dan [seed eksplisit](https://www.prisma.io/docs/orm/prisma-migrate/workflows/seeding). Lockfile membatasi dependensi `effect` milik `@prisma/config` karena [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw). Tinjau kembali saat memperbarui Prisma.
 
-## Mencoba fase 2
+## Akses pelanggan dan staf
 
-Jika sebelumnya memakai fase 1, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambah tabel akses. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kehilangan kunci itu membuat faktor kedua staf yang sudah ada tidak bisa dibaca. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
+Jika sebelumnya memakai fase 1 atau 2, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambahkan tabel baru dan durasi persiapan. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kehilangan kunci itu membuat faktor kedua staf yang sudah ada tidak bisa dibaca. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
 
 ### Pelanggan dan tamu
 
@@ -67,13 +67,23 @@ npm run mail:local
 
 Buka tautan undangan dan masukkan kunci penyiapan ke aplikasi autentikator TOTP. Pilih kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5174/staf).
 
-Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir, admin dan dapur dapat memeriksa sesi dan keluar. Antrean dan layar kerja lengkap dijadwalkan pada fase 6.
+Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur dapat memeriksa sesi dan keluar. Antrean dan layar kerja lengkap dijadwalkan pada fase 6.
+
+## Mencoba fase 3
+
+1. Masuk lewat [layar staf](http://127.0.0.1:5174/staf) sebagai pemilik atau admin. Untuk instalasi baru, ikuti bagian **Pemilik dan staf** di atas.
+2. Buka **Gerai dan menu → Jam dan kuota hari ini**. Pilih jam buka dan tutup, lalu isi jumlah pizza yang bisa mulai dibuat tiap jam dan batas tiap menu. Contoh uji pukul 17.01 WITA memakai kuota 3 pada jam 17 dan 18, batas 6 untuk Margherita serta 5 untuk racikan. Pilih **Simpan jadwal**, lalu **Buka layanan**. Kuota harus diisi kembali setiap hari. Tanpa kuota, gerai tidak memberi penawaran.
+3. Di [web pelanggan](http://127.0.0.1:5173/menu/margherita), tambahkan Margherita 28 cm, pilih **Checkout**, isi data uji dan pilih antar ke Canggu. Pilih **Segera** dan **Cek harga**. Pada harga awal, Rp85.000 ditambah Rp15.000 menghasilkan Rp100.000. Ambil sendiri gratis. Ketersediaan mengikuti jam server dan sisa waktu persiapan, termasuk perjalanan.
+4. Sebelum menyetujui, ubah harga 28 cm menjadi Rp90.000 di layar staf dan simpan. Saat **Setujui total** ditekan, pelanggan harus memeriksa Rp105.000 dan menyetujui lagi. Penawaran berlaku 5 menit. Konfirmasi tidak membuat pesanan, mengurangi stok atau menagih uang. Kembalikan harga dan jeda layanan setelah mencoba jika perlu.
+5. **Pizza dan racikan** juga bisa menutup satu produk atau bahan. **Area antar** mengatur tarif, durasi dan status zona. Jika data berubah di perangkat lain, pilih **Muat ulang data** lalu ulangi perubahan. Pembaruan pelanggan terjadi saat halaman aktif setiap 30 detik atau saat kembali ke tab. Server selalu memeriksa ulang sebelum menyetujui.
+
+Di luar jam layanan, `CHROMIUM_PATH=/usr/bin/chromium npm run test:access` bisa memperagakan alur otomatis pada gerai uji sementara dengan jam tetap. Sesuaikan jalur Chromium jika perlu. Pengujian tidak membuka gerai lokal dan tidak memerlukan akun nyata.
 
 ### Batas lingkungan lokal
 
 - Pakai host `127.0.0.1` dan port web 5173 serta staf 5174. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
 - `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia dan kunci penyiapan undangan. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Jika surat pelanggan tidak muncul, periksa izin folder di terminal API. Respons web tetap sama saat pengiriman gagal agar status pendaftaran tidak terungkap. Sebelum staging, ganti kotak lokal dengan pengiriman terverifikasi dan pisahkan penyiapan faktor kedua dari kanal email.
-- Lihat [kontrak akses](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
+- Lihat [kontrak akses dan katalog](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
 
 ## Pengujian
 
@@ -101,7 +111,7 @@ npm run test:revision
 npm run test:performance
 ```
 
-Variabel `CHROMIUM_PATH` dapat menunjuk ke instalasi Chromium lokal. Pengujian peramban memakai server pengembangan di port 5173 jika `BARA_URL` kosong. Gunakan `BARA_CAPTURES` untuk menyimpan hasil pemeriksaan visual di direktori tersendiri.
+Variabel `CHROMIUM_PATH` dapat menunjuk ke instalasi Chromium lokal. Tetapkan `BARA_URL` ke pratinjau untuk tes demo. Tes akses menyalakan dua web sementara sendiri. Gunakan `BARA_CAPTURES` untuk menyimpan hasil pemeriksaan visual di direktori tersendiri.
 
 ## Rekaman v2
 

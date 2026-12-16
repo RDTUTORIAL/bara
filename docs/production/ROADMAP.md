@@ -2,7 +2,7 @@
 
 [Rancangan utama](../superpowers/specs/2026-12-16-bara-production-design.md) · [Transaksi](TRANSACTIONS.md) · [ERD](DATA.md) · [Kontrak API](API.md)
 
-**Fase 2 · Akses lokal.** Lihat [cara menjalankan dan menguji](../../README.md), [rencana kerja fase 2](../superpowers/plans/2026-12-16-phase-2-access.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout web tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
+**Fase 3 · Katalog dan penawaran lokal.** Lihat [cara menjalankan dan menguji](../../README.md), [rencana kerja fase 3](../superpowers/plans/2026-12-16-phase-3-catalog.md), [rencana kerja fase 2](../superpowers/plans/2026-12-16-phase-2-access.md) dan [rencana kerja fase 1](../superpowers/plans/2026-12-16-phase-1-foundation.md). Checkout lokal berhenti pada persetujuan total. Build publik tetap simulasi. Menghubungkan akun merchant asli dan membuka penjualan memerlukan keputusan peluncuran tersendiri.
 
 ## 1. Urutan dan syarat kelulusan
 
@@ -46,6 +46,16 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 - [x] Dua instalasi bersih pada Node 24.24.0 dan 26.8.2 memverifikasi tipe, kontrak, unit, PostgreSQL, build, Chromium untuk akses dan demo, serta audit npm tanpa kerentanan terlapor. Uji mencakup token paralel, penolakan akses alamat orang lain, reset lintas perangkat, perubahan versi serentak dan dua layar staf. Pemeriksaan CI dijalankan lokal.
 
 **Batas fase 2.** Lihat [langkah mencoba akses](../../README.md). Pemilik asli dan kredensial pihak luar belum dibuat. Sebelum staging, sediakan distribusi email dan penyiapan faktor kedua yang aman, retensi data serta HTTPS. Halaman publik tetap demo. Fase 3 menghubungkan menu, harga, zona, jam, dan penawaran. Pesanan termasuk akses bukti tamu mengikuti fase 4. Midtrans sandbox mengikuti fase 5.
+
+### Fase 3 · Katalog lokal, 16 Desember 2026
+
+- [x] Empat pizza dan racikan memakai varian serta tambahan dari server. Ambil sendiri gratis. Penawaran berlaku lima menit, terikat sesi dan tidak menahan stok.
+- [x] WITA server, waktu persiapan, perjalanan, kapasitas jam mulai memasak dan kuota harian per produk. Slot yang lewat, zona asing, bahan habis dan jumlah berlebih ditolak.
+- [x] Admin dan pemilik dapat mengubah harga, status menu, bahan, area, jam, batas penjualan dan jeda. Versi mencegah perubahan serentak saling menimpa. Perubahan tercatat di audit.
+- [x] Uji PostgreSQL dan Chromium mencakup dua sesi, perubahan harga Margherita ke Canggu dari Rp100.000 menjadi Rp105.000 termasuk ongkir, persetujuan ulang, racikan ambil sendiri Rp107.000, produk habis, gangguan katalog dan pemulihan tanpa bukti palsu.
+- [x] Instalasi bersih Node 24.24.0 dan 26.8.2 lulus pemeriksaan tipe, kontrak, 8 tes web, 8 tes API, 9 tes integrasi, alur Chromium akses dan demo, serta build lokal. Audit npm pada keduanya melaporkan 0 kerentanan.
+
+**Batas fase 3.** Durasi persiapan awal 10 menit perlu dikalibrasi gerai. Jadwal berjam bulat, kapasitas dan batas menu harus diisi untuk hari berjalan. Situs lokal belum menyimpan pesanan. Fase 4 menambahkan transaksi pesanan, penahanan kuota dan bukti berizin. Midtrans sandbox mengikuti fase 5.
 
 ## 3. Uji penerimaan dari ujung ke ujung
 
