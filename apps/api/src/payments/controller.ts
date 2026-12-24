@@ -72,7 +72,7 @@ export class Payments {
         })
         return
       }
-      await tx.payment.update({ where: { reference }, data: { nextCheckAt: now } })
+      await tx.payment.update({ where: { reference }, data: { nextCheckAt: now, failures: 0 } })
     })
     return { ok: true }
   }

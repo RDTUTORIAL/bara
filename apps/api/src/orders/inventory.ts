@@ -29,7 +29,7 @@ export async function closeOrder(tx: Tx, id: string, now: Date, actor: 'SYSTEM' 
   const active = !!p.reference && p.sessionState !== 'NONE'
   const expired = actor === 'SYSTEM'
   if (active) {
-    await tx.payment.update({ where: { orderId: id }, data: { nextCheckAt: now } })
+    await tx.payment.update({ where: { orderId: id }, data: { nextCheckAt: now, failures: 0 } })
     if (expired) await incident(tx, p.reference!, '', 'DEADLINE_UNKNOWN', now)
   }
   await transition(

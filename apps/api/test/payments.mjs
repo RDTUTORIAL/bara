@@ -225,6 +225,26 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
       await tick()
       assert.equal((await read(o)).paymentStatus, 'REVIEW')
       assert.equal(await held(o), 'RELEASED')
+      // An abandoned Snap page never gets a provider transaction. Back off instead of polling forever.
+      const gaps = []
+      for (let i = 0; i < 12; i++) {
+        const { nextCheckAt } = await db.payment.findUniqueOrThrow({ where: { orderId: o.id } })
+        gaps.push((nextCheckAt - now()) / 60000)
+        await db.payment.update({ where: { orderId: o.id }, data: { nextCheckAt: now() } })
+        await tick()
+      }
+      assert.deepEqual(gaps.slice(0, 4), [2, 4, 8, 16])
+      assert.equal(gaps.at(-1), 720)
+      assert.deepEqual(
+        (await db.paymentCase.findMany({ where: { reference: o.number } })).map((c) => c.kind),
+        ['DEADLINE_UNKNOWN'],
+      )
+      // A failed read after a new notification must be retried soon, not after the old backoff.
+      const lost = record(o, { settlement_time: '2026-12-16 16:39:00' })
+      await notify(lost)
+      await tick()
+      const retry = await db.payment.findUniqueOrThrow({ where: { orderId: o.id } })
+      assert.ok(retry.nextCheckAt - now() <= 120000)
       await notify(set(record(o, { settlement_time: '2026-12-16 16:39:00' })))
       await tick()
       assert.equal((await read(o)).paymentStatus, 'REFUND_PENDING')
@@ -439,6 +459,8 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
             .result,
           'RETRY',
         )
+        const checked = await db.payment.findUniqueOrThrow({ where: { orderId: other.id } })
+        assert.ok(checked.nextCheckAt - now() <= 120000, 'an unverified second payment is retried soon')
       },
     )
     await t.test('on-time settlement takes priority over a late result from the reference', async () => {
@@ -473,6 +495,27 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
         assert.equal(result.fulfillmentStatus, 'CANCELLED')
       },
     )
+    await t.test('closing an abandoned payment finishes the receipt, late money still becomes a refund', async () => {
+      const o = await started()
+      await db.payment.update({
+        where: { orderId: o.id },
+        data: { payBy: new Date(now().getTime() - 360000) },
+      })
+      await tick()
+      assert.equal((await read(o)).paymentStatus, 'REVIEW')
+      const issue = (await owner.call('GET', cases, undefined, 200)).value.items.find(
+        (i) => i.reference === o.number,
+      )
+      const body = { decision: 'CHECKED', evidence: 'BARA-1234' }
+      await owner.call('POST', cases + '/' + issue.id + '/resolutions', body, 200, key())
+      const closed = await read(o)
+      assert.equal(closed.paymentStatus, 'EXPIRED')
+      assert.equal(closed.fulfillmentStatus, 'CANCELLED')
+      assert.equal(await held(o), 'RELEASED')
+      await notify(set(record(o, { settlement_time: '2026-12-16 17:16:00' })))
+      await tick()
+      assert.equal((await read(o)).paymentStatus, 'REFUND_PENDING')
+    })
     // Run the next shift in a fresh process scope. Persist sessions and orders,
     // keep the real per-IP limits on Snap creation in both suites.
     await app.close()

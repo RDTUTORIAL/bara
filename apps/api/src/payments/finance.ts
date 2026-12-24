@@ -332,6 +332,27 @@ export class Finance {
         where: { id },
         data: { resolvedBy: actor, resolvedAt: now, evidence: body.evidence },
       })
+      // Finish the receipt once an unpaid order has no open question left. Money
+      // found later still follows the late payment path into a refund.
+      if (
+        body.decision === 'CHECKED' &&
+        p?.status === 'REVIEW' &&
+        p.order.fulfillmentStatus === 'CANCELLED' &&
+        !p.primaryId &&
+        !(await tx.paymentCase.count({
+          where: {
+            reference: issue.reference,
+            OR: [
+              { resolvedAt: null },
+              { kind: { notIn: ['DEADLINE_UNKNOWN', 'SESSION_UNKNOWN', 'STATUS_UNAVAILABLE'] } },
+            ],
+          },
+        })) &&
+        !(await tx.paymentAttempt.count({
+          where: { orderId: p.orderId, status: { notIn: ['expire', 'cancel', 'deny', 'failure'] } },
+        }))
+      )
+        await transition(tx, p.orderId, now, 'PAYMENT_EXPIRED', 'EXPIRED', 'CANCELLED', undefined, actor)
       await audit(tx, req.requestId, 'PAYMENT_RESOLVED', actor, id, body.decision)
       return { ok: true }
     })

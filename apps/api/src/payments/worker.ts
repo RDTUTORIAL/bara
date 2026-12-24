@@ -157,8 +157,9 @@ export class PaymentWorker {
       if (latest.status === 'CANCELLED' || latest.payBy <= now) {
         for (const r of seen.values()) if (r.transaction_status === 'pending') close.push(r.transaction_id)
       }
-      const failures = failed || (missing && !seen.size) ? current.failures + 1 : 0
-      if (failures === 5 && (failed || current.status !== 'PENDING'))
+      const failures = failed || retry || (missing && !seen.size) ? current.failures + 1 : 0
+      // A 404 with no known transaction is an unused Snap page, not a lost payment.
+      if (failures === 5 && (failed || retry || (p.attempts.length && current.status !== 'PENDING')))
         await incident(tx, reference, '', 'STATUS_UNAVAILABLE', now)
       const pending = latest.status === 'PENDING'
       const unconfirmed = await tx.refund.findMany({
@@ -167,12 +168,18 @@ export class PaymentWorker {
       for (const r of unconfirmed)
         if (r.sentAt && now.getTime() - r.sentAt.getTime() > 10 * minute)
           await incident(tx, reference, r.attemptId, 'REFUND_UNKNOWN', now)
+      // Owner decisions need a check from the last minute, so keep open disputes fresh.
+      // With no transaction to verify, back off. A notification resets the schedule.
+      const disputed =
+        latest.status === 'REVIEW' &&
+        seen.size + mismatches.length > 0 &&
+        (await tx.paymentCase.count({ where: { reference, resolvedAt: null } })) > 0
       const delay =
-        pending || close.length || unconfirmed.length || latest.status === 'REVIEW'
+        pending || close.length || unconfirmed.length || disputed
           ? minute
           : failures
             ? Math.min(2 ** Math.min(failures, 10), 720) * minute
-            : latest.status === 'REFUND_PENDING' || latest.status === 'CANCELLED'
+            : latest.status === 'REFUND_PENDING'
               ? minute * 5
               : minute * 1440
       const nextCheckAt = queued
