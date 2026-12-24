@@ -167,8 +167,17 @@ try {
   await page.locator('[name=code]').fill(new TOTP({ secret: invite.secret }).generate())
   await page.getByRole('button', { name: 'Aktifkan', exact: true }).click()
   await page.getByText('Terhubung langsung').waitFor()
+  // Observe a real frame on the application's own stream, beyond the opening headers.
+  const network = await context.newCDPSession(page)
+  await network.send('Network.enable')
+  let heartbeat = false
+  network.on('Network.eventSourceMessageReceived', ({ eventName, data }) => {
+    if (eventName === 'heartbeat' && data === '{}') heartbeat = true
+  })
   await page.reload()
   await page.getByText('Terhubung langsung').waitFor()
+  for (let i = 0; i < 16 && !heartbeat; i++) await delay(1000)
+  assert.ok(heartbeat, 'Chromium must receive an SSE heartbeat through Caddy')
   const cookies = await context.cookies(url)
   for (const site of ['shop', 'staff']) {
     const cookie = cookies.find((c) => c.name === '__Host-bara-' + site)
@@ -176,7 +185,7 @@ try {
   }
   assert.equal((await context.cookies([shop, staff])).length, 0)
   assert.deepEqual(errors, [])
-  console.log('HTTPS staging OK — shop, staff, API, cookie, CORS, SSE dan muat ulang.')
+  console.log('HTTPS staging OK — shop, staff, API, cookie, CORS, heartbeat SSE dan muat ulang.')
 } finally {
   await browser?.close()
   try {

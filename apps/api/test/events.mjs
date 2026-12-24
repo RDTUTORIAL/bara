@@ -74,7 +74,21 @@ export async function streamTests(t, { base, db, buyer, cashier, cook, make, mov
       assert.deepEqual(await watch(), { number: o.number, version: 2 })
       assert.equal(await reader(), null)
       assert.deepEqual(await cash(), { number: o.number, version: 2 })
-      await cashier.call('DELETE', '/staff/sessions/current', undefined, 204)
+      // Hold both staff reads in flight while the cashier loses access.
+      await db.$transaction(async (tx) => {
+        await tx.$executeRaw`LOCK TABLE orders IN ACCESS EXCLUSIVE MODE`
+        await db.$queryRaw`SELECT pg_notify('bara_orders', ${paid.id})::text`
+        const deadline = Date.now() + 1500
+        for (;;) {
+          const [locks] = await tx.$queryRaw`SELECT count(*)::int AS waiting FROM pg_locks
+            WHERE relation='orders'::regclass AND mode='AccessShareLock' AND NOT granted`
+          if (locks.waiting >= 2) break
+          assert.ok(Date.now() < deadline, 'both staff streams must be blocked on their order read')
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+        await cashier.call('DELETE', '/staff/sessions/current', undefined, 204)
+      })
+      assert.deepEqual(await kitchen(), hint)
       await move(cook, accepted, 'PREPARE')
       assert.equal(await cash(), null)
       assert.equal((await kitchen()).version, accepted.version + 1)

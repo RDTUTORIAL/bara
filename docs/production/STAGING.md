@@ -45,7 +45,7 @@ Caddy otomatis mengurus sertifikat HTTPS publik dan pengalihan HTTP untuk host A
 
 ## Uji HTTPS lokal
 
-Jalankan `npm run test:staging` dari root dengan Docker Compose yang mendukung `!override`, curl dan Chromium Playwright. Gunakan `CHROMIUM_PATH` jika perlu. Skrip membangun dua situs, menjalankan migrasi dan seed di PostgreSQL terpisah, serta menguji API dan undangan simulasi. Caddy menggantikan host statis untuk pengujian dan hanya membuka port HTTPS acak di loopback. Curl memeriksa sertifikat API dengan CA lokal. Hanya konteks Chromium sementara yang mengabaikan galat CA. Tidak ada perubahan pada DNS atau sertifikat sistem.
+Jalankan `npm run test:staging` dari root dengan Docker Compose yang mendukung `!override`, curl dan Chromium Playwright. Gunakan `CHROMIUM_PATH` jika perlu. Skrip membangun dua situs, menjalankan migrasi dan seed di PostgreSQL terpisah, serta menguji API, undangan simulasi dan penerimaan heartbeat SSE di Chromium setelah muat ulang. Caddy menggantikan host statis untuk pengujian dan hanya membuka port HTTPS acak di loopback. Curl memeriksa sertifikat API dengan CA lokal. Hanya konteks Chromium sementara yang mengabaikan galat CA. Tidak ada perubahan pada DNS atau sertifikat sistem.
 
 Periksa `shop.stage.bara.test`, `staff.stage.bara.test` dan `api.stage.bara.test` melalui tes ini. Nama tersebut hanya berlaku di dalam tes. Skrip menghapus proyek Docker sementara sesudah pengujian. Tes lokal tidak menguji DNS publik, konfigurasi Vercel yang terpasang, penerbitan sertifikat publik atau callback Midtrans. Untuk uji pembayaran ikuti [panduan sandbox](../../README.md#fase-5--midtrans-sandbox) dengan alamat API staging.
 

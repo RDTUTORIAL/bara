@@ -75,6 +75,21 @@ export async function operationsBrowser({ oven, buyer, page, config, settle, nex
   for (const action of ['Mulai siapkan', 'Mulai panggang', 'Selesai kemas'])
     await kitchen.getByRole('button', { name: action, exact: true }).press('Enter')
   await view.locator('article').getByText('Sudah dikemas', { exact: true }).waitFor({ timeout: 4000 })
+  // Simulate a failed session check even if the normal 30 s tick has not fired.
+  await buyer.evaluate(() => {
+    const original = window.fetch
+    window.fetch = (url, init) =>
+      String(url).endsWith('/session') ? Promise.reject(new TypeError('offline')) : original(url, init)
+    window.restoreSession = () => {
+      window.fetch = original
+    }
+    const channel = new BroadcastChannel('bara-access')
+    channel.postMessage('refresh')
+    channel.close()
+  })
+  await buyer.getByText('Koneksi terputus. Coba lagi.', { exact: true }).waitFor({ timeout: 3000 })
+  await buyer.getByRole('button', { name: 'Coba lagi', exact: true }).waitFor({ timeout: 3000 })
+  await buyer.evaluate(() => window.restoreSession())
   await buyer.context().setOffline(false)
   await buyer.getByRole('heading', { name: 'Sudah dikemas' }).waitFor({ timeout: 4000 })
   await buyer.getByText('Terhubung langsung').waitFor()

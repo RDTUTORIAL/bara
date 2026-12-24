@@ -22,7 +22,6 @@ import {
   denied,
   fail,
   missing,
-  sessionView,
   type AccessRequest,
 } from './access/http.js'
 import { visible } from './orders/receipt.js'
@@ -129,26 +128,10 @@ export class OrderEvents implements OnModuleDestroy {
     }
     const send = async (id?: string) => {
       if (closed) return
-      const current = await this.db.session.findFirst({
-        where: {
-          id: session.id,
-          userId: session.userId,
-          staff: session.staff,
-          revokedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-        select: sessionView,
-      })
-      if (
-        !current ||
-        current.user?.role !== session.user?.role ||
-        (current.user && (!current.user.active || !current.user.verifiedAt))
-      )
-        return close()
       let data = 'event: heartbeat\ndata: {}\n\n'
       if (id || orderId) {
         const row = await this.db.order.findFirst({
-          where: { id: id ?? orderId, ...(orderId ? visible(current) : {}) },
+          where: { id: id ?? orderId, ...(orderId ? visible(session) : {}) },
           select: {
             number: true,
             version: true,
@@ -158,17 +141,31 @@ export class OrderEvents implements OnModuleDestroy {
           },
         })
         if (!row) return orderId ? close() : undefined
-        if (current.user?.role === 'KITCHEN') {
+        if (session.user?.role === 'KITCHEN') {
           if (!row.ticket) return
           if (row.ticket.closedAt && ['COMPLETED', 'CANCELLED'].includes(row.history[0]?.previous ?? ''))
             return
-        } else if (current.staff && row.fulfillmentStatus === 'AWAITING_PAYMENT') return
+        } else if (session.staff && row.fulfillmentStatus === 'AWAITING_PAYMENT') return
         if (id) {
           const hint = orderHint.parse({ number: row.number, version: row.version })
           data = 'event: order.updated\ndata: ' + JSON.stringify(hint) + '\n\n'
         }
       }
-      if (!closed && !res.write(data)) close()
+      // Check membership after the order read, which can block behind another transaction.
+      // Use one predicate and do not yield again before writing the authorized frame.
+      const current = await this.db.session.findFirst({
+        where: {
+          id: session.id,
+          userId: session.userId,
+          staff: session.staff,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          ...(session.user && { user: { role: session.user.role, active: true, verifiedAt: { not: null } } }),
+          ...(orderId && !session.userId && { grants: { some: { orderId } } }),
+        },
+        select: { id: true },
+      })
+      if (!current || (!closed && !res.write(data))) close()
     }
     const enqueue = (id?: string) => {
       if (pending >= 32) return close()

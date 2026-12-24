@@ -141,7 +141,7 @@ function problem(error: unknown) {
 
 export default function Orders() {
   const { id } = useParams()
-  const { session, error } = useAccess()
+  const { session, error, refresh } = useAccess()
   const [token, setToken] = useState(takeGuestLink)
   useEffect(() => {
     function read() {
@@ -165,7 +165,14 @@ export default function Orders() {
         </Link>
       )}
       {!session ? (
-        <p role="status">{error || 'Memeriksa sesi…'}</p>
+        <>
+          <p role="status">{error || 'Memeriksa sesi…'}</p>
+          {error && (
+            <button className="back" onClick={() => void refresh()}>
+              Coba lagi
+            </button>
+          )}
+        </>
       ) : (
         <div key={session.csrfToken}>
           {id ? (

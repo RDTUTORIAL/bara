@@ -77,7 +77,7 @@ export function accessHttp(app: INestApplication, config: Config) {
   })
 }
 
-export const sessionView = {
+const sessionView = {
   id: true, staff: true, expiresAt: true, userId: true, reauthenticatedAt: true,
   user: { select: { role: true, active: true, verifiedAt: true } },
 } as const

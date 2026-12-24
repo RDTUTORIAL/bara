@@ -31,6 +31,11 @@ const changes =
 export function watchSession(check: () => Promise<void>, interval = 5000) {
   let pending = false
   let stopped = false
+  let reconnect = false
+  function online() {
+    if (pending) reconnect = true
+    else void tick()
+  }
   async function tick() {
     if (pending || stopped || document.hidden) return
     pending = true
@@ -38,12 +43,16 @@ export function watchSession(check: () => Promise<void>, interval = 5000) {
       await check()
     } finally {
       pending = false
+      if (reconnect) {
+        reconnect = false
+        void tick()
+      }
     }
   }
   void tick()
   const timer = window.setInterval(tick, interval)
   changes?.addEventListener('message', tick)
-  window.addEventListener('online', tick)
+  window.addEventListener('online', online)
   window.addEventListener('focus', tick)
   window.addEventListener('pageshow', tick)
   document.addEventListener('visibilitychange', tick)
@@ -51,7 +60,7 @@ export function watchSession(check: () => Promise<void>, interval = 5000) {
     stopped = true
     clearInterval(timer)
     changes?.removeEventListener('message', tick)
-    window.removeEventListener('online', tick)
+    window.removeEventListener('online', online)
     window.removeEventListener('focus', tick)
     window.removeEventListener('pageshow', tick)
     document.removeEventListener('visibilitychange', tick)
