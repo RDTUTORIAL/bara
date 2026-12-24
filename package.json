@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": ["apps/api"],
   "overrides": {
-    "@prisma/config@7.10.1": { "effect": "3.22.6" }
+    "@prisma/config@7.10.1": { "effect": "3.22.6" },
+    "prisma@7.10.1": { "mysql2": "3.25.0" }
   },
   "scripts": {
     "build:staging:shop": "tsc --noEmit && vite build --mode staging-shop",
