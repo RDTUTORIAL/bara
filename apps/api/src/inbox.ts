@@ -15,9 +15,6 @@ if (mode === 'test' || !process.stdout.isTTY) {
   )
   if (!letters.length) console.log('Belum ada surat.')
   for (const letter of letters.sort((a, b) => a.created - b.created).slice(-10)) {
-    const factorOnly = mode === 'staging' && process.argv[2] === '--factor'
-    if (!factorOnly) console.log(new Date(letter.created).toLocaleString('id-ID'), letter.email, letter.url)
-    if (letter.secret && (mode === 'development' || factorOnly))
-      console.log(letter.email, 'Kunci penyiapan autentikator TOTP', letter.secret)
+    console.log(new Date(letter.created).toLocaleString('id-ID'), letter.email, letter.url)
   }
 }

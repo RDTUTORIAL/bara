@@ -33,16 +33,19 @@ export function createFactor(key: Buffer, email: string) {
   const cipher = createCipheriv('aes-256-gcm', key, nonce)
   cipher.setAAD(Buffer.from(email))
   const ciphertext = Buffer.concat([cipher.update(secret), cipher.final()])
-  const encrypted = Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString('base64url')
-  return { secret, encrypted }
+  return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString('base64url')
 }
 
-export function verifyFactor(key: Buffer, email: string, encrypted: string, code: string) {
+export function factorSecret(key: Buffer, email: string, encrypted: string) {
   const data = Buffer.from(encrypted, 'base64url')
   const cipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12))
   cipher.setAAD(Buffer.from(email))
   cipher.setAuthTag(data.subarray(12, 28))
-  const secret = Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString()
+  return Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString()
+}
+
+export function verifyFactor(key: Buffer, email: string, encrypted: string, code: string) {
+  const secret = factorSecret(key, email, encrypted)
   const timestamp = Date.now()
   const delta = new TOTP({ secret }).validate({ token: code, timestamp, window: 1 })
   return delta === null ? null : Math.floor(timestamp / 30000) + delta

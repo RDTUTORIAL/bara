@@ -19,7 +19,7 @@ try {
     page.on('console', (m) => {
       if (['warning', 'error'].includes(m.type())) consoleEvents.push(m.text())
     })
-    await page.goto(process.env.BARA_URL || 'http://127.0.0.1:5173')
+    await page.goto(process.env.BARA_URL || 'http://127.0.0.1:5183')
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(1400)
     const metrics = await page.evaluate(async () => {

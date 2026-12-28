@@ -5,7 +5,7 @@ import { Database } from '../database.js'
 import type { Prisma, User } from '../generated/prisma/client.js'
 import { consume, lockUser } from './accounts.js'
 import type { Input } from './contracts.js'
-import { createFactor, hashPassword, matches, verifyFactor } from './credentials.js'
+import { createFactor, digest, factorSecret, hashPassword, matches, verifyFactor } from './credentials.js'
 import {
   AccessBoundary, AccessErrors, type AccessRequest, attach, audit, badLogin, badToken,
   CONFIG, describe, Endpoint, fail, isStaff, logout, missing, newSession, revoke, unauthorized,
@@ -41,7 +41,7 @@ export async function membership(tx: Tx, req?: AccessRequest, allowAdmin = false
 
 async function invite(db: Database, config: Config, data: Input<'invite'>, req?: AccessRequest) {
   const { email, role } = data
-  const { secret, encrypted } = createFactor(config.factorKey, email)
+  const encrypted = createFactor(config.factorKey, email)
   const result = await db.$transaction(async tx => {
     await membership(tx, req)
     if (!req && await tx.user.count({ where: { role: 'OWNER', OR: [{ verifiedAt: { not: null } }, { email: { not: email } }] } })) {
@@ -60,7 +60,11 @@ async function invite(db: Database, config: Config, data: Input<'invite'>, req?:
     await audit(tx, req?.requestId ?? randomUUID(), req ? 'INVITED' : 'FIRST_OWNER', req?.current.userId ?? undefined, user.id, role)
     return { token, user: member(user) }
   })
-  await deliver(config, email, 'invite', result.token, secret)
+  try {
+    await deliver(config, email, 'invite', result.token)
+  } catch {
+    fail(502, 'MAIL_FAILED', 'Undangan tersimpan, tetapi emailnya gagal terkirim. Buat undangan yang sama sekali lagi.')
+  }
   return result.user
 }
 
@@ -84,6 +88,21 @@ export class Staff {
   @Endpoint('staffSession')
   session(@Req() req: AccessRequest) {
     return describe(req.current, req.raw)
+  }
+
+  // The invitation proves the mailbox. Its factor is shown only here, never sent by email.
+  @Endpoint('enroll')
+  async enroll(@Body() { token }: Input<'enroll'>) {
+    const invitation = await this.db.accountToken.findFirst({
+      where: {
+        tokenHash: digest(token), kind: 'INVITE', consumedAt: null, expiresAt: { gt: new Date() },
+        user: { active: true, verifiedAt: null },
+      },
+      include: { user: true },
+    })
+    if (!invitation?.user.secondFactor) return badToken()
+    const { email, secondFactor } = invitation.user
+    return { email, secret: factorSecret(this.config.factorKey, email, secondFactor) }
   }
 
   @Endpoint('activate')

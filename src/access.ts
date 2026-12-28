@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Input, Operation, Output } from '../apps/api/src/access/contracts'
 import { endpoints } from './accessRoutes'
 
@@ -7,6 +7,10 @@ const staff = import.meta.env.MODE === 'staging-staff'
 export const wrongHost = !!domain && location.origin !== 'https://' + (staff ? 'staff.' : 'shop.') + domain
 export const localAccess = domain ? !wrongHost : location.hostname === '127.0.0.1' && import.meta.env.DEV
 export const staffSite = localAccess && (staff || import.meta.env.MODE === 'staff')
+export const shopHome = domain ? 'https://shop.' + domain + '/' : 'http://127.0.0.1:5183/'
+export const mailNotice = domain
+  ? 'Cek email dan folder spam. Jika email memenuhi syarat, tautan sudah dikirim.'
+  : 'Cek kotak surat lokal dengan npm run mail:local. Jika email memenuhi syarat, tautannya ada di sana.'
 export const apiBase = domain
   ? 'https://api.' + domain + '/api/v1'
   : 'http://127.0.0.1:' + (import.meta.env.VITE_API_PORT || '3000') + '/api/v1'
@@ -67,6 +71,38 @@ export function watchSession(check: () => Promise<void>, interval = 5000) {
   }
 }
 
+// Only a hint for the header label. The server decides access on every request.
+const signedKey = 'bara-signed-in'
+const signedListeners = new Set<() => void>()
+function remember(signed: boolean) {
+  try {
+    if (signed) localStorage.setItem(signedKey, '1')
+    else localStorage.removeItem(signedKey)
+  } catch {
+    // Private storage can be blocked. The header then keeps showing "Masuk".
+  }
+  signedListeners.forEach((update) => update())
+}
+export function useSignedIn() {
+  return useSyncExternalStore(
+    (update) => {
+      signedListeners.add(update)
+      window.addEventListener('storage', update)
+      return () => {
+        signedListeners.delete(update)
+        window.removeEventListener('storage', update)
+      }
+    },
+    () => {
+      try {
+        return localAccess && localStorage.getItem(signedKey) === '1'
+      } catch {
+        return false
+      }
+    },
+  )
+}
+
 export type Session = Output<'session'>
 export type Profile = Output<'me'>
 export type Address = Output<'addAddress'>
@@ -123,6 +159,7 @@ export async function request<K extends Operation>(
   ) {
     changes?.postMessage('refresh')
   }
+  if (operation === 'session' || operation === 'login') remember(result.actor.role === 'CUSTOMER')
   return result
 }
 

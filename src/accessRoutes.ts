@@ -46,6 +46,7 @@ export const endpoints = {
   editAddress: ['PATCH', '/me/addresses/:id'],
   removeAddress: ['DELETE', '/me/addresses/:id'],
   staffSession: ['GET', '/staff/session'],
+  enroll: ['POST', '/staff/enrollments'],
   activate: ['POST', '/staff/activations'],
   staffLogin: ['POST', '/staff/sessions'],
   reauth: ['POST', '/staff/reauthentications'],

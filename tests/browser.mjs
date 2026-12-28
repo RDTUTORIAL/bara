@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-const url = process.env.BARA_URL || 'http://127.0.0.1:5173'
+const url = process.env.BARA_URL || 'http://127.0.0.1:5183'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 const errors = []
 async function open(options = {}) {

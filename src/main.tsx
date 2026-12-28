@@ -15,7 +15,7 @@ import { Cursor, inOut, spring, ui } from './motion'
 import { Icon } from './Icons'
 import { nav } from './nav'
 
-import { localAccess, staffSite, wrongHost } from './access'
+import { localAccess, useSignedIn, staffSite, wrongHost } from './access'
 import './access.css'
 
 const Orders = lazy(() => import('./Orders'))
@@ -38,6 +38,7 @@ function Header() {
   const count = items.reduce((n, l) => n + l.qty, 0)
   const [scrolled, setScrolled] = useState(scrollY > 80)
   const [menu, setMenu] = useState(false)
+  const account = useSignedIn() ? 'Akun saya' : 'Masuk'
   const toggle = useRef<HTMLButtonElement>(null)
   const { scrollY: position } = useScroll()
   useMotionValueEvent(position, 'change', (v) => setScrolled(v > 80))
@@ -81,14 +82,15 @@ function Header() {
           ))}
           {localAccess && (
             <Link className="access-mobile" to="/akun">
-              Akun saya
+              {account}
             </Link>
           )}
         </nav>
         <div className="header-actions">
           {localAccess && (
-            <Link className="access-link" aria-label="Akun saya" to="/akun">
-              <Icon name="account" />
+            <Link className="access-link" to="/akun">
+              <Icon name="account" size={20} />
+              <span>{account}</span>
             </Link>
           )}
           <Sound />

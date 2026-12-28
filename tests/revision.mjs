@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-const base = process.env.BARA_URL || 'http://127.0.0.1:5173'
+const base = process.env.BARA_URL || 'http://127.0.0.1:5183'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 const folder = process.env.BARA_CAPTURES || '/tmp/bara-v2/proofs'
 await mkdir(folder, { recursive: true })

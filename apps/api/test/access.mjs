@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 
-export const shop = 'http://127.0.0.1:5173'
-export const staff = 'http://127.0.0.1:5174'
+export const shop = 'http://127.0.0.1:5183'
+export const staff = 'http://127.0.0.1:5184'
 export const password = 'panas dari oven hari ini'
 
 export function client(base, origin = shop) {

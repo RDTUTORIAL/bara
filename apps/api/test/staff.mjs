@@ -7,6 +7,12 @@ import { client, letter, staff, shop, password } from './access.mjs'
 
 export const code = (secret, step = 0) => new TOTP({ secret }).generate({ timestamp: Date.now() + step * 30000 })
 
+export async function seed(db, config, email) {
+  const { factorSecret } = await import('../dist/access/credentials.js')
+  const { secondFactor } = await db.user.findUniqueOrThrow({ where: { email } })
+  return factorSecret(config.factorKey, email, secondFactor)
+}
+
 export async function staffTests(t, base, db, config, clock) {
   const owner = client(base, staff)
   const a = client(base, staff)
@@ -28,11 +34,17 @@ export async function staffTests(t, base, db, config, clock) {
     await firstOwner(db, config, email)
     await assert.rejects(firstOwner(db, config, 'duplicate@example.org'))
     const letter1 = letter(config.mailDir, email, 'invite')
+    assert.equal(letter1.secret, undefined, 'the factor must not travel with the invitation')
+    const enroll = '/staff/enrollments'
+    await owner.call('POST', enroll, { token: 'a'.repeat(43) }, 400)
+    letter1.secret = (await owner.call('POST', enroll, { token: letter1.token }, 200)).value.secret
+    assert.equal(letter1.secret, await seed(db, config, email))
     const payload = { password, token: letter1.token, code: code(letter1.secret, -1) }
     const { value } = await owner.call('POST', activate, payload, 200)
     assert.equal(value.actor.role, 'OWNER')
     await assert.rejects(firstOwner(db, config, email))
     await owner.call('POST', activate, payload, 400)
+    await owner.call('POST', enroll, { token: letter1.token }, 400)
     const self = users + '/' + value.actor.id
     await owner.call('POST', users, invite, 403)
     await owner.call('POST', reauth, { password, code: payload.code }, 401)
@@ -43,6 +55,7 @@ export async function staffTests(t, base, db, config, clock) {
     await owner.call('PATCH', self, change, 409, version)
     await owner.call('POST', users, invite, 201)
     const letter2 = letter(config.mailDir, employee, 'invite')
+    letter2.secret = await seed(db, config, employee)
     await a.begin()
     await b.begin()
     const prev = code(letter2.secret, -1)
@@ -67,6 +80,7 @@ export async function staffTests(t, base, db, config, clock) {
     const counter = 'counter@example.org'
     await owner.call('POST', users, { email: counter, role: 'CASHIER' }, 201)
     const letter3 = letter(config.mailDir, counter, 'invite')
+    letter3.secret = await seed(db, config, counter)
     await cashier.call('POST', activate, { token: letter3.token, password, code: code(letter3.secret) }, 200)
     await paymentTests(t,db,config,clock,clock.now,owner,b,cashier)
     const target = users + '/' + active.value.actor.id

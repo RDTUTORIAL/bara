@@ -144,7 +144,7 @@ try {
   assert.doesNotMatch(denied, /access-control-allow-origin/i)
 
   compose('exec', '-T', 'api', 'node', 'apps/api/dist/owner.js', 'owner@example.org')
-  // Only this ephemeral project's single synthetic invitation. Never log the token or TOTP seed.
+  // Only this ephemeral project's single synthetic invitation. Never log the token.
   const invite = JSON.parse(
     compose(
       'exec',
@@ -164,7 +164,7 @@ try {
   assert.equal(new URL(invite.url).origin, staff)
   await page.goto(invite.url)
   await page.locator('[name=password]').fill(secret())
-  await page.locator('[name=code]').fill(new TOTP({ secret: invite.secret }).generate())
+  await page.locator('[name=code]').fill(new TOTP({ secret: await page.locator('.enrollment code').innerText() }).generate())
   await page.getByRole('button', { name: 'Aktifkan', exact: true }).click()
   await page.getByText('Terhubung langsung').waitFor()
   // Observe a real frame on the application's own stream, beyond the opening headers.

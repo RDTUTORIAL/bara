@@ -1,6 +1,6 @@
 # Staging BARA di satu VPS
 
-Latihan ini hanya untuk identitas fiktif. Sebelum membuka akses eksternal, siapkan pengiriman surat terverifikasi, kanal faktor kedua terpisah dan retensi data. Gunakan VPS khusus staging dengan Docker Compose v2 atau lebih baru. Pakai data simulasi saja. Jangan hubungkan database, kredensial, atau layanan surat produksi. Jalankan perintah dari root repositori dalam shell bersih. Variabel shell dapat menimpa berkas env.
+Latihan ini hanya untuk identitas fiktif. Sebelum membuka akses eksternal, siapkan pengiriman surat terverifikasi dan retensi data. Gunakan VPS khusus staging dengan Docker Compose v2 atau lebih baru. Pakai data simulasi saja. Jangan hubungkan database, kredensial, atau layanan surat produksi. Jalankan perintah dari root repositori dalam shell bersih. Variabel shell dapat menimpa berkas env.
 
 ## Domain dan web
 
@@ -15,6 +15,8 @@ Ganti `stage.example.org` dengan domain staging yang dikuasai. Gunakan nama doma
 Salin `infrastructure/staging/env.example` sekali ke `/etc/bara/staging.env` di luar repositori. Batasi direktori ke mode 0700 dan berkas ke 0600 milik operator. Isi dengan pengelola rahasia. Buat nilai acak terpisah untuk sandi database dan kunci faktor, masing-masing 32 byte dalam 64 digit heksadesimal huruf kecil. Simpan kunci faktor agar tetap sama saat mengganti container. Jangan mencetak konfigurasi lengkap ke log.
 
 Biarkan `PAYMENTS_MODE=disabled` untuk pengujian biasa. Untuk simulasi Midtrans gunakan `sandbox` dan isi ketiga variabel MIDTRANS dengan kredensial sandbox khusus staging. Jangan masukkan rahasia ke Vercel, argumen build, atau variabel VITE.
+
+Untuk surat sungguhan isi `BARA_SMTP_URL` dengan `smtps://pengguna:sandi@host:465` atau `smtp://pengguna:sandi@host:587` dan `BARA_MAIL_FROM` dengan alamat pengirim pada domain yang sudah diverifikasi di penyedia. Karakter khusus pada pengguna atau sandi harus dikodekan sebagai URL. Port 587 mewajibkan STARTTLS. API menolak menyala bila isinya tidak lengkap. Pasang SPF, DKIM dan DMARC sesuai petunjuk penyedia. Bila `BARA_SMTP_URL` kosong, surat masuk ke volume `inbox`. Kegagalan kirim surat pelanggan hanya tercatat di log tanpa alamat, dan pelanggan bisa meminta ulang.
 
 ## Urutan manual
 
@@ -35,7 +37,7 @@ stage_compose ps
 
 PostgreSQL 17 menjalankan `infrastructure/init.sql` hanya pada volume kosong. Skrip membuat pengguna aplikasi `bara` untuk `bara_staging` di `db:5432`. Mengubah sandi di berkas env saja tidak mengubah sandi pada volume lama. Jalankan seed saat menyiapkan katalog simulasi. Lewati langkah seed pada pembaruan biasa agar katalog tidak tertimpa.
 
-Volume `inbox` menyimpan surat uji privat di `/home/node/.local/state/bara` dalam container API. Hanya operator berwenang yang boleh membacanya. Jangan pasang volume ini di Caddy atau menyalin isi surat ke log. Untuk pemilik simulasi pertama, jalankan `stage_compose exec api node apps/api/dist/owner.js owner@example.org`. Buka undangan dalam terminal privat memakai `stage_compose exec api node apps/api/dist/inbox.js`. Kunci autentikator hanya ditampilkan lewat perintah terpisah dengan tambahan `--factor`. Kedua nilai masih disimpan dalam surat yang sama. Jangan gunakan akun asli.
+Tanpa SMTP, volume `inbox` menyimpan surat uji privat di `/home/node/.local/state/bara` dalam container API. Hanya operator berwenang yang boleh membacanya. Jangan pasang volume ini di Caddy atau menyalin isi surat ke log. Untuk pemilik simulasi pertama, jalankan `stage_compose exec api node apps/api/dist/owner.js owner@example.org`. Buka undangan dalam terminal privat memakai `stage_compose exec api node apps/api/dist/inbox.js`. Kode QR dan kunci autentikator tampil di halaman aktivasi selama undangan masih berlaku, sehingga siapa pun yang memegang tautan bisa mengaktifkan akun. Kirim hanya ke kotak surat pribadi staf.
 
 Pertahankan volume database, inbox, dan sertifikat saat menghentikan stack dengan `stage_compose down` tanpa opsi penghapusan volume.
 

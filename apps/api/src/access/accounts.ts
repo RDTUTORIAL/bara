@@ -95,12 +95,10 @@ export class Accounts {
   }
 
   private async sendLetter(email: string, kind: 'verify' | 'reset', token: string | undefined, deadline: number) {
-    // A broken local inbox must not reveal which addresses have accounts.
-    try {
-      if (token) await deliver(this.config, email, kind, token)
-    } catch {
-      console.error('BARA gagal menyimpan surat lokal. Periksa izin direktori kotak surat.')
-    }
+    // Neither a failed letter nor a slow mail server may reveal which addresses have accounts.
+    const sending = token && deliver(this.config, email, kind, token).catch(() =>
+      console.error('BARA gagal mengirim surat akun. Periksa SMTP atau izin direktori kotak surat.'))
+    if (!this.config.smtp) await sending
     await delay(Math.max(0, deadline - Date.now()))
     return ok
   }

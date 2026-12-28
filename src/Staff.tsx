@@ -2,8 +2,10 @@ import { Operations } from './Operations'
 import { Finance } from './Finance'
 import { ManageMenu } from './ManageMenu'
 import { useEffect, useState } from 'react'
-import { request, useAccess, useLetter, type Access, type Member } from './access'
+import { encode } from 'uqr'
+import { mailNotice, request, shopHome, useAccess, useLetter, type Access, type Member, AccessError } from './access'
 import { AccessLayout, Password, submit } from './Account'
+import type { Output } from '../apps/api/src/access/contracts'
 import { Button } from './motion'
 import { Wordmark } from './brand'
 
@@ -28,6 +30,44 @@ function Credentials({ fresh = false }) {
   )
 }
 
+function Enrollment({ token, access }: { token: string; access: Access }) {
+  const { session, setError } = access
+  const [factor, setFactor] = useState<Output<'enroll'>>()
+  const csrf = session!.csrfToken
+  useEffect(() => {
+    let open = true
+    request('enroll', { token }, session)
+      .then((result) => {
+        if (open) setFactor(result)
+      })
+      .catch((e) => {
+        if (open)
+          setError(e instanceof AccessError ? e.message : 'Kode QR belum bisa dimuat. Buka ulang tautanmu.')
+      })
+    return () => {
+      open = false
+    }
+  }, [token, csrf])
+  if (!factor) return null
+  const label = encodeURIComponent('BARA:' + factor.email)
+  const { data, size } = encode('otpauth://totp/' + label + '?secret=' + factor.secret + '&issuer=BARA', {
+    border: 3,
+  })
+  const path = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join('')
+  return (
+    <div className="enrollment">
+      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Kode QR untuk aplikasi autentikator">
+        <path d={path} shapeRendering="crispEdges" />
+      </svg>
+      <p>
+        Akun <strong>{factor.email}</strong>. Tidak bisa memindai? Ketik kunci ini di aplikasi, jenis berbasis
+        waktu:
+        <code>{factor.secret}</code>
+      </p>
+    </div>
+  )
+}
+
 export default function Staff() {
   const access = useAccess()
   const { letter, clear } = useLetter()
@@ -45,7 +85,7 @@ export default function Staff() {
       }) +
       ' WITA.'
     : invite
-      ? 'Tambahkan kunci dari undangan ke aplikasi autentikator, lalu buat sandi.'
+      ? 'Pindai kode QR dengan aplikasi autentikator, lalu buat sandi.'
       : 'Gunakan email dari undangan gerai.'
   return (
     <main className="staff" id="utama">
@@ -75,6 +115,7 @@ export default function Staff() {
                 <input name="email" type="email" autoComplete="username" required maxLength={254} />
               </label>
             )}
+            {invite && session && <Enrollment key={letter.token} token={letter.token} access={access} />}
             <Credentials fresh={invite} />
             <Button type="submit" disabled={busy}>
               {invite ? 'Aktifkan' : 'Masuk'}
@@ -84,6 +125,9 @@ export default function Staff() {
                 Kembali ke halaman masuk
               </button>
             )}
+            <a className="back" href={shopHome}>
+              Bukan staf? Buka situs pelanggan →
+            </a>
           </form>
         ) : (
           <>
@@ -228,7 +272,7 @@ function Members({ access }: { access: Access }) {
             { email: String(data.get('email')).trim(), role: data.get('role') as Member['role'] },
             session,
           )
-          setNotice('Undangan tersedia di kotak surat lokal.')
+          setNotice(mailNotice)
           setReload((n) => n + 1)
         })}
       >

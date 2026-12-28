@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const domain = staging ? stageDomain(process.env.VITE_STAGE_DOMAIN) : ''
   return {
     define: { 'import.meta.env.VITE_STAGE_DOMAIN': JSON.stringify(domain) },
-    server: { host: '127.0.0.1', port: 5173 },
+    server: { host: '127.0.0.1', port: 5183, strictPort: true },
     build: {
       rolldownOptions: {
         output: {

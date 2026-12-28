@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Seal } from './brand'
 import { Button } from './motion'
-import { staffSite, request, useAccess, useLetter, type Access, type Address, type Profile } from './access'
+import { mailNotice, staffSite, request, useAccess, useLetter, type Access, type Address, type Profile } from './access'
 
 export function AccessLayout({
   title,
@@ -111,7 +111,7 @@ export default function Account() {
     if (mode === 'register' || mode === 'forgot') {
       if (mode === 'register') await request('register', { email, password }, session)
       else await request('reset', { email }, session)
-      show('login', 'Cek kotak surat lokal. Jika email memenuhi syarat, tautan sudah dikirim.')
+      show('login', mailNotice)
     } else if (letter) {
       const input = { token: letter.token, password }
       if (mode === 'verify') await request('verify', input, session)
@@ -148,7 +148,7 @@ export default function Account() {
       <div className="access-actions">
         {mode === 'login' ? (
           <>
-            <button onClick={() => show('register')} disabled={busy}>
+            <button className="button outline" onClick={() => show('register')} disabled={busy}>
               Buat akun
             </button>
             <button onClick={() => show('forgot')} disabled={busy}>

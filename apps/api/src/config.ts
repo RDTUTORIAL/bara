@@ -56,19 +56,45 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       throw invalid()
     midtrans = { merchantId, serverKey, signatureSecret }
   }
+  let smtp:
+    | { host: string; port: number; secure: boolean; requireTLS: boolean; auth: { user: string; pass: string }; from: string }
+    | undefined
+  if (staging && env.BARA_SMTP_URL) {
+    const url = URL.parse(env.BARA_SMTP_URL)
+    const from = env.BARA_MAIL_FROM ?? ''
+    if (
+      !url ||
+      !['smtp:', 'smtps:'].includes(url.protocol) ||
+      !url.hostname ||
+      !url.username ||
+      !url.password ||
+      !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(from)
+    )
+      throw invalid()
+    const secure = url.protocol === 'smtps:'
+    smtp = {
+      host: url.hostname,
+      port: Number(url.port) || (secure ? 465 : 587),
+      secure,
+      requireTLS: !secure,
+      auth: { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) },
+      from: 'BARA <' + from + '>',
+    }
+  }
   const key = mode === 'test' ? randomBytes(32).toString('hex') : env.BARA_FACTOR_KEY
   if (!key || !/^[a-f0-9]{64}$/.test(key)) throw invalid()
   const instance = createHash('sha256').update(databaseUrl).digest('hex').slice(0, 16)
   return {
     midtrans,
+    smtp,
     mode,
     databaseUrl,
     port: Number(port),
     factorKey: Buffer.from(key, 'hex'),
     mailDir: join(homedir(), '.local', 'state', 'bara', 'mail-' + instance),
     apiHost: domain ? 'api.' + domain : undefined,
-    shopOrigin: domain ? 'https://shop.' + domain : 'http://127.0.0.1:5173',
-    staffOrigin: domain ? 'https://staff.' + domain : 'http://127.0.0.1:5174',
+    shopOrigin: domain ? 'https://shop.' + domain : 'http://127.0.0.1:5183',
+    staffOrigin: domain ? 'https://staff.' + domain : 'http://127.0.0.1:5184',
   }
 }
 

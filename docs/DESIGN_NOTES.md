@@ -210,3 +210,7 @@ Antrean mengikuti urutan persiapan WITA. Perubahan versi menutup formulir lama. 
 ## Fase 7 · Status pesanan
 
 Bukti, antrean dan tiket menampilkan status koneksi dalam teks kecil beratribut `role="status"`. Saat jaringan putus, status pesanan mengikuti data terkonfirmasi terakhir hingga pembacaan berhasil atau layar menampilkan galat. Saat koneksi terganggu, bukti menampilkan jam pembacaan terakhir dalam WITA dan tombol “Coba lagi”. Layar memeriksa sesi dan memuat ulang data saat jaringan kembali. Dapur tetap melihat tiket dan catatan persiapan saja. Tidak ada perubahan token visual, aset atau animasi. Build staging yang dibuka di host yang salah menampilkan peringatan, tanpa mengaktifkan sesi.
+
+## Akses yang mudah ditemukan
+
+Ikon akun di header kini berlabel **Masuk**, atau **Akun saya** setelah pelanggan masuk. Menu ponsel memakai label yang sama. Label mengikuti petunjuk di `localStorage`. Hak akses tetap diperiksa server. Di halaman masuk, **Buat akun** memakai tombol garis. Halaman masuk staf menyediakan tautan ke situs pelanggan. Aktivasi staf menampilkan QR hitam di atas putih agar mudah dipindai, dengan kunci manual di sampingnya. Tidak ada animasi atau token visual baru. Build publik tetap tanpa tautan akun.

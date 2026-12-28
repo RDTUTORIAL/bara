@@ -13,7 +13,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "npm run build && prisma db seed",
-    "test": "npm run build && node --test test/catalog.test.mjs test/health.test.mjs test/local-db.test.mjs test/payments.test.mjs",
+    "test": "npm run build && node --test test/catalog.test.mjs test/health.test.mjs test/mail.test.mjs test/local-db.test.mjs test/payments.test.mjs",
     "test:integration": "npm run build && node --test test/database.test.mjs"
   },
   "dependencies": {
@@ -23,6 +23,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "express": "^5.3.0",
+    "nodemailer": "^11.4.1",
     "otpauth": "^9.6.0",
     "pg": "8.23.1",
     "reflect-metadata": "^0.2.2",
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "8.23.1",
     "prisma": "7.10.1"
   }

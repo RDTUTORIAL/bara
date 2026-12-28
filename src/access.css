@@ -105,12 +105,42 @@
   inset: 2rem 0 auto;
   margin: auto;
 }
+.enrollment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.25rem;
+  align-items: center;
+}
+.enrollment svg {
+  width: 11rem;
+  background: #fff;
+  border-radius: 16px;
+}
+.enrollment p {
+  flex: 1 1 11rem;
+}
+.enrollment code {
+  display: block;
+  margin-top: 0.5rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.access-actions .button.outline {
+  text-decoration: none;
+}
 .access-link {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   min-width: 44px;
   height: 44px;
-  border-radius: 50%;
+  padding-inline: 0.6rem;
+  border-radius: 99px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .access-link:hover {
   background: #fff3;
@@ -160,6 +190,13 @@
 @media (min-width: 760px) and (max-width: 980px) {
   .header-actions:has(.access-link) .cart-label {
     display: none;
+  }
+  .access-link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

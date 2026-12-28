@@ -76,6 +76,7 @@ export const routes = {
   editAddress: { method: 'PATCH', path: '/me/addresses/:id', status: 200, input: address.partial(), output: saved, auth: 'CUSTOMER' },
   removeAddress: { method: 'DELETE', path: '/me/addresses/:id', status: 204, auth: 'CUSTOMER' },
   staffSession: { method: 'GET', path: '/staff/session', status: 200, output: session },
+  enroll: { method: 'POST', path: '/staff/enrollments', status: 200, input: z.strictObject({ token }), output: z.strictObject({ email, secret: z.string() }), limited: true },
   activate: { method: 'POST', path: '/staff/activations', status: 200, input: confirm.extend({ code }), output: session, limited: true },
   staffLogin: { method: 'POST', path: '/staff/sessions', status: 200, input: credentials.extend({ code }), output: session, limited: true },
   reauth: { method: 'POST', path: '/staff/reauthentications', status: 200, input: z.strictObject({ password, code }), output: ok, auth: 'STAFF', limited: true },
