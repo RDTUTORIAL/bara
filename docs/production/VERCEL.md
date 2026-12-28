@@ -16,7 +16,7 @@ Satu proyek Vercel melayani semuanya dari satu alamat: `/` untuk pelanggan, `/st
 
 `APP_ENV=vercel`, `BARA_SITE_DOMAIN`, `DATABASE_URL`, `BARA_FACTOR_KEY`, `CRON_SECRET` (minimal 32 karakter), `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `PAYMENTS_MODE`, `MIDTRANS_MERCHANT_ID`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_SECRET`. API menolak menyala bila ada yang salah. Ganti nilai, lalu deploy ulang.
 
-Di Vercel, `DATABASE_URL` memakai transaction pooler port 6543. Migrasi dan skrip dari komputer operator memakai session pooler port 5432 dan `NODE_ENV=production`. Simpan salinan operator di luar repositori, misalnya `~/.local/state/bara/vercel.env` dengan mode 0600. `BARA_FACTOR_KEY` harus tetap sama, karena kode autentikator staf terkunci dengannya.
+Di Vercel, `DATABASE_URL` memakai transaction pooler port 6543. Migrasi dan skrip dari komputer operator memakai session pooler port 5432 dan `NODE_ENV=production`. Simpan salinan operator di luar repositori, misalnya `~/.local/state/bara/vercel.env` dengan mode 0600. `BARA_FACTOR_KEY` harus tetap sama, karena alamat sesi pembayaran dienkripsi dengannya.
 
 ## Migrasi dan pemilik pertama
 
@@ -27,11 +27,10 @@ cd apps/api
 node --env-file=$HOME/.local/state/bara/vercel.env ../../node_modules/prisma/build/index.js migrate deploy
 node --env-file=$HOME/.local/state/bara/vercel.env prisma/seed.mjs
 node --env-file=$HOME/.local/state/bara/vercel.env dist/owner.js pemilik@domain.example
-node --env-file=$HOME/.local/state/bara/vercel.env dist/inbox.js
 ```
 
-Perintah terakhir menampilkan tautan undangan dari kotak surat di komputer operator. Semua tabel memakai RLS tanpa kebijakan, sehingga Data API Supabase tidak bisa membacanya.
+Perintah terakhir membuat pemilik dan mencetak sandi acak sekali. Isi `BARA_OWNER_PASSWORD` untuk memilih sandi sendiri. Akun staf lain dibuat dari halaman Tim. Semua tabel memakai RLS tanpa kebijakan, sehingga Data API Supabase tidak bisa membacanya.
 
-## Email
+## Akun
 
-Tanpa `BARA_SMTP_URL` dan `BARA_MAIL_FROM`, pendaftaran, reset sandi dan undangan staf dari web ditolak dengan pesan jelas. Pemesanan sebagai tamu tetap berjalan. Isi keduanya untuk mengaktifkan akun pelanggan.
+Situs tidak mengirim email dan tidak memakai autentikator. Pelanggan mendaftar dan langsung masuk. Sandi staf yang lupa diganti pemilik di halaman Tim. Sandi pemilik diganti dengan perintah `dist/owner.js` di atas.

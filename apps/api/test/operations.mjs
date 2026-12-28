@@ -57,7 +57,11 @@ export async function operationsTests(
     await action(cook, o, 'ACCEPT', 403)
     await action(cashier, o, 'PREPARE', 403)
     await action(cashier, o, 'CANCEL', 400)
-    assert.equal((await get(cashier, orders + '?number=' + o.number)).items.length, 0)
+    // Staff see an unpaid order as soon as it exists, but cannot start it.
+    const [unpaid] = (await get(cashier, orders + '?number=' + o.number)).items
+    assert.equal(unpaid.paymentStatus, 'PENDING')
+    assert.deepEqual(unpaid.actions, [])
+    assert.ok(unpaid.items[0].slug && unpaid.items[0].qty)
     assert.equal(await held(o), 'HELD')
   })
   await t.test(

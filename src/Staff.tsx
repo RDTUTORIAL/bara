@@ -1,271 +1,274 @@
-import { Dashboard } from './Dashboard'
 import { useEffect, useState } from 'react'
-import { encode } from 'uqr'
-import { mailNotice, request, useAccess, useLetter, type Access, type Member, AccessError } from './access'
+import { request, useAccess, type Access, type Member } from './access'
 import { AccessLayout, Password, submit } from './Account'
-import type { Output } from '../apps/api/src/access/contracts'
-import { Button } from './motion'
 import { Wordmark } from './brand'
+import { Dashboard } from './Dashboard'
+import { Dialog } from './Dialog'
+import { Icon } from './Icons'
+import { Button } from './motion'
+import { Head } from './Shift'
 
+type Role = Member['role']
 export const roles = { OWNER: 'Pemilik', ADMIN: 'Admin', CASHIER: 'Kasir', KITCHEN: 'Dapur' }
-function Credentials({ fresh = false }) {
-  return (
-    <>
-      <Password fresh={fresh} />
-      <label>
-        Kode autentikator
-        <input
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          required
-          maxLength={6}
-        />
-        <small>Masukkan 6 angka terbaru dari aplikasi autentikator.</small>
-      </label>
-    </>
-  )
-}
-
-function Enrollment({ token, access }: { token: string; access: Access }) {
-  const { session, setError } = access
-  const [factor, setFactor] = useState<Output<'enroll'>>()
-  const csrf = session!.csrfToken
-  useEffect(() => {
-    let open = true
-    request('enroll', { token }, session)
-      .then((result) => {
-        if (open) setFactor(result)
-      })
-      .catch((e) => {
-        if (open)
-          setError(e instanceof AccessError ? e.message : 'Kode QR belum bisa dimuat. Buka ulang tautanmu.')
-      })
-    return () => {
-      open = false
-    }
-  }, [token, csrf])
-  if (!factor) return null
-  const label = encodeURIComponent('BARA:' + factor.email)
-  const { data, size } = encode('otpauth://totp/' + label + '?secret=' + factor.secret + '&issuer=BARA', {
-    border: 3,
-  })
-  const path = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join('')
-  return (
-    <div className="enrollment">
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Kode QR untuk aplikasi autentikator">
-        <path d={path} shapeRendering="crispEdges" />
-      </svg>
-      <p>
-        Akun <strong>{factor.email}</strong>. Tidak bisa memindai? Ketik kunci ini di aplikasi, jenis berbasis
-        waktu:
-        <code>{factor.secret}</code>
-      </p>
-    </div>
-  )
-}
+const duties = {
+  KITCHEN: ['flame', 'Memasak'],
+  CASHIER: ['orders', 'Pesanan'],
+  ADMIN: ['chart', 'Pesanan, menu, laporan'],
+  OWNER: ['team', 'Semua, termasuk tim'],
+} as const
 
 export default function Staff() {
   const access = useAccess()
-  const { letter, clear } = useLetter()
   const { session, busy } = access
-  const invite = letter?.kind === 'invite'
   const role = session?.actor.role
-  const member = role && role in roles && !invite
-  if (member) return <Dashboard key={session.actor.id + '-' + role} access={access} role={role as Member['role']} />
-  const title = invite ? 'Aktifkan akses staf' : 'Masuk staf'
-  const intro = invite
-    ? 'Pindai kode QR dengan aplikasi autentikator, lalu buat sandi.'
-    : 'Gunakan email dari undangan gerai.'
+  if (role && role in roles)
+    return <Dashboard key={session.actor.id + '-' + role} access={access} role={role as Role} />
   return (
     <main className="staff" id="utama">
       <Wordmark className="staff-brand" />
-      <AccessLayout title={title} intro={intro} access={access}>
-          <form
-            key={title}
-            className="fields"
-            onSubmit={submit(access, async (data) => {
-              const credentials = { password: String(data.get('password')), code: String(data.get('code')) }
-              access.replace(
-                invite
-                  ? await request('activate', { ...credentials, token: letter.token }, session)
-                  : await request(
-                      'staffLogin',
-                      { ...credentials, email: String(data.get('email')).trim() },
-                      session,
-                    ),
-              )
-              clear()
-            })}
-          >
-            {!invite && (
-              <label>
-                Email staf
-                <input name="email" type="email" autoComplete="username" required maxLength={254} />
-              </label>
-            )}
-            {invite && session && <Enrollment key={letter.token} token={letter.token} access={access} />}
-            <Credentials fresh={invite} />
-            <Button type="submit" disabled={busy}>
-              {invite ? 'Aktifkan' : 'Masuk'}
-            </Button>
-            {invite && (
-              <button type="button" className="back" onClick={clear}>
-                Kembali ke halaman masuk
-              </button>
-            )}
-            <a className="back" href="/">
-              Bukan staf? Buka situs pelanggan →
-            </a>
-          </form>
+      <AccessLayout title="Masuk staf" access={access}>
+        <form
+          className="fields"
+          onSubmit={submit(access, async (data) => {
+            const email = String(data.get('email')).trim()
+            const password = String(data.get('password'))
+            access.replace(await request('staffLogin', { email, password }, session))
+          })}
+        >
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="username" required maxLength={254} />
+          </label>
+          <Password />
+          <Button type="submit" disabled={busy}>
+            Masuk
+          </Button>
+          <a className="back" href="/">
+            Buka situs pelanggan →
+          </a>
+        </form>
       </AccessLayout>
     </main>
   )
 }
 
-function RoleSelect({ role }: { role: Member['role'] }) {
-  return (
-    <label>
-      Peran
-      <select name="role" defaultValue={role}>
-        {Object.entries(roles).map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
+const initials = (name: string) =>
+  name
+    .split(/[\s@._-]+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('')
 
 export function Members({ access }: { access: Access }) {
-  const { session, busy, setNotice } = access
-  const [list, setList] = useState<Member[]>([])
+  const { session, busy, setNotice, setError } = access
+  const [list, setList] = useState<Member[]>()
   const [reload, setReload] = useState(0)
   const [failed, setFailed] = useState(false)
+  const [open, setOpen] = useState<'new' | Member>()
+  const refresh = () => setReload((n) => n + 1)
   useEffect(() => {
-    let open = true
+    let current = true
     request('staffUsers', undefined)
       .then(({ items }) => {
-        if (open) {
-          setList(items)
-          setFailed(false)
-        }
+        if (!current) return
+        setList(items)
+        setFailed(false)
       })
       .catch(() => {
-        if (open) setFailed(true)
+        if (current) setFailed(true)
       })
     return () => {
-      open = false
+      current = false
     }
   }, [reload])
+  function show(next?: 'new' | Member) {
+    setError('')
+    setOpen(next)
+  }
+  const toggle = (item: Member) =>
+    access.run(async () => {
+      try {
+        const next = await request('changeStaff', { active: !item.active }, session, item.id, item.version)
+        setNotice((next.name || next.email) + (next.active ? ' bisa masuk lagi.' : ' dinonaktifkan.'))
+      } finally {
+        refresh()
+      }
+    })
   return (
-    <div className="split">
-      <div>
-      <section className="access-list panel">
-        <h2>Staf gerai</h2>
-        {failed && (
-          <p role="alert">
-            Daftar staf belum bisa dimuat.{' '}
-            <button className="back" onClick={() => setReload((n) => n + 1)}>
-              Muat ulang
-            </button>
-          </p>
-        )}
-        {list.map((item) => (
-          <details key={item.id + item.version} className="address-line">
-            <summary>
-              {item.email} · {roles[item.role]} ·{' '}
-              {item.invited ? 'Diundang' : item.active ? 'Aktif' : 'Nonaktif'}
-            </summary>
-            <form
-              className="fields"
-              onSubmit={submit(access, async (data) => {
-                const active = data.has('active')
-                const role = data.get('role') as Member['role']
-                if (!confirm('Simpan perubahan dan akhiri semua sesi staf ini?')) return
-                await request(
-                  'changeStaff',
-                  {
-                    role,
-                    active,
-                    reason: !active ? 'ACCESS_REVOKED' : item.active ? 'ROLE_CHANGE' : 'ACCESS_RESTORED',
-                  },
-                  session,
-                  item.id,
-                  item.version,
-                )
-                setNotice('Akses diperbarui. Sesi sebelumnya sudah dicabut.')
-                await access.refresh()
-                setReload((n) => n + 1)
-              })}
-            >
-              <RoleSelect role={item.role} />
-              <label className="access-check">
-                <input type="checkbox" name="active" defaultChecked={item.active} /> Aktif
+    <>
+      <Head title="Tim">
+        <button className="button" onClick={() => show('new')}>
+          <Icon name="plus" size={18} />
+          Tambah akun
+        </button>
+      </Head>
+      {failed && (
+        <p role="alert" className="error">
+          Daftar tim belum bisa dimuat.{' '}
+          <button className="back" onClick={refresh}>
+            Muat ulang
+          </button>
+        </p>
+      )}
+      <ul className="team">
+        {list?.map((item) => {
+          const self = item.id === session?.actor.id
+          const name = item.name || item.email.split('@')[0]
+          return (
+            <li key={item.id} className={'panel' + (item.active ? '' : ' off')}>
+              <span className={'avatar is-' + item.role.toLowerCase()} aria-hidden="true">
+                {initials(name)}
+              </span>
+              <div>
+                <h2>{name}</h2>
+                <p>{item.email}</p>
+              </div>
+              <span className="role">
+                <Icon name={duties[item.role][0]} size={16} />
+                {roles[item.role]}
+                {self && ' · Kamu'}
+              </span>
+              <label className="switch bare">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={name + ' aktif'}
+                  checked={item.active}
+                  disabled={busy || self}
+                  onChange={() => void toggle(item)}
+                />
               </label>
-              <Button type="submit" disabled={busy}>
-                Simpan akses
-              </Button>
-            </form>
-          </details>
-        ))}
-      </section>
-      </div>
-      <aside>
-      <form
-        className="fields panel"
-        onSubmit={submit(access, async (data) => {
-          await request(
-            'invite',
-            { email: String(data.get('email')).trim(), role: data.get('role') as Member['role'] },
-            session,
+              <button className="icon-button" aria-label={'Ubah ' + name} onClick={() => show(item)}>
+                <Icon name="edit" />
+              </button>
+            </li>
           )
-          setNotice(mailNotice)
-          setReload((n) => n + 1)
         })}
-      >
-        <h2>Undang staf</h2>
-        <label>
-          Email
-          <input name="email" type="email" required maxLength={254} />
-        </label>
-        <RoleSelect role="KITCHEN" />
-        <Button type="submit" disabled={busy}>
-          Buat undangan
-        </Button>
-      </form>
-      </aside>
-    </div>
+      </ul>
+      {open && (
+        <Dialog title={open === 'new' ? 'Akun baru' : 'Ubah akun'} close={() => show()}>
+          <MemberForm
+            access={access}
+            member={open === 'new' ? undefined : open}
+            done={(message) => {
+              setNotice(message)
+              setOpen(undefined)
+              refresh()
+            }}
+          />
+        </Dialog>
+      )}
+    </>
   )
 }
 
-// Money decisions and access changes need a fresh password and code.
-export function Identity({ access }: { access: Access }) {
-  const { session, busy, setNotice } = access
+function MemberForm({
+  access,
+  member,
+  done,
+}: {
+  access: Access
+  member?: Member
+  done: (message: string) => void
+}) {
+  const { session, busy, error } = access
+  const self = member?.id === session?.actor.id
+  const [visible, setVisible] = useState(!member)
+  const [removing, setRemoving] = useState(false)
   return (
-      <form
-        className="fields reauth panel"
-        onSubmit={submit(access, async (data) => {
+    <form
+      className="fields"
+      onSubmit={submit(access, async (data) => {
+        const name = String(data.get('name')).trim()
+        const email = String(data.get('email')).trim()
+        const role = data.get('role') as Role
+        const password = String(data.get('password'))
+        if (member)
           await request(
-            'reauth',
-            { password: String(data.get('password')), code: String(data.get('code')) },
+            'changeStaff',
+            { name, email, role, ...(password && { password }) },
             session,
+            member.id,
+            member.version,
           )
-          setNotice('Identitas dikonfirmasi untuk 5 menit.')
-          document.querySelector<HTMLFormElement>('.reauth')?.reset()
-        })}
-      >
-        <h2>Konfirmasi identitas</h2>
-        <p>
-          Konfirmasi sebelum menyetujui pengembalian, menutup kasus dana, atau mengubah akses staf. Gunakan
-          kode baru setiap kali.
+        else await request('addStaff', { name, email, role, password }, session)
+        done(member ? 'Akun ' + name + ' tersimpan.' : name + ' sudah bisa masuk.')
+      })}
+    >
+      <label>
+        Nama
+        <input name="name" required minLength={2} maxLength={80} autoComplete="off" defaultValue={member?.name} />
+      </label>
+      <label>
+        Email
+        <input name="email" type="email" required maxLength={254} autoComplete="off" defaultValue={member?.email} />
+      </label>
+      <label>
+        {member ? 'Sandi baru' : 'Sandi'}
+        <span className="reveal">
+          <input
+            name="password"
+            type={visible ? 'text' : 'password'}
+            required={!member}
+            minLength={8}
+            maxLength={128}
+            autoComplete="new-password"
+            placeholder={member ? 'Kosongkan jika tetap' : 'Minimal 8 karakter'}
+          />
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={visible ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+            aria-pressed={visible}
+            onClick={() => setVisible(!visible)}
+          >
+            <Icon name="eye" />
+          </button>
+        </span>
+      </label>
+      <fieldset>
+        <legend>Peran</legend>
+        <div className="role-cards">
+          {(Object.keys(duties) as Role[]).map((id) => (
+            <label key={id}>
+              <input type="radio" name="role" value={id} defaultChecked={id === (member?.role ?? 'CASHIER')} />
+              <Icon name={duties[id][0]} size={24} />
+              <b>{roles[id]}</b>
+              <small>{duties[id][1]}</small>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {error && (
+        <p role="alert" className="error">
+          {error}
         </p>
-        <Credentials />
-        <Button type="submit" disabled={busy}>
-          Konfirmasi
-        </Button>
-      </form>
+      )}
+      <button className="button" disabled={busy}>
+        {member ? 'Simpan' : 'Buat akun'}
+      </button>
+      {member &&
+        !self &&
+        (removing ? (
+          <button
+            type="button"
+            className="button dark"
+            disabled={busy}
+            onClick={() =>
+              void access.run(async () => {
+                await request('removeStaff', undefined, session, member.id)
+                done('Akun ' + (member.name || member.email) + ' dihapus.')
+              })
+            }
+          >
+            <Icon name="trash" size={18} />
+            Ya, hapus akun ini
+          </button>
+        ) : (
+          <button type="button" className="back" onClick={() => setRemoving(true)}>
+            Hapus akun
+          </button>
+        ))}
+    </form>
   )
 }

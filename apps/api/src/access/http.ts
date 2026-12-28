@@ -78,8 +78,8 @@ export function accessHttp(app: INestApplication, config: Config) {
 }
 
 const sessionView = {
-  id: true, staff: true, expiresAt: true, userId: true, reauthenticatedAt: true,
-  user: { select: { role: true, active: true, verifiedAt: true } },
+  id: true, staff: true, expiresAt: true, userId: true,
+  user: { select: { role: true, active: true } },
 } as const
 type Current = Prisma.SessionGetPayload<{ select: typeof sessionView }>
 export interface AccessRequest extends Request {
@@ -192,7 +192,7 @@ export class AccessBoundary implements NestInterceptor {
     const current = raw ? await this.db.session.findFirst({
       where: { tokenHash: digest(raw), staff, revokedAt: null, expiresAt: { gt: new Date() } }, select: sessionView,
     }) : null
-    if (!current || (current.user && (!current.user.active || !current.user.verifiedAt || isStaff(current.user.role) !== staff))) {
+    if (!current || (current.user && (!current.user.active || isStaff(current.user.role) !== staff))) {
       if (route.path === '/session' || route.path === '/staff/session') {
         Object.assign(req, await newSession(this.db, staff))
         attach(req, req)

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Seal } from './brand'
 import { Button } from './motion'
-import { mailNotice, staffSite, request, useAccess, useLetter, type Access, type Address, type Profile } from './access'
+import { staffSite, request, useAccess, type Access, type Address, type Profile } from './access'
 
 export function AccessLayout({
   title,
@@ -66,12 +66,12 @@ export function Password({ fresh = false }: { fresh?: boolean }) {
         type="password"
         name="password"
         autoComplete={fresh ? 'new-password' : 'current-password'}
-        minLength={15}
+        minLength={8}
         maxLength={128}
         required
-        aria-describedby="password-hint"
+        aria-describedby={fresh ? 'password-hint' : undefined}
       />
-      <small id="password-hint">Gunakan 15–128 karakter.</small>
+      {fresh && <small id="password-hint">Minimal 8 karakter.</small>}
     </label>
   )
 }
@@ -86,80 +86,45 @@ export function submit(access: Access, action: (data: FormData) => Promise<void>
 
 const modes = {
   login: ['Masuk ke BARA', 'Masuk', 'Simpan alamat dan gunakan lagi saat memesan.'],
-  register: ['Buat akun', 'Daftar', 'Kami akan mengirim tautan untuk memastikan email ini milikmu.'],
-  forgot: ['Lupa sandi?', 'Kirim tautan', 'Masukkan email akunmu. Tautan berlaku 15 menit.'],
-  verify: ['Verifikasi email', 'Verifikasi', 'Masukkan sandi yang kamu buat saat mendaftar.'],
-  reset: ['Sandi baru', 'Simpan sandi', 'Setelah sandi berubah, masuk kembali di tiap perangkat.'],
+  register: ['Buat akun', 'Daftar', 'Cukup email dan sandi. Akun langsung bisa dipakai.'],
 }
 export default function Account() {
   const access = useAccess()
-  const { letter, clear } = useLetter()
-  const { session, setNotice, setError, busy } = access
-  const [form, setForm] = useState<'login' | 'register' | 'forgot'>('login')
-  const mode = letter?.kind === 'verify' || letter?.kind === 'reset' ? letter.kind : form
+  const { session, setError, busy } = access
+  const [mode, setMode] = useState<keyof typeof modes>('login')
   const [title, label, intro] = modes[mode]
   const fromCart = new URLSearchParams(location.search).has('checkout')
-  function show(next: typeof form, message = '') {
-    clear()
-    setError('')
-    setNotice(message)
-    setForm(next)
-  }
   async function send(fields: FormData) {
-    const email = String(fields.get('email') ?? '').trim()
-    const password = String(fields.get('password') ?? '')
-    if (mode === 'register' || mode === 'forgot') {
-      if (mode === 'register') await request('register', { email, password }, session)
-      else await request('reset', { email }, session)
-      show('login', mailNotice)
-    } else if (letter) {
-      const input = { token: letter.token, password }
-      if (mode === 'verify') await request('verify', input, session)
-      else await request('recover', input, session)
-      await access.refresh()
-      show(
-        'login',
-        mode === 'verify' ? 'Email terverifikasi. Silakan masuk.' : 'Sandi tersimpan. Silakan masuk.',
-      )
-    } else {
-      access.replace(await request('login', { email, password }, session))
-    }
+    const email = String(fields.get('email')).trim()
+    const password = String(fields.get('password'))
+    access.replace(await request(mode, { email, password }, session))
   }
-  if (session?.actor.role === 'CUSTOMER' && !letter) {
+  if (session?.actor.role === 'CUSTOMER') {
     return <AccountDetails key={session.actor.id} access={access} fromCart={fromCart} />
   }
   return (
     <AccessLayout title={title} access={access} intro={intro}>
-      {letter && session?.actor.role === 'CUSTOMER' && (
-        <p>Melanjutkan akan mengakhiri sesi akun yang sedang terbuka di browser ini.</p>
-      )}
       <form key={mode} className="fields" onSubmit={submit(access, send)}>
-        {!letter && (
-          <label>
-            Email
-            <input required type="email" name="email" autoComplete="username" maxLength={254} />
-          </label>
-        )}
-        {mode !== 'forgot' && <Password fresh={mode === 'register' || mode === 'reset'} />}
+        <label>
+          Email
+          <input required type="email" name="email" autoComplete="username" maxLength={254} />
+        </label>
+        <Password fresh={mode === 'register'} />
         <Button type="submit" disabled={busy}>
           {label}
         </Button>
       </form>
       <div className="access-actions">
-        {mode === 'login' ? (
-          <>
-            <button className="button outline" onClick={() => show('register')} disabled={busy}>
-              Buat akun
-            </button>
-            <button onClick={() => show('forgot')} disabled={busy}>
-              Lupa sandi?
-            </button>
-          </>
-        ) : (
-          <button onClick={() => show('login')} disabled={busy}>
-            Kembali ke halaman masuk
-          </button>
-        )}
+        <button
+          className="button outline"
+          disabled={busy}
+          onClick={() => {
+            setError('')
+            setMode(mode === 'login' ? 'register' : 'login')
+          }}
+        >
+          {mode === 'login' ? 'Buat akun' : 'Sudah punya akun'}
+        </button>
       </div>
       <Link className="back" to={fromCart ? '/checkout' : '/#menu'}>
         Lanjut sebagai tamu →

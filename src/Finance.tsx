@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { request, requestKey, watchSession, type Access } from './access'
 import { submit } from './Account'
 import type { Output } from '../apps/api/src/access/contracts'
+import { Icon } from './Icons'
 import { rupiah } from './order'
 
 const states = {
@@ -40,7 +41,7 @@ function Evidence() {
         autoComplete="off"
         placeholder="Contoh BARA-1234"
       />
-      <small>Gunakan referensi bukti saja. Jangan tulis data pribadi.</small>
+      <small>Tanpa data pribadi.</small>
     </label>
   )
 }
@@ -117,7 +118,7 @@ export function Finance({ access }: { access: Access }) {
       <div className="dash-head">
         <div>
           <h1>Pembayaran</h1>
-          <p>Midtrans Sandbox · Uang uji</p>
+          <p>Midtrans Sandbox, uang uji</p>
         </div>
         <button className="back" disabled={busy} onClick={refresh}>
           Muat ulang
@@ -128,9 +129,12 @@ export function Finance({ access }: { access: Access }) {
             ) : !data ? (
               <p role="status">Memeriksa pembayaran…</p>
             ) : (
-              <div className="panel">
-                <h2>Pengembalian dana</h2>
-                {!data.refunds.items.length && <p>Belum ada pengembalian.</p>}
+              <div className="money">
+              <section className="panel">
+                <h2>
+                  <Icon name="refund" size={20} /> Pengembalian <b>{data.refunds.items.length}</b>
+                </h2>
+                {!data.refunds.items.length && <p className="blank">Belum ada.</p>}
                 {data.refunds.items.map((r) => (
                   <div className="address-line" key={r.id}>
                     <strong>
@@ -178,8 +182,12 @@ export function Finance({ access }: { access: Access }) {
                     )}
                   </div>
                 ))}
-                <h2>Kasus yang perlu diperiksa</h2>
-                {!data.cases.items.length && <p>Tidak ada kasus terbuka.</p>}
+              </section>
+              <section className="panel">
+                <h2>
+                  <Icon name="alert" size={20} /> Perlu dicek <b>{data.cases.items.length}</b>
+                </h2>
+                {!data.cases.items.length && <p className="blank">Semua beres.</p>}
                 {data.cases.items.map((c) => (
                   <details key={c.id} className="address-line">
                     <summary>
@@ -218,8 +226,12 @@ export function Finance({ access }: { access: Access }) {
                     )}
                   </details>
                 ))}
-                <h2>Lunas dan menunggu gerai</h2>
-                {!data.refunds.eligible.length && <p>Tidak ada pesanan yang menunggu.</p>}
+              </section>
+              <section className="panel">
+                <h2>
+                  <Icon name="check" size={20} /> Lunas, menunggu gerai <b>{data.refunds.eligible.length}</b>
+                </h2>
+                {!data.refunds.eligible.length && <p className="blank">Tidak ada.</p>}
                 {data.refunds.eligible.map((r) => (
                   <details key={r.attemptId} className="address-line">
                     <summary>
@@ -240,10 +252,7 @@ export function Finance({ access }: { access: Access }) {
                         refresh()
                       })}
                     >
-                      <p>
-                        Pesanan langsung dibatalkan dan kuota dilepas. Pemilik harus menyetujui pengembalian
-                        dana.
-                      </p>
+                      <p>Pesanan langsung dibatalkan. Pemilik menyetujui dananya.</p>
                       <label className="access-check">
                         <input type="checkbox" required />
                         Kembalikan seluruh pembayaran
@@ -254,6 +263,7 @@ export function Finance({ access }: { access: Access }) {
                     </form>
                   </details>
                 ))}
+              </section>
               </div>
             )}
     </section>

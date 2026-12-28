@@ -66,31 +66,6 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       throw invalid()
     midtrans = { merchantId, serverKey, signatureSecret }
   }
-  let smtp:
-    | { host: string; port: number; secure: boolean; requireTLS: boolean; auth: { user: string; pass: string }; from: string }
-    | undefined
-  if (domain && env.BARA_SMTP_URL) {
-    const url = URL.parse(env.BARA_SMTP_URL)
-    const from = env.BARA_MAIL_FROM ?? ''
-    if (
-      !url ||
-      !['smtp:', 'smtps:'].includes(url.protocol) ||
-      !url.hostname ||
-      !url.username ||
-      !url.password ||
-      !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(from)
-    )
-      throw invalid()
-    const secure = url.protocol === 'smtps:'
-    smtp = {
-      host: url.hostname,
-      port: Number(url.port) || (secure ? 465 : 587),
-      secure,
-      requireTLS: !secure,
-      auth: { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) },
-      from: 'BARA <' + from + '>',
-    }
-  }
   let r2: { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; publicUrl: string } | undefined
   if (mode !== 'test' && env.R2_ACCOUNT_ID) {
     const { R2_ACCOUNT_ID: account, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = env
@@ -118,15 +93,13 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   const instance = createHash('sha256').update(databaseUrl).digest('hex').slice(0, 16)
   return {
     midtrans,
-    smtp,
     r2,
     mode,
     databaseUrl,
     port: Number(port),
     factorKey: Buffer.from(key, 'hex'),
     mediaDir: join(homedir(), '.local', 'state', 'bara', 'media-' + instance),
-    mailDir: join(homedir(), '.local', 'state', 'bara', 'mail-' + instance),
-    // Vercel serves the site and the API from one origin, without long-lived streams or a mailbox on disk.
+    // Vercel serves the site and the API from one origin, without long-lived streams.
     vercel,
     apiHost: vercel ? domain : domain && 'api.' + domain,
     // Customers and staff share one site. Staff pages live under /staf with their own cookie.

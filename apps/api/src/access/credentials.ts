@@ -1,5 +1,3 @@
-import { createCipheriv, createDecipheriv } from 'node:crypto'
-import { Secret, TOTP } from 'otpauth'
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 export const randomToken = () => randomBytes(32).toString('base64url')
@@ -25,28 +23,4 @@ export async function matches(password: string, hash?: string | null) {
   const actual = await derive(password, salt ? Buffer.from(salt, 'base64url') : randomBytes(16))
   const saved = Buffer.from(expected ?? '', 'base64url')
   return saved.length === actual.length && timingSafeEqual(actual, saved)
-}
-
-export function createFactor(key: Buffer, email: string) {
-  const secret = new Secret({ size: 20 }).base32
-  const nonce = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', key, nonce)
-  cipher.setAAD(Buffer.from(email))
-  const ciphertext = Buffer.concat([cipher.update(secret), cipher.final()])
-  return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString('base64url')
-}
-
-export function factorSecret(key: Buffer, email: string, encrypted: string) {
-  const data = Buffer.from(encrypted, 'base64url')
-  const cipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12))
-  cipher.setAAD(Buffer.from(email))
-  cipher.setAuthTag(data.subarray(12, 28))
-  return Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString()
-}
-
-export function verifyFactor(key: Buffer, email: string, encrypted: string, code: string) {
-  const secret = factorSecret(key, email, encrypted)
-  const timestamp = Date.now()
-  const delta = new TOTP({ secret }).validate({ token: code, timestamp, window: 1 })
-  return delta === null ? null : Math.floor(timestamp / 30000) + delta
 }

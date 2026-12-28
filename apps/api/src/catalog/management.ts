@@ -93,7 +93,7 @@ export class Management {
           staff: true,
           revokedAt: null,
           expiresAt: { gt: new Date() },
-          user: { active: true, verifiedAt: { not: null }, role: { in: ['ADMIN', 'OWNER'] } },
+          user: { active: true, role: { in: ['ADMIN', 'OWNER'] } },
         },
       })
       if (!actor?.userId) return unauthorized()

@@ -105,27 +105,6 @@
   inset: 2rem 0 auto;
   margin: auto;
 }
-.enrollment {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 1.25rem;
-  align-items: center;
-}
-.enrollment svg {
-  width: 11rem;
-  background: #fff;
-  border-radius: 1rem;
-}
-.enrollment p {
-  flex: 1 1 11rem;
-}
-.enrollment code {
-  display: block;
-  margin-top: 0.5rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
 .access-actions .button.outline {
   text-decoration: none;
 }

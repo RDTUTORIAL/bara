@@ -278,7 +278,7 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
       (await owner.call('GET', refunds, undefined, 200)).value.items.find((x) => x.attemptId === id)
     const approve = (r, expected = 202, k = key()) =>
       owner.call('POST', refunds + '/' + r.id + '/approvals', undefined, expected, k)
-    await t.test('only a recently verified owner may approve one full refund per transaction', async () => {
+    await t.test('only the owner may approve one full refund per transaction', async () => {
       await cook.call('GET', refunds, undefined, 403)
       await cook.call('GET', cases, undefined, 403)
       const r = await lookup(extra.transaction_id)
@@ -291,12 +291,6 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
       await owner.call('POST', path, body, 400, {})
       assert.equal((await owner.call('POST', path, body, 200, key())).value.id, r.id)
       await cook.call('POST', refunds + '/' + r.id + '/approvals', undefined, 403, key())
-      await db.session.updateMany({
-        where: { staff: true },
-        data: { reauthenticatedAt: new Date(Date.now() - 301000) },
-      })
-      assert.equal((await approve(r, 403)).value.code, 'REAUTH_REQUIRED')
-      await db.session.updateMany({ where: { staff: true }, data: { reauthenticatedAt: new Date() } })
       const k = key()
       await Promise.all([approve(r, 202, k), approve(r, 202, k)])
       await tick()

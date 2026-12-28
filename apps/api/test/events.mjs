@@ -58,6 +58,7 @@ export async function streamTests(t, { base, db, buyer, cashier, cook, make, mov
         /roll back/,
       )
       const paid = await make()
+      assert.deepEqual(await cash(), { number: paid.number, version: 1 }, 'a new unpaid order reaches the cashier')
       assert.deepEqual(await cash(), { number: paid.number, version: paid.version })
       const accepted = await move(cashier, paid, 'ACCEPT')
       const hint = { number: paid.number, version: accepted.version }

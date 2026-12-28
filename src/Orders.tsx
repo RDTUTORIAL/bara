@@ -1,14 +1,15 @@
 import { watchOrders } from './live'
-import { stages } from './fulfillment'
+import { shortNumber, stages } from './fulfillment'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
 import { AccessError, request, requestKey, takeGuestLink, useAccess, orderStream, type Session } from './access'
 import { refreshMenu, windowLabel, wita } from './Menu'
 import { Prices } from './Cart'
-import { rupiah } from './order'
+import { pizzaSrc, rupiah } from './order'
 import { Seal } from './brand'
 import { Icon } from './Icons'
+import { Track } from './Track'
 import './orders.css'
 
 type Order = Output<'order'>
@@ -67,22 +68,17 @@ function paymentNote(order: Order) {
       : 'Pesanan sudah diserahkan. Pembayaran telah dibalik.'
   switch (order.paymentStatus) {
     case 'PENDING':
-      return (
-        'Batas pembayaran pukul ' +
-        wita(order.payBy) +
-        ' WITA. ' +
-        (order.readOnly
-          ? 'Hanya pemesan yang bisa melanjutkan.'
-          : order.allowedActions.includes('OPEN_PAYMENT')
-            ? 'Gunakan Midtrans Sandbox dengan data uji. Tidak ada uang asli yang ditagih.'
-            : 'Pembayaran belum tersedia. Pesanan uji akan batal otomatis.')
-      )
+      return order.readOnly
+        ? 'Hanya pemesan yang bisa membayar.'
+        : order.allowedActions.includes('OPEN_PAYMENT')
+          ? ''
+          : 'Pembayaran belum tersedia. Pesanan ini akan batal otomatis.'
     case 'PAID':
       if (order.fulfillmentStatus === 'READY_FOR_PICKUP')
         return 'Tunjukkan nomor pesanan ini saat mengambil pizza di BARA.'
       return order.fulfillmentStatus === 'AWAITING_ACCEPTANCE'
-        ? 'Lunas di Midtrans Sandbox. Pesanan menunggu konfirmasi gerai.'
-        : 'Lunas di Midtrans Sandbox.'
+        ? 'Gerai sebentar lagi mengonfirmasi pesananmu.'
+        : ''
     case 'REVIEW':
       return (
         (order.fulfillmentStatus === 'CANCELLED' ? 'Pesanan dibatalkan. ' : 'Pesanan ditahan sementara. ') +
@@ -97,17 +93,57 @@ function paymentNote(order: Order) {
   }
 }
 
-function Pay({ id, session }: { id: string; session: Session }) {
+// Snap opens straight on the chosen method. The customer can still switch there or here.
+const methods = [
+  { id: 'other-qris', name: 'QRIS', note: 'GoPay, OVO, DANA, m-banking', icon: 'qr' },
+  { id: 'bank-transfer/bca-va', name: 'BCA', note: 'Virtual account', icon: 'bank' },
+  { id: 'bank-transfer/bni-va', name: 'BNI', note: 'Virtual account', icon: 'bank' },
+  { id: 'bank-transfer/bri-va', name: 'BRI', note: 'Virtual account', icon: 'bank' },
+] as const
+
+function Countdown({ from, until }: { from: string; until: string }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const left = Math.max(0, Date.parse(until) - now)
+  const share = Math.min(1, left / (Date.parse(until) - Date.parse(from)))
+  const seconds = Math.floor(left / 1000)
+  return (
+    <div className="countdown" role="timer" aria-label={'Batas bayar ' + wita(until) + ' WITA'}>
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="19" />
+        <circle cx="22" cy="22" r="19" pathLength="1" strokeDasharray={share + ' 1'} />
+      </svg>
+      <span aria-hidden="true">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+      </span>
+    </div>
+  )
+}
+
+function Pay({ order, session }: { order: Order; session: Session }) {
+  const [method, setMethod] = useState<string>(methods[0].id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const key = useRef('')
+  // Midtrans sends the customer back here before its own confirmation arrives.
+  const returned = new URLSearchParams(useLocation().search).has('transaction_status')
   async function pay() {
     if (busy) return
     setBusy(true)
     setError('')
     try {
       key.current ||= requestKey()
-      const { redirectUrl } = await request('paymentSession', undefined, session, id, undefined, key.current)
+      const { redirectUrl } = await request(
+        'paymentSession',
+        undefined,
+        session,
+        order.id,
+        undefined,
+        key.current,
+      )
       const url = new URL(redirectUrl)
       if (
         url.origin !== 'https://app.sandbox.midtrans.com' ||
@@ -116,6 +152,7 @@ function Pay({ id, session }: { id: string; session: Session }) {
         url.password
       )
         throw new AccessError('Alamat pembayaran tidak valid.')
+      url.hash = '/' + method
       location.assign(url.href)
     } catch (e) {
       setError(problem(e))
@@ -123,16 +160,57 @@ function Pay({ id, session }: { id: string; session: Session }) {
     }
   }
   return (
-    <div className="pay-action">
-      <button type="button" className="button" disabled={busy} onClick={() => void pay()}>
-        {busy ? 'Membuka Midtrans…' : 'Lanjutkan pembayaran'}
+    <form
+      className="pay-card"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void pay()
+      }}
+    >
+      {returned && (
+        <p className="pay-check" role="status">
+          <span aria-hidden="true" />
+          Memeriksa pembayaranmu. Paling lama sekitar satu menit.
+        </p>
+      )}
+      <div className="pay-head">
+        <div>
+          <small>Total bayar</small>
+          <strong>{rupiah(order.total)}</strong>
+        </div>
+        <Countdown from={order.createdAt} until={order.payBy} />
+      </div>
+      <fieldset disabled={busy}>
+        <legend>Bayar pakai</legend>
+        <div className="pay-methods">
+          {methods.map((m) => (
+            <label key={m.id}>
+              <input
+                type="radio"
+                name="method"
+                value={m.id}
+                checked={method === m.id}
+                onChange={() => setMethod(m.id)}
+              />
+              <Icon name={m.icon} size={26} />
+              <span>
+                <b>{m.name}</b>
+                <small>{m.note}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <button className={'button' + (returned ? ' outline' : '')} disabled={busy}>
+        {busy ? 'Membuka Midtrans…' : returned ? 'Belum bayar? Buka lagi' : 'Bayar sekarang'}
       </button>
+      <small>Midtrans Sandbox. Tidak ada uang asli yang ditagih.</small>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-    </div>
+    </form>
   )
 }
 function problem(error: unknown) {
@@ -349,6 +427,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
     )
   if (!order) return <p role="status">Membuka bukti…</p>
   const delivery = order.mode === 'DELIVERY'
+  const note = paymentNote(order)
   return (
     <article className="order-grid">
       <div>
@@ -357,8 +436,12 @@ function Receipt({ id, session }: { id: string; session: Session }) {
         <h1 className="page-title" aria-live="polite">
           {status(order)}
         </h1>
-        <p className="orders-note">{paymentNote(order)}</p>
-        <p className="orders-note" role="status">
+        <Track stage={order.fulfillmentStatus} delivery={delivery} />
+        {note && <p className="orders-note">{note}</p>}
+        {order.paymentStatus === 'PAID' && order.fulfillmentStatus === 'READY_FOR_PICKUP' && (
+          <p className="pickup-code">{shortNumber(order.number)}</p>
+        )}
+        <p className="order-live" role="status">
           {connection}
         </p>
         {(connection === 'Koneksi terputus' || connection === 'Pembaruan berkala') && (
@@ -378,7 +461,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
             }
           </p>
         )}
-        {order.allowedActions.includes('OPEN_PAYMENT') && <Pay key={id} id={id} session={session} />}
+        {order.allowedActions.includes('OPEN_PAYMENT') && <Pay key={id} order={order} session={session} />}
         {order.fulfillmentStatus === 'CANCELLED' &&
           ['EXPIRED', 'FAILED', 'CANCELLED'].includes(order.paymentStatus) &&
           !order.readOnly && (
@@ -386,27 +469,32 @@ function Receipt({ id, session }: { id: string; session: Session }) {
               Pesan ulang
             </Link>
           )}
-        <h2>{delivery ? 'Antar ke ' + order.zoneName : 'Ambil di BARA'}</h2>
-        <p>
-          {day.format(new Date(order.startsAt))} · {windowLabel(order)} WITA
-        </p>
-        {order.contact && (
-          <p className="order-address">
-            {order.contact.name} · {order.contact.phone}
-            {order.address && (
-              <>
-                <br />
-                {order.address}
-              </>
+        <div className="order-where">
+          <Icon name={delivery ? 'scooter' : 'bag'} size={26} />
+          <div>
+            <h2>{delivery ? 'Antar ke ' + order.zoneName : 'Ambil di BARA'}</h2>
+            <p>
+              {day.format(new Date(order.startsAt))} · {windowLabel(order)} WITA
+            </p>
+            {order.contact && (
+              <p className="order-address">
+                {order.contact.name} · {order.contact.phone}
+                {order.address && (
+                  <>
+                    <br />
+                    {order.address}
+                  </>
+                )}
+                {order.note && (
+                  <>
+                    <br />
+                    {order.note}
+                  </>
+                )}
+              </p>
             )}
-            {order.note && (
-              <>
-                <br />
-                {order.note}
-              </>
-            )}
-          </p>
-        )}
+          </div>
+        </div>
       </div>
       <section className="order-slip">
         <div className="order-row">
@@ -416,6 +504,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
         <ul>
           {order.items.map((item, index) => (
             <li key={index} className="order-row">
+              <img src={pizzaSrc(item.slug, 'thumb')} width="256" height="256" alt="" />
               <div>
                 <strong>
                   {item.qty} × {item.name}
@@ -428,13 +517,16 @@ function Receipt({ id, session }: { id: string; session: Session }) {
           ))}
         </ul>
         <Prices items={[]} zone="" delivery={delivery} quote={order} />
-        <ol aria-label="Riwayat status">
-          {order.history.map((h) => (
-            <li key={h.version}>
-              <time dateTime={h.at}>{wita(h.at)} WITA</time> {events[h.reason]}
-            </li>
-          ))}
-        </ol>
+        <details>
+          <summary>Riwayat status</summary>
+          <ol>
+            {order.history.map((h) => (
+              <li key={h.version}>
+                <time dateTime={h.at}>{wita(h.at)} WITA</time> {events[h.reason]}
+              </li>
+            ))}
+          </ol>
+        </details>
       </section>
       {order.allowedActions.length > 0 && <Actions order={order} session={session} changed={accept} />}
     </article>

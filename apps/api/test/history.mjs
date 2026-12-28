@@ -73,7 +73,7 @@ export async function historyTests(t, base, db, clock) {
     },
   )
   await t.test('guest grants rotate once, account history survives logout and paginates ties', async () => {
-    const credentials = { email: 'test@example.org', password: password + '2' }
+    const credentials = { email: 'test@example.org', password }
     const login = (c) => c.call('POST', '/sessions', credentials, 200)
     const next = client(base)
     await next.begin()

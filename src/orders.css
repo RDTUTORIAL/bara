@@ -139,13 +139,191 @@
   }
 }
 
-.pay-action {
-  margin: -0.6rem 0 2rem;
+.orders .track {
+  max-width: 34rem;
+  margin: 1.75rem 0;
 }
-.pay-action .button {
-  max-width: 100%;
-  min-height: 3rem;
+.order-live {
+  margin-bottom: 1.25rem;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
-.pay-action .error {
+.pickup-code {
+  width: fit-content;
+  margin-bottom: 1.5rem;
+  padding: 0.35rem 1.25rem;
+  border-radius: 1rem;
+  font-size: 2.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-flour);
+  background: var(--color-basil);
+}
+.order-where {
+  display: flex;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.order-where > svg {
+  flex: none;
+  color: var(--color-ember-dark);
+}
+.order-slip .order-row:is(li) {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+  align-items: center;
+}
+.order-slip li img {
+  width: 100%;
+  height: auto;
+}
+.order-slip summary {
+  min-height: 2.75rem;
+  align-content: center;
   margin-top: 0.75rem;
+  font-weight: 700;
+}
+.order-slip details ol {
+  margin-top: 0.25rem;
+}
+
+/* Payment */
+.pay-card {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 34rem;
+  padding: clamp(1.1rem, 3vw, 1.75rem);
+  border-radius: 1.625rem;
+  color: var(--color-flour);
+  background: var(--color-charcoal);
+}
+.orders .pay-card small {
+  color: #cdc1b4;
+}
+.pay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.pay-head strong {
+  font-size: clamp(1.9rem, 5vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.countdown {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.75rem;
+  height: 4.75rem;
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.countdown svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.countdown circle {
+  fill: none;
+  stroke: #ffffff2b;
+  stroke-width: 3.5;
+}
+.countdown circle + circle {
+  stroke: #f0793f;
+  stroke-linecap: round;
+}
+.pay-card legend {
+  margin-bottom: 0.6rem;
+  font-weight: 750;
+}
+.pay-methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pay-methods label {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+  padding: 0.85rem;
+  border: 1px solid #ffffff47;
+  border-radius: 1rem;
+  transition: background-color 0.2s;
+}
+.pay-methods label:first-child {
+  grid-column: 1 / -1;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.9rem;
+}
+.pay-methods label:hover {
+  background: #ffffff14;
+}
+.pay-methods input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pay-methods b {
+  font-size: 1.0625rem;
+}
+.orders .pay-methods small {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.pay-methods label:has(:checked) {
+  color: var(--color-charcoal);
+  border-color: var(--color-flour);
+  background: var(--color-flour);
+}
+.orders .pay-methods label:has(:checked) small {
+  color: var(--muted);
+}
+.pay-methods label:focus-within {
+  outline: 3px solid #f0a37f;
+  outline-offset: 2px;
+}
+.pay-card .button {
+  width: 100%;
+}
+.pay-card .button.outline {
+  color: var(--color-flour);
+  border-color: var(--color-flour);
+}
+.pay-card .button.outline:hover {
+  color: var(--color-charcoal);
+  background: var(--color-flour);
+}
+.pay-card .error {
+  margin: 0;
+  color: #ffb79c;
+}
+.pay-check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+.pay-check span {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  border: 3px solid #ffffff40;
+  border-top-color: #f0793f;
+  border-radius: 50%;
+  animation: checking 0.9s linear infinite;
+}
+@keyframes checking {
+  to {
+    rotate: 1turn;
+  }
 }

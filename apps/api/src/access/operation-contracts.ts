@@ -32,7 +32,7 @@ const input = z.union([
   z.strictObject({ action: z.enum(['PREPARE', 'BAKE', 'PACK', 'READY_FOR_PICKUP', 'COMPLETE']) }),
 ])
 const items = z.array(
-  z.strictObject({ name: z.string(), sizeCm: z.int(), qty: z.int(), options: z.array(z.string()) }),
+  z.strictObject({ slug: z.string(), name: z.string(), sizeCm: z.int(), qty: z.int(), options: z.array(z.string()) }),
 )
 const ticket = z.strictObject({
   id: z.uuid(),
@@ -50,6 +50,7 @@ const ticket = z.strictObject({
   actions: z.array(action),
 })
 const row = summary.extend({
+  items,
   prepStartAt: z.iso.datetime(),
   attention: z.enum(['REMINDER', 'ESCALATED']).optional(),
   actions: z.array(action),
@@ -57,7 +58,6 @@ const row = summary.extend({
   zoneName: z.string().optional(),
 })
 const detail = row.extend({
-  items,
   courier: courier.optional(),
   kitchenNote: kitchenNote.optional(),
   contact: z

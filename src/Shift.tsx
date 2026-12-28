@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { request, type Access } from './access'
 import { submit } from './Account'
-import { hourLabel } from './Menu'
+import { Icon } from './Icons'
+import { hourLabel, productThumb } from './Menu'
 import { Button } from './motion'
 import type { Output } from '../apps/api/src/access/contracts'
 
@@ -109,7 +110,7 @@ export function Schedule({ access }: { access: Access }) {
   const { store, setStore, products, reload, waiting } = useShop()
   return (
     <>
-      <Head title="Jadwal dan kuota" note={store && 'Berlaku untuk ' + longDay.format(new Date(store.day)) + '.'}>
+      <Head title="Jadwal" note={store && longDay.format(new Date(store.day))}>
         <button className="back" disabled={access.busy} onClick={reload}>
           Muat ulang
         </button>
@@ -129,26 +130,52 @@ export function Schedule({ access }: { access: Access }) {
   )
 }
 
-// Quotas start from zero each day, so filling every box at once saves most of the typing.
-function Fill({ prefix, label }: { prefix: string; label: string }) {
-  const count = useRef<HTMLInputElement>(null)
+type Quotas = Record<string, number>
+function Quota({
+  name,
+  label,
+  value,
+  change,
+}: {
+  name: string
+  label: string
+  value: number
+  change: (value: number) => void
+}) {
+  const step = (by: number) => change(Math.min(10000, Math.max(0, (value || 0) + by)))
   return (
-    <div className="fill">
-      <label>
-        <span className="sr-only">{label}</span>
-        <input ref={count} type="number" inputMode="numeric" min={0} max={10000} defaultValue={10} />
-      </label>
-      <button
-        type="button"
-        className="button outline"
-        onClick={(event) => {
-          if (!count.current!.reportValidity() || !count.current!.value) return
-          const boxes = event.currentTarget.form!.querySelectorAll<HTMLInputElement>('[name^="' + prefix + '"]')
-          for (const box of boxes) box.value = count.current!.value
-        }}
-      >
-        Isi semua
+    <span className="quota">
+      <button type="button" aria-label={'Kurangi ' + label} disabled={!value} onClick={() => step(-1)}>
+        <Icon name="minus" size={18} />
       </button>
+      <input
+        type="number"
+        inputMode="numeric"
+        name={name}
+        aria-label={label}
+        required
+        min={0}
+        max={10000}
+        value={Number.isNaN(value) ? '' : value}
+        onChange={(e) => change(e.target.valueAsNumber)}
+      />
+      <button type="button" aria-label={'Tambah ' + label} onClick={() => step(1)}>
+        <Icon name="plus" size={18} />
+      </button>
+    </span>
+  )
+}
+
+// Quotas start from zero each day, so one tap fills every box.
+function Fill({ label, fill }: { label: string; fill: (value: number) => void }) {
+  return (
+    <div className="fill" role="group" aria-label={label}>
+      <span>Isi semua</span>
+      {[5, 10, 20].map((n) => (
+        <button key={n} type="button" onClick={() => fill(n)}>
+          {n}
+        </button>
+      ))}
     </div>
   )
 }
@@ -166,7 +193,14 @@ function ScheduleForm({
 }) {
   const [opens, setOpens] = useState(store.opensAtMinute)
   const [closes, setCloses] = useState(store.closesAtMinute)
+  const [hourly, setHourly] = useState<Quotas>(() =>
+    Object.fromEntries(store.hours.map((h) => [h.hour, h.capacity])),
+  )
+  const [limits, setLimits] = useState<Quotas>(() =>
+    Object.fromEntries(store.limits.map((l) => [l.slug, l.capacity])),
+  )
   const hours = store.hours.filter((h) => h.hour * 60 >= opens && h.hour * 60 < closes)
+  const top = Math.max(1, ...hours.map(({ hour }) => hourly[hour] || 0))
   return (
     <form
       className="stack"
@@ -179,8 +213,8 @@ function ScheduleForm({
             prepMinutes: amount(fields, 'prepMinutes'),
             plan: {
               day: store.day,
-              hours: hours.map(({ hour }) => ({ hour, capacity: amount(fields, 'hour-' + hour) })),
-              limits: store.limits.map(({ slug }) => ({ slug, capacity: amount(fields, 'limit-' + slug) })),
+              hours: hours.map(({ hour }) => ({ hour, capacity: hourly[hour] })),
+              limits: store.limits.map(({ slug }) => ({ slug, capacity: limits[slug] })),
             },
           },
           access.session,
@@ -195,7 +229,7 @@ function ScheduleForm({
         <h2>Jam buka</h2>
         <div className="grid-fields">
           <label>
-            Buka (WITA)
+            Buka
             <select value={opens} onChange={(e) => setOpens(Number(e.target.value))}>
               {store.hours.map(({ hour }) => (
                 <option key={hour} value={hour * 60}>
@@ -205,7 +239,7 @@ function ScheduleForm({
             </select>
           </label>
           <label>
-            Tutup (WITA)
+            Tutup
             <select value={closes} onChange={(e) => setCloses(Number(e.target.value))}>
               {store.hours.map(({ hour }) => (
                 <option key={hour} value={(hour + 1) * 60}>
@@ -214,7 +248,7 @@ function ScheduleForm({
               ))}
             </select>
           </label>
-          <Amount name="prepMinutes" label="Persiapan (menit)" value={store.prepMinutes} min={1} max={120} />
+          <Amount name="prepMinutes" label="Menit persiapan" value={store.prepMinutes} min={1} max={120} />
         </div>
         {opens >= closes && (
           <p role="alert" className="error">
@@ -224,42 +258,54 @@ function ScheduleForm({
       </section>
       <section className="panel">
         <div className="panel-head">
-          <div>
-            <h2>Kuota dapur per jam</h2>
-            <p>Jumlah pizza yang bisa mulai dibuat tiap jam. Nol berarti jam itu ditutup.</p>
-          </div>
-          <Fill prefix="hour-" label="Kuota untuk semua jam" />
+          <h2>Pizza per jam</h2>
+          <Fill
+            label="Kuota untuk semua jam"
+            fill={(n) => setHourly((old) => Object.fromEntries(Object.keys(old).map((k) => [k, n])))}
+          />
         </div>
-        <div className="grid-fields small">
-          {hours.map(({ hour, capacity }) => (
-            <Amount
-              key={hour}
-              label={hourLabel(hour * 60)}
-              name={'hour-' + hour}
-              value={capacity}
-              max={10000}
-            />
+        <div className="hour-bars">
+          {hours.map(({ hour }) => (
+            <div key={hour}>
+              <span className="hour-track" aria-hidden="true">
+                <i style={{ height: ((hourly[hour] || 0) / top) * 100 + '%' }} />
+              </span>
+              <span>{hourLabel(hour * 60)}</span>
+              <Quota
+                name={'hour-' + hour}
+                label={'kuota pukul ' + hourLabel(hour * 60)}
+                value={hourly[hour]}
+                change={(n) => setHourly((old) => ({ ...old, [hour]: n }))}
+              />
+            </div>
           ))}
         </div>
       </section>
       <section className="panel">
         <div className="panel-head">
-          <div>
-            <h2>Batas per pizza</h2>
-            <p>Jumlah yang bisa dijual hari ini. Setelah habis, situs menandainya “Habis”.</p>
-          </div>
-          <Fill prefix="limit-" label="Batas untuk semua pizza" />
+          <h2>Stok hari ini</h2>
+          <Fill
+            label="Stok untuk semua pizza"
+            fill={(n) => setLimits((old) => Object.fromEntries(Object.keys(old).map((k) => [k, n])))}
+          />
         </div>
-        <div className="grid-fields">
-          {store.limits.map(({ slug, capacity }) => (
-            <Amount
-              key={slug}
-              name={'limit-' + slug}
-              label={products.find((p) => p.slug === slug)?.name ?? slug}
-              value={capacity}
-              max={10000}
-            />
-          ))}
+        <div className="stock">
+          {store.limits.map(({ slug }) => {
+            const pizza = products.find((p) => p.slug === slug)
+            const name = pizza?.name ?? slug
+            return (
+              <div key={slug} className={limits[slug] ? '' : 'out'}>
+                {pizza && <img src={productThumb(pizza.image)} width="256" height="256" alt="" />}
+                <b>{name}</b>
+                <Quota
+                  name={'limit-' + slug}
+                  label={'stok ' + name}
+                  value={limits[slug]}
+                  change={(n) => setLimits((old) => ({ ...old, [slug]: n }))}
+                />
+              </div>
+            )
+          })}
         </div>
       </section>
       <div className="savebar">
@@ -275,7 +321,7 @@ export function Areas({ access }: { access: Access }) {
   const { store, setStore, waiting } = useShop()
   return (
     <>
-      <Head title="Area antar" note="Ongkir dan perkiraan waktu yang tampil di keranjang pelanggan." />
+      <Head title="Area antar" />
       {store ? (
         <div className="stack">
           {store.zones.map((z) => (
@@ -301,12 +347,15 @@ export function Areas({ access }: { access: Access }) {
               })}
             >
               <div>
-                <h2>{z.name}</h2>
-                <Switch name="active" value={z.active} label="Terima pengantaran" />
+                <h2>
+                  <Icon name="pin" size={18} />
+                  {z.name}
+                </h2>
+                <Switch name="active" value={z.active} label="Aktif" />
               </div>
               <Amount name="fee" value={z.fee} label="Ongkir" unit="Rp" />
-              <Amount name="minMinutes" value={z.minMinutes} label="Menit tercepat" min={1} max={180} />
-              <Amount name="maxMinutes" value={z.maxMinutes} label="Menit terlama" min={1} max={180} />
+              <Amount name="minMinutes" value={z.minMinutes} label="Tercepat" unit="mnt" min={1} max={180} />
+              <Amount name="maxMinutes" value={z.maxMinutes} label="Terlama" unit="mnt" min={1} max={180} />
               <button className="button outline" disabled={access.busy} aria-label={'Simpan ' + z.name}>
                 Simpan
               </button>

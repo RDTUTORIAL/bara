@@ -47,36 +47,26 @@ Lihat [peta jalan produksi](docs/production/ROADMAP.md) untuk batas setiap fase.
 
 ## Akses pelanggan dan staf
 
-Jika sebelumnya memakai fase 1–3, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambahkan tabel pesanan tanpa menghapus data lama. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kehilangan kunci itu membuat faktor kedua staf yang sudah ada tidak bisa dibaca. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
+Jika sebelumnya memakai fase 1–3, hentikan API lama, ulangi `npm install` dan `npm run db:setup`, lalu jalankan lagi `npm run start:api` dan `npm run dev` di terminal terpisah. Migrasi menambahkan tabel pesanan tanpa menghapus data lama. Jangan menghapus volume atau mengganti `BARA_FACTOR_KEY` yang dibuat di `apps/api/.env`. Kunci itu mengenkripsi alamat sesi pembayaran Midtrans. Saat mengubah port API, samakan `VITE_API_PORT` di terminal yang menjalankan Vite.
 
 ### Pelanggan dan tamu
 
-1. Buka [Akun saya](http://127.0.0.1:5183/akun) lewat ikon orang atau navigasi ponsel. Gunakan data uji. Pilih **Buat akun** dan masukkan email serta sandi 15–128 karakter.
-2. Jalankan `npm run mail:local` di terminal interaktif. Buka tautan verifikasi terbaru dan masukkan kembali sandi pendaftaran. Tautan berlaku 24 jam. Jika kedaluwarsa, daftar lagi dengan email yang sama. Akun yang sudah terverifikasi tidak akan ditimpa.
-3. Masuk, simpan profil dan alamat. Tambahkan pizza lalu pilih **Gunakan data akun** dan **Pakai data di checkout**. Pada tahap pengiriman pilih alamat tersimpan. Untuk memesan sebagai tamu, isi formulir checkout langsung tanpa membuka akun.
-4. Gunakan **Lupa sandi?** untuk mencoba pemulihan. Tautan terakhir berlaku 15 menit. Setelah berhasil, semua sesi akun tersebut berakhir. Menyelesaikan verifikasi atau reset juga mengakhiri sesi pelanggan lain yang sedang terbuka di browser yang sama.
+1. Buka [Akun saya](http://127.0.0.1:5183/akun) lewat ikon orang atau navigasi ponsel. Gunakan data uji. Pilih **Buat akun** dan masukkan email serta sandi minimal 8 karakter. Akun langsung aktif dan langsung masuk, tanpa email verifikasi.
+2. Simpan profil dan alamat. Tambahkan pizza lalu pilih **Gunakan data akun** dan **Pakai data di checkout**. Pada tahap pengiriman pilih alamat tersimpan. Untuk memesan sebagai tamu, isi formulir checkout langsung tanpa membuka akun.
+
+Belum ada pemulihan sandi mandiri, karena situs tidak mengirim email.
 
 ### Pemilik dan staf
 
-Untuk mencoba tanpa aplikasi autentikator, buat satu pemilik uji setelah `npm run build:api`:
+Buat pemilik pertama setelah `npm run build:api`:
 
 ```sh
-npm run -s staff:demo   # email dan sandi acak
-npm run -s staff:code   # kode autentikator berikutnya
+npm run owner -- pemilik@example.test
 ```
 
-Menjalankan `staff:demo` lagi mengganti sandi dan mengakhiri sesinya. Kedua perintah hanya berjalan di lingkungan `development`. Langkah di bawah memperagakan undangan sebenarnya.
+Perintah ini mencetak sandi acak sekali. Isi `BARA_OWNER_PASSWORD` di lingkungan untuk memilih sandi sendiri. Menjalankannya lagi untuk email yang sama mengganti sandi dan mengakhiri sesi lama. Email akun pelanggan tidak bisa dipakai.
 
-Halaman staf ada di web yang sama, di `/staf`. Untuk pertama kali, gunakan alamat uji milik pemilik yang belum pernah dipakai akun pelanggan.
-
-```sh
-npm run owner:invite -- pemilik@example.test
-npm run mail:local
-```
-
-Buka tautan undangan dan pindai kode QR dengan aplikasi autentikator TOTP. Kunci manual ada di samping QR untuk kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5183/staf).
-
-Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur langsung masuk ke antrean sesuai peran. Admin dan pemilik mendapat menu samping.
+Masuk di [akses staf](http://127.0.0.1:5183/staf) dengan email dan sandi. Halaman **Tim** hanya untuk pemilik: tambah akun dengan nama, email, sandi dan peran, ubah, nonaktifkan atau hapus. Perubahan sandi, peran atau status mengakhiri sesi akun itu. Pemilik aktif terakhir dan akun yang sedang dipakai tidak bisa dihapus. Kasir dan dapur langsung masuk ke papan sesuai peran. Admin dan pemilik mendapat menu samping.
 
 ### Mengelola menu
 
@@ -139,7 +129,6 @@ Jalankan `npm run test:access` untuk skenario tiga layar dan `npm run test:stagi
 ### Batas lingkungan lokal
 
 - Pakai host `127.0.0.1` dan port web 5183 untuk pelanggan dan staf. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
-- `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Jika surat pelanggan tidak muncul, periksa izin folder di terminal API. Respons web tetap sama saat pengiriman gagal agar status pendaftaran tidak terungkap. Staging dapat mengirim lewat SMTP. Kunci faktor kedua hanya tampil di halaman aktivasi dan tidak ikut di surat.
 - Lihat [kontrak akses, katalog dan pesanan](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
 
 ## Pengujian

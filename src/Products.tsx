@@ -30,7 +30,7 @@ export function ProductList({ access }: { access: Access }) {
     })
   return (
     <>
-      <Head title="Menu" note={products && pizzas + ' dari ' + limit + ' pizza, ditambah pizza racikan.'}>
+      <Head title="Menu" note={products && pizzas + ' dari ' + limit + ' pizza'}>
         {pizzas < limit && (
           <Link className="button" to="/staf/menu/baru">
             <Icon name="plus" size={18} />
@@ -39,67 +39,39 @@ export function ProductList({ access }: { access: Access }) {
         )}
       </Head>
       {store && products ? (
-        <div className="panel table-panel">
-          <table className="products">
-            <thead>
-              <tr>
-                <th>Pizza</th>
-                <th className="num">28 cm</th>
-                <th className="num">33 cm</th>
-                <th className="num">Kuota hari ini</th>
-                <th>Dijual</th>
-                <th>
-                  <span className="sr-only">Tindakan</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => {
-                const quota = store.limits.find((l) => l.slug === p.slug)?.capacity ?? 0
-                const large = price(p, 33)
-                return (
-                  <tr key={p.slug}>
-                    <th scope="row">
-                      <Link to={'/staf/menu/' + p.slug}>
-                        <img src={productThumb(p.image)} width="256" height="256" alt="" />
-                        <span>
-                          {p.name}
-                          <small>{p.ingredients || 'Pelanggan memilih sendiri dasar, keju dan topping.'}</small>
-                        </span>
-                      </Link>
-                    </th>
-                    <td className="num" data-label="28 cm">
-                      {rupiah(price(p, 28) ?? 0)}
-                    </td>
-                    <td className="num" data-label="33 cm">
-                      {large ? rupiah(large) : '–'}
-                    </td>
-                    <td className="num" data-label="Kuota">
-                      {quota || <Link to="/staf/jadwal">Isi kuota</Link>}
-                    </td>
-                    <td>
-                      <label className="switch bare">
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          aria-label={p.name + ' dijual'}
-                          checked={p.active}
-                          disabled={access.busy}
-                          onChange={() => void toggle(p)}
-                        />
-                      </label>
-                    </td>
-                    <td>
-                      <Link className="edit" to={'/staf/menu/' + p.slug} aria-label={'Ubah ' + p.name}>
-                        Ubah
-                      </Link>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ul className="menu-cards">
+          {products.map((p) => {
+            const quota = store.limits.find((l) => l.slug === p.slug)?.capacity ?? 0
+            const large = price(p, 33)
+            return (
+              <li key={p.slug} className={'panel' + (p.active ? '' : ' off')}>
+                <Link to={'/staf/menu/' + p.slug}>
+                  <img src={productThumb(p.image)} width="256" height="256" alt="" />
+                  <h2>{p.name}</h2>
+                  <span className="menu-price">
+                    {rupiah(price(p, 28) ?? 0)}
+                    {large && <small>{rupiah(large)} besar</small>}
+                  </span>
+                </Link>
+                <div>
+                  <Link className={'pill' + (quota ? '' : ' hot')} to="/staf/jadwal">
+                    {quota ? 'Stok ' + quota : 'Isi stok'}
+                  </Link>
+                  <label className="switch bare">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label={p.name + ' dijual'}
+                      checked={p.active}
+                      disabled={access.busy}
+                      onChange={() => void toggle(p)}
+                    />
+                  </label>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       ) : (
         waiting
       )}
@@ -177,8 +149,7 @@ function Photo({ access, value, change }: { access: Access; value: Picked; chang
             }}
           />
         </label>
-        <p>Foto dari atas, pizza di tengah. JPG, PNG atau WebP, minimal 600 piksel, maksimal 10 MB.</p>
-        <p>Foto tanpa latar transparan dipotong bulat otomatis.</p>
+        <p>Dari atas, pizza di tengah. JPG, PNG atau WebP, 600 piksel ke atas, maksimal 10 MB.</p>
         {value.error && (
           <p role="alert" className="error">
             {value.error}

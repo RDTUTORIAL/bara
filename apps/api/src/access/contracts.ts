@@ -6,10 +6,8 @@ import { catalogRoutes } from './catalog-contracts.js'
 import { z } from 'zod'
 
 export const email = z.email().max(254).toLowerCase()
-export const password = z.string().min(15).max(128)
+export const password = z.string().min(8).max(128)
 const credentials = z.strictObject({ email, password })
-const confirm = z.strictObject({ token, password })
-const ok = z.strictObject({ ok: z.literal(true) })
 const profile = z.strictObject({
   name: z.string().trim().min(2).max(80),
   phone,
@@ -22,14 +20,13 @@ const address = z.strictObject({
 const info = z.strictObject({ email, name: z.string(), phone: z.string() })
 const saved = address.extend({ id: z.uuid() })
 const staffRole = z.enum(['KITCHEN', 'CASHIER', 'ADMIN', 'OWNER'])
-const code = z.string().regex(/^\d{6}$/)
+const staffName = z.string().trim().min(2).max(80)
 const member = z.strictObject({
-  id: z.uuid(), email, role: staffRole, active: z.boolean(), version: z.number().int(), invited: z.boolean(),
+  id: z.uuid(), email, name: z.string(), role: staffRole, active: z.boolean(), version: z.number().int(),
 })
 const change = z.strictObject({
-  role: staffRole.optional(), active: z.boolean().optional(),
-  reason: z.enum(['ROLE_CHANGE', 'SHIFT_END', 'ACCESS_RESTORED', 'ACCESS_REVOKED']),
-}).refine(v => v.role !== undefined || v.active !== undefined)
+  name: staffName, email, password, role: staffRole, active: z.boolean(),
+}).partial().refine(v => Object.keys(v).length > 0)
 const session = z.strictObject({
   actor: z.strictObject({
     role: z.enum(['GUEST', 'CUSTOMER', 'ANONYMOUS', ...staffRole.options]),
@@ -63,10 +60,7 @@ export const routes = {
   ...operationRoutes,
   ...paymentRoutes,
   session: { method: 'GET', path: '/session', status: 200, output: session },
-  register: { method: 'POST', path: '/accounts', status: 202, input: credentials, output: ok, limited: true },
-  verify: { method: 'POST', path: '/account-verifications', status: 200, input: confirm, output: ok, limited: true },
-  reset: { method: 'POST', path: '/password-resets', status: 202, input: z.strictObject({ email }), output: ok, limited: true },
-  recover: { method: 'POST', path: '/password-resets/confirm', status: 200, input: confirm, output: ok, limited: true },
+  register: { method: 'POST', path: '/accounts', status: 201, input: credentials, output: session, limited: true },
   login: { method: 'POST', path: '/sessions', status: 200, input: credentials, output: session, limited: true },
   logout: { method: 'DELETE', path: '/sessions/current', status: 204 },
   me: { method: 'GET', path: '/me', status: 200, output: info, auth: 'CUSTOMER' },
@@ -76,14 +70,12 @@ export const routes = {
   editAddress: { method: 'PATCH', path: '/me/addresses/:id', status: 200, input: address.partial(), output: saved, auth: 'CUSTOMER' },
   removeAddress: { method: 'DELETE', path: '/me/addresses/:id', status: 204, auth: 'CUSTOMER' },
   staffSession: { method: 'GET', path: '/staff/session', status: 200, output: session },
-  enroll: { method: 'POST', path: '/staff/enrollments', status: 200, input: z.strictObject({ token }), output: z.strictObject({ email, secret: z.string() }), limited: true },
-  activate: { method: 'POST', path: '/staff/activations', status: 200, input: confirm.extend({ code }), output: session, limited: true },
-  staffLogin: { method: 'POST', path: '/staff/sessions', status: 200, input: credentials.extend({ code }), output: session, limited: true },
-  reauth: { method: 'POST', path: '/staff/reauthentications', status: 200, input: z.strictObject({ password, code }), output: ok, auth: 'STAFF', limited: true },
+  staffLogin: { method: 'POST', path: '/staff/sessions', status: 200, input: credentials, output: session, limited: true },
   staffLogout: { method: 'DELETE', path: '/staff/sessions/current', status: 204, auth: 'STAFF' },
   staffUsers: { method: 'GET', path: '/staff/users', status: 200, auth: 'OWNER', output: z.strictObject({ items: z.array(member) }) },
-  invite: { method: 'POST', path: '/staff/users', status: 201, input: z.strictObject({ email, role: staffRole }), output: member, auth: 'OWNER', limited: true },
+  addStaff: { method: 'POST', path: '/staff/users', status: 201, input: credentials.extend({ name: staffName, role: staffRole }), output: member, auth: 'OWNER', limited: true },
   changeStaff: { method: 'PATCH', path: '/staff/users/:id', status: 200, input: change, output: member, auth: 'OWNER' },
+  removeStaff: { method: 'DELETE', path: '/staff/users/:id', status: 204, auth: 'OWNER' },
 } as const satisfies Record<string, Route>
 
 export type Operation = keyof typeof routes

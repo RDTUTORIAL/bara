@@ -43,10 +43,8 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     DATABASE_URL: 'postgresql://bara:' + password + '@' + address + '/bara_test',
   }
   const config = readConfig(env)
-  config.mailDir = mkdtempSync(join(tmpdir(), 'bara-mail-'))
   config.mediaDir = mkdtempSync(join(tmpdir(), 'bara-media-'))
   t.after(() => rmSync(config.mediaDir, { recursive: true, force: true }))
-  t.after(() => rmSync(config.mailDir, { recursive: true, force: true }))
   let time='17:01'
   const clock = { set(value) { time=value } }
   const now = () => new Date('2026-12-16T'+time+':00+08:00')
@@ -160,7 +158,7 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
     await t.test('account and staff screens in Chromium', t => accessBrowser(t, base, db, config, settle, restart))
     return
   }
-  await buyerTests(t, base, db, config)
+  await buyerTests(t, base, db)
   await staffTests(t, base, db, config, clock)
   // Use a fresh API process boundary after the suite that deliberately exhausts login limits.
   const fresh = await createApp(config, now)

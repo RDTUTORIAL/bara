@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
 import { orderStream, request, watchSession, type Access } from './access'
-import { stages } from './fulfillment'
+import { inLane, lanes, today } from './fulfillment'
+import { Icon } from './Icons'
 import { watchOrders } from './live'
 import { hourLabel } from './Menu'
-import { today } from './Operations'
 import { rupiah } from './order'
 import { Head, useShop, type Store } from './Shift'
 
@@ -60,7 +60,7 @@ function Week({ week }: { week: Daily[] }) {
   const top = niceTop(Math.max(...week.map((d) => d.gross)))
   return (
     <section className="panel week" aria-labelledby="week-title">
-      <h2 id="week-title">Dana masuk 7 hari terakhir</h2>
+      <h2 id="week-title">Dana masuk 7 hari</h2>
       {top ? (
         <div className="bars" style={{ '--n': week.length } as React.CSSProperties}>
           <div className="bars-axis" aria-hidden="true">
@@ -86,10 +86,11 @@ function Week({ week }: { week: Daily[] }) {
           </ul>
         </div>
       ) : (
-        <p className="blank">Belum ada dana masuk minggu ini. Grafik muncul setelah pembayaran pertama.</p>
+        <p className="blank">Belum ada dana masuk minggu ini.</p>
       )}
+      {top > 0 && (
       <details>
-        <summary>Lihat sebagai tabel</summary>
+        <summary>Tabel</summary>
         <table>
           <thead>
             <tr>
@@ -109,50 +110,72 @@ function Week({ week }: { week: Daily[] }) {
           </tbody>
         </table>
       </details>
+      )}
     </section>
   )
 }
 
+const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar', hour: '2-digit', minute: '2-digit' })
+function nowMinute() {
+  const [hour, minute] = clock.format(new Date()).split(':').map(Number)
+  return hour * 60 + minute
+}
+
 function Service({ store, access, saved }: { store: Store; access: Access; saved: (s: Store) => void }) {
+  const [minute, setMinute] = useState(nowMinute)
+  useEffect(() => {
+    const timer = setInterval(() => setMinute(nowMinute()), 60000)
+    return () => clearInterval(timer)
+  }, [])
+  const opens = store.opensAtMinute
+  const closes = store.closesAtMinute
+  const passed = Math.min(100, Math.max(0, ((minute - opens) / (closes - opens)) * 100))
   const tasks = [
-    !store.hours.some((h) => h.capacity) && 'Isi kuota dapur per jam untuk hari ini',
-    !store.limits.some((l) => l.capacity) && 'Isi batas pizza untuk hari ini',
+    !store.hours.some((h) => h.capacity) && 'Isi kuota dapur',
+    !store.limits.some((l) => l.capacity) && 'Isi batas pizza',
   ].filter((t) => typeof t === 'string')
   return (
     <section className={'panel service ' + (store.paused ? 'paused' : 'live')}>
-      <div className="panel-head">
-        <div>
-          <h2>{store.paused ? 'Layanan dijeda' : 'Layanan aktif'}</h2>
-          <p>
-            {store.paused ? 'Pelanggan bisa melihat menu, tapi belum bisa memesan.' : 'Pelanggan bisa memesan pada jam buka.'}{' '}
-            {hourLabel(store.opensAtMinute)} – {hourLabel(store.closesAtMinute)} WITA.
-          </p>
+      <span className="service-fire">
+        <Icon name="flame" size={36} />
+      </span>
+      <div className="service-state">
+        <h2>{store.paused ? 'Dijeda' : 'Menerima pesanan'}</h2>
+        <div className="service-day">
+          <span>{hourLabel(opens)}</span>
+          <span className="service-track" aria-hidden="true">
+            <i style={{ width: passed + '%' }} />
+          </span>
+          <span>{hourLabel(closes)}</span>
         </div>
-        <button
-          className={'button' + (store.paused ? '' : ' outline')}
-          disabled={access.busy}
-          onClick={() =>
-            access.run(async () => {
-              const next = await request(
-                'editStore',
-                { paused: !store.paused },
-                access.session,
-                undefined,
-                store.version,
-              )
-              saved(next)
-              access.setNotice(next.paused ? 'Layanan dijeda.' : 'Layanan dibuka.')
-            })
-          }
-        >
-          {store.paused ? 'Buka layanan' : 'Jeda layanan'}
-        </button>
       </div>
+      <button
+        className={'button' + (store.paused ? '' : ' outline')}
+        disabled={access.busy}
+        onClick={() =>
+          access.run(async () => {
+            const next = await request(
+              'editStore',
+              { paused: !store.paused },
+              access.session,
+              undefined,
+              store.version,
+            )
+            saved(next)
+            access.setNotice(next.paused ? 'Layanan dijeda.' : 'Layanan dibuka.')
+          })
+        }
+      >
+        {store.paused ? 'Buka layanan' : 'Jeda layanan'}
+      </button>
       {tasks.length > 0 && (
         <ul className="tasks">
           {tasks.map((task) => (
             <li key={task}>
-              <Link to="/staf/jadwal">{task}</Link>
+              <Link to="/staf/jadwal">
+                <Icon name="alert" size={18} />
+                {task}
+              </Link>
             </li>
           ))}
         </ul>
@@ -161,72 +184,99 @@ function Service({ store, access, saved }: { store: Store; access: Access; saved
   )
 }
 
-function Attention() {
+// The same four lanes as the order board, as live counts.
+function Pipeline() {
   const [orders, setOrders] = useState<Row[]>()
-  const [connection, setConnection] = useState('')
+  const [failed, setFailed] = useState(false)
   const [money, setMoney] = useState({ refunds: 0, cases: 0 })
   useEffect(
     () =>
       watchOrders(
         orderStream('/staff/events'),
-        () => request('staffOrders', {}),
+        () => request('staffOrders', { limit: '100' }),
         (result) => {
           setOrders(result.items)
+          setFailed(false)
           return result.items
         },
-        () => setOrders(undefined),
-        setConnection,
+        () => {
+          setOrders(undefined)
+          setFailed(true)
+        },
+        () => {},
       ),
     [],
   )
   useEffect(
     () =>
       watchSession(async () => {
-        const [refunds, cases] = await Promise.all([request('refunds', undefined), request('paymentCases', undefined)])
-        setMoney({
-          refunds: refunds.items.filter((r) => ['REQUESTED', 'MANUAL', 'REVIEW'].includes(r.state)).length,
-          cases: cases.items.length,
-        })
+        try {
+          const [refunds, cases] = await Promise.all([
+            request('refunds', undefined),
+            request('paymentCases', undefined),
+          ])
+          setMoney({
+            refunds: refunds.items.filter((r) => ['REQUESTED', 'MANUAL', 'REVIEW'].includes(r.state)).length,
+            cases: cases.items.length,
+          })
+        } catch {
+          // The next tick reads the counts again.
+        }
       }, 30000),
     [],
   )
-  const urgent = orders?.filter((o) => o.attention || o.paymentStatus === 'REVIEW' || o.fulfillmentStatus === 'AWAITING_ACCEPTANCE')
-  const clear = urgent && !urgent.length && !money.refunds && !money.cases
+  const count = (lane: (typeof lanes)[number]) => orders?.filter((o) => inLane(lane, o.fulfillmentStatus)).length
   return (
-    <section className="panel attention" aria-labelledby="attention-title">
-      <h2 id="attention-title">Perlu tindakan</h2>
-      <p className="connection" role="status">
-        {connection}
-      </p>
-      <ul>
-        {urgent?.slice(0, 6).map((o) => (
-          <li key={o.id}>
+    <section aria-label="Pesanan berjalan">
+      <ul className="pipeline">
+        {lanes.map((lane) => (
+          <li key={lane.id} className={lane.id === 'new' && count(lane) ? 'hot' : ''}>
             <Link to="/staf/pesanan">
-              <b>{o.number}</b>
-              <span>{o.paymentStatus === 'REVIEW' ? 'Dana diperiksa' : stages[o.fulfillmentStatus]}</span>
+              <Icon name={lane.icon} size={24} />
+              <b>{count(lane) ?? '–'}</b>
+              {lane.label}
             </Link>
           </li>
         ))}
-        {money.refunds > 0 && (
-          <li>
-            <Link to="/staf/pembayaran">
-              <b>{money.refunds} pengembalian dana</b>
-              <span>Menunggu keputusan</span>
-            </Link>
-          </li>
-        )}
-        {money.cases > 0 && (
-          <li>
-            <Link to="/staf/pembayaran">
-              <b>{money.cases} kasus pembayaran</b>
-              <span>Perlu diperiksa</span>
-            </Link>
-          </li>
-        )}
       </ul>
-      {!urgent && <p>Membaca antrean…</p>}
-      {clear && <p className="blank">Semua beres. Pesanan baru muncul di sini.</p>}
+      {failed && (
+        <p role="alert" className="error">
+          Pesanan belum bisa dibaca. Dicoba lagi otomatis.
+        </p>
+      )}
+      {(money.refunds > 0 || money.cases > 0) && (
+        <ul className="alerts">
+          {money.refunds > 0 && (
+            <li>
+              <Link to="/staf/pembayaran">
+                <Icon name="refund" />
+                <span>Pengembalian menunggu</span>
+                <b>{money.refunds}</b>
+              </Link>
+            </li>
+          )}
+          {money.cases > 0 && (
+            <li>
+              <Link to="/staf/pembayaran">
+                <Icon name="alert" />
+                <span>Pembayaran perlu dicek</span>
+                <b>{money.cases}</b>
+              </Link>
+            </li>
+          )}
+        </ul>
+      )}
     </section>
+  )
+}
+
+function Trend({ now, before, money = false }: { now: number; before: number; money?: boolean }) {
+  const change = now - before
+  const amount = money ? short.format(Math.abs(change)) : Math.abs(change)
+  return (
+    <dd className="was">
+      {change ? (change > 0 ? '+' : '−') + amount + ' dari kemarin' : 'Sama seperti kemarin'}
+    </dd>
   )
 }
 
@@ -236,33 +286,37 @@ export function Overview({ access }: { access: Access }) {
   const now = week?.at(-1)
   const before = week?.at(-2)
   const figures = now &&
-    before && [
-      ['Dana masuk', rupiah(now.gross), rupiah(before.gross)],
-      ['Pesanan', now.orders, before.orders],
-      ['Selesai', now.completed, before.completed],
-      ['Dibatalkan', now.cancelled, before.cancelled],
-    ]
+    before &&
+    ([
+      ['Dana masuk', 'card', now.gross, before.gross],
+      ['Pesanan', 'orders', now.orders, before.orders],
+      ['Selesai', 'check', now.completed, before.completed],
+      ['Batal', 'close', now.cancelled, before.cancelled],
+    ] as const)
   return (
     <>
       <Head title="Ringkasan" note={full.format(new Date(today()))} />
       <div className="stack">
         {store ? <Service store={store} access={access} saved={setStore} /> : waiting}
-        {figures ? (
-          <dl className="figures panel">
-            {figures.map(([label, value, previous]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-                <dd className="was">Kemarin {previous}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p role="status">{failed ? 'Laporan belum bisa dimuat. Dicoba lagi otomatis.' : 'Membaca laporan…'}</p>
-        )}
+        <Pipeline />
         <div className="overview-grid">
           {week && <Week week={week} />}
-          <Attention />
+          {figures ? (
+            <dl className="figures panel">
+              {figures.map(([label, icon, value, previous]) => (
+                <div key={label}>
+                  <dt>
+                    <Icon name={icon} size={18} />
+                    {label}
+                  </dt>
+                  <dd>{icon === 'card' ? rupiah(value) : value}</dd>
+                  <Trend now={value} before={previous} money={icon === 'card'} />
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p role="status">{failed ? 'Laporan belum bisa dimuat. Dicoba lagi otomatis.' : 'Membaca laporan…'}</p>
+          )}
         </div>
       </div>
     </>

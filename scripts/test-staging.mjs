@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
-import { TOTP } from 'otpauth'
 
 const domain = 'stage.bara.test'
 const project = 'bara-smoke-' + randomBytes(8).toString('hex')
@@ -144,29 +143,17 @@ try {
   assert.match(denied, /^HTTP\/\S+ 403/)
   assert.doesNotMatch(denied, /access-control-allow-origin/i)
 
-  compose('exec', '-T', 'api', 'node', 'apps/api/dist/owner.js', 'owner@example.org')
-  // Only this ephemeral project's single synthetic invitation. Never log the token.
-  const invite = JSON.parse(
-    compose(
-      'exec',
-      '-T',
-      'api',
-      'node',
-      '--input-type=module',
-      '-e',
-      `
-    import {readConfig} from './apps/api/dist/config.js'
-    import {readFileSync,readdirSync} from 'node:fs'
-    const {mailDir} = readConfig(process.env)
-    process.stdout.write(readFileSync(mailDir + '/' + readdirSync(mailDir)[0]))
-  `,
-    ),
+  const password = secret()
+  compose(
+    'exec', '-T', '-e', 'BARA_OWNER_PASSWORD=' + password,
+    'api', 'node', 'apps/api/dist/owner.js', 'owner@example.org',
   )
-  assert.equal(new URL(invite.url).origin, web)
-  await page.goto(invite.url)
-  await page.locator('[name=password]').fill(secret())
-  await page.locator('[name=code]').fill(new TOTP({ secret: await page.locator('.enrollment code').innerText() }).generate())
-  await page.getByRole('button', { name: 'Aktifkan', exact: true }).click()
+  await page.goto(web + '/staf')
+  await page.locator('[name=email]').fill('owner@example.org')
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await page.getByRole('heading', { name: 'Ringkasan', exact: true }).waitFor()
+  await page.goto(web + '/staf/pesanan')
   await page.getByText('Terhubung langsung').waitFor()
   // Observe a real frame on the application's own stream, beyond the opening headers.
   const network = await context.newCDPSession(page)

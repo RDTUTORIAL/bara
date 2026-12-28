@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
 
 export const web = 'http://127.0.0.1:5183'
 export const stranger = 'http://127.0.0.1:5184'
@@ -36,20 +35,7 @@ export function client(base, staff = false, origin = web) {
   return { state, call, begin: () => call('GET', staff ? '/staff/session' : '/session', undefined, 200) }
 }
 
-export function letter(dir, email, kind) {
-  const messages = readdirSync(dir).map(file => {
-    assert.equal(statSync(dir + '/' + file).mode & 0o777, 0o600)
-    return JSON.parse(readFileSync(dir + '/' + file, 'utf8'))
-  })
-  const msg = messages.filter(m => m.email === email && m.kind === kind).sort((a,b) => b.created - a.created)[0]
-  assert.ok(msg, 'expected local ' + kind)
-  const url = new URL(msg.url)
-  assert.equal(url.search, '')
-  return { ...msg, token: new URLSearchParams(url.hash.slice(1)).get(kind) }
-}
-
-export async function buyerTests(t, base, db, config) {
-  const mail = config.mailDir
+export async function buyerTests(t, base, db) {
   const a = client(base)
   const b = client(base)
   const email = 'test@example.org'
@@ -70,37 +56,36 @@ export async function buyerTests(t, base, db, config) {
     await a.call('POST', '/accounts', { ...credentials, password: 'tiny' }, 400)
     await a.call('POST', '/accounts', { ...credentials, password: 'a'.repeat(20000) }, 413)
   })
-  async function register(c, address) {
-    await c.call('POST', '/accounts', { email: address.toUpperCase(), password }, 202)
-    const { token } = letter(mail, address, 'verify')
-    assert.ok(!JSON.stringify(await db.accountToken.findMany()).includes(token))
-    return token
-  }
-  await t.test('one-time verification, credential checks and session rotation', async () => {
-    const token = await register(a, email)
-    await a.call('POST', '/sessions', credentials, 401)
-    const verify = () => a.call('POST', '/account-verifications', { token, password }, null)
-    assert.deepEqual((await Promise.all([verify(), verify()])).map(r => r.status).sort(), [200, 400])
+  await t.test('registration signs in at once, one account per email and session rotation', async () => {
+    const guest = { ...a.state }
+    const body = { email: email.toUpperCase(), password }
+    const { value } = await a.call('POST', '/accounts', body, 201)
+    assert.equal(value.actor.role, 'CUSTOMER')
+    assert.notEqual(guest.cookie, a.state.cookie)
+    assert.notEqual(guest.csrf, a.state.csrf)
+    await a.call('GET', '/me', undefined, 401, { cookie: guest.cookie })
     const user = await db.user.findUniqueOrThrow({ where: { email } })
     assert.match(user.passwordHash, /^\$argon2id\$/)
     assert.ok(!user.passwordHash.includes(password))
-    await a.call('POST', '/accounts', { email, password: 'another long password' }, 202)
+    await b.begin()
+    const again = await b.call('POST', '/accounts', { email, password: 'another long password' }, 409)
+    assert.equal(again.value.fields[0].path, 'email')
+    const race = await Promise.all([1, 2].map(async () => {
+      const c = client(base)
+      await c.begin()
+      return (await c.call('POST', '/accounts', { email: 'race@example.org', password }, null)).status
+    }))
+    assert.deepEqual(race.sort(), [201, 409])
     const old = { ...a.state }
-    const { value } = await a.call('POST', '/sessions', credentials, 200)
-    assert.equal(value.actor.role, 'CUSTOMER')
-    assert.notEqual(old.cookie, a.state.cookie)
-    assert.notEqual(old.csrf, a.state.csrf)
+    await a.call('POST', '/sessions', { email, password: 'wrong password' }, 401)
+    assert.equal((await a.call('POST', '/sessions', credentials, 200)).value.actor.role, 'CUSTOMER')
     await a.call('GET', '/me', undefined, 401, { cookie: old.cookie })
     assert.equal((await a.call('GET', '/me', undefined, 200)).value.email, email)
     await a.call('PATCH', '/me', { name: 'Dewa', phone: '081234567890' }, 200)
     await a.call('PATCH', '/me', { email: 'other@example.org' }, 400)
   })
   await t.test('private profile, address ownership and logout', async () => {
-    await b.begin()
-    const other = 'else@example.org'
-    const token = await register(b, other)
-    await b.call('POST', '/account-verifications', { token, password }, 200)
-    await b.call('POST', '/sessions', { email: other, password }, 200)
+    await b.call('POST', '/accounts', { email: 'else@example.org', password }, 201)
     const address = { label: 'Rumah', address: 'Jalan Canggu 12', zone: 'canggu' }
     await a.call('POST', '/me/addresses', { ...address, zone: 'invalid' }, 400)
     const { value } = await a.call('POST', '/me/addresses', address, 201)
@@ -115,56 +100,13 @@ export async function buyerTests(t, base, db, config) {
     await b.call('GET', '/me', undefined, 401, { cookie: previous })
     assert.equal((await b.begin()).value.actor.role, 'GUEST')
   })
-  await t.test('using another account’s letter ends any presenting login', async () => {
-    const presenter = client(base)
-    const other = 'third@example.org'
-    await presenter.begin()
-    await presenter.call('POST', '/sessions', credentials, 200)
-    const token = await register(b, other)
-    await presenter.call('POST', '/account-verifications', { token, password }, 200)
-    const afterVerify = await presenter.call('GET', '/me', undefined, null)
-    await presenter.begin()
-    await presenter.call('POST', '/sessions', credentials, 200)
-    await b.call('POST', '/password-resets', { email: other }, 202)
-    const reset = letter(mail, other, 'reset')
-    await presenter.call('POST', '/password-resets/confirm', { token: reset.token, password }, 200)
-    const afterReset = await presenter.call('GET', '/me', undefined, null)
-    assert.deepEqual([afterVerify.status, afterReset.status], [401, 401])
-  })
-  await t.test('unwritable inbox cannot disclose membership', async () => {
-    config.mailDir = mail + '/' + readdirSync(mail)[0]
-    try {
-      const request = email => b.call('POST', '/password-resets', { email }, null)
-      const known = await request(email)
-      const absent = await request('nobody@example.org')
-      assert.deepEqual([known.status, absent.status], [202, 202])
-      assert.deepEqual(known.value, absent.value)
-    } finally {
-      config.mailDir = mail
-    }
-  })
-  await t.test('reset is opaque, expires, single use and revokes every old session', async () => {
+  await t.test('expired sessions end and repeated logins are limited', async () => {
     await b.call('POST', '/sessions', credentials, 200)
-    const request = address => a.call('POST', '/password-resets', { email: address }, 202)
-    assert.deepEqual((await request('nobody@example.org')).value, (await request(email)).value)
-    const reset = token => b.call('POST', '/password-resets/confirm', { token, password: password + '2' }, null)
-    const initial = letter(mail, email, 'reset')
-    await db.accountToken.updateMany({ data: { expiresAt: new Date(0) } })
-    assert.equal((await reset(initial.token)).status, 400)
-    await request(email)
-    const { token } = letter(mail, email, 'reset')
-    assert.equal((await reset(token)).status, 200)
-    await a.call('GET', '/me', undefined, 401)
-    await b.call('GET', '/me', undefined, 401)
-    await b.begin()
-    assert.equal((await reset(token)).status, 400)
-    await b.call('POST', '/sessions', credentials, 401)
-    await b.call('POST', '/sessions', { email, password: password + '2' }, 200)
     await db.session.updateMany({ data: { expiresAt: new Date(0) } })
     await b.call('GET', '/me', undefined, 401)
     await b.begin()
     const results = []
-    for (let i = 0; i < 12; i++) results.push((await b.call('POST', '/sessions', credentials, null)).status)
+    for (let i = 0; i < 12; i++) results.push((await b.call('POST', '/sessions', { email, password: 'wrong password' }, null)).status)
     assert.ok(results.includes(429))
   })
 }

@@ -1,0 +1,58 @@
+.track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--muted);
+}
+.track li {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  justify-items: center;
+  align-content: start;
+}
+.track li + li:before {
+  content: '';
+  position: absolute;
+  top: 1.25rem;
+  right: 50%;
+  width: 100%;
+  height: 0.1875rem;
+  margin-top: -0.09375rem;
+  background: #ddd0be;
+}
+.track li:is(.done, [aria-current]) + li:is(.done, [aria-current]):before,
+.track li.done + li:before {
+  background: var(--color-basil);
+}
+.track span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: #e9ddcb;
+  transition: background-color 0.45s var(--ease);
+}
+.track .done span {
+  color: var(--color-flour);
+  background: var(--color-basil);
+}
+.track [aria-current] {
+  color: var(--color-charcoal);
+}
+.track [aria-current] span {
+  color: var(--color-flour);
+  background: var(--color-ember);
+  box-shadow: 0 0 0 0.25rem #c8401e2e;
+}
+@media (max-width: 400px) {
+  .track {
+    font-size: 0.75rem;
+  }
+}

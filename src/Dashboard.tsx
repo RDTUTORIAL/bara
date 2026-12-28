@@ -5,11 +5,12 @@ import { Wordmark } from './brand'
 import { Finance } from './Finance'
 import { Icon } from './Icons'
 import { wita } from './Menu'
-import { Operations, Report } from './Operations'
+import { Operations } from './Operations'
 import { Overview } from './Overview'
 import { ProductEditor, ProductList } from './Products'
+import { Report } from './Report'
 import { Areas, Schedule } from './Shift'
-import { Identity, Members, roles } from './Staff'
+import { Members, roles } from './Staff'
 import './dashboard.css'
 
 const links = [
@@ -20,7 +21,7 @@ const links = [
   ],
   [
     ['menu', 'Menu', 'pizza'],
-    ['jadwal', 'Jadwal dan kuota', 'clock'],
+    ['jadwal', 'Jadwal', 'clock'],
     ['area', 'Area antar', 'pin'],
   ],
   [
@@ -164,25 +165,13 @@ export function Dashboard({ access, role }: { access: Access; role: Member['role
             <Route path="area" element={<Areas access={access} />} />
             <Route
               path="pembayaran"
-              element={
-                <div className="split">
-                  <Finance access={access} />
-                  <aside>{role === 'OWNER' && <Identity access={access} />}</aside>
-                </div>
-              }
+              element={<Finance access={access} />}
             />
             <Route path="laporan" element={<Report />} />
             {role === 'OWNER' && (
               <Route
                 path="tim"
-                element={
-                  <>
-                    <div className="dash-head">
-                      <h1>Tim</h1>
-                    </div>
-                    <Members access={access} />
-                  </>
-                }
+                element={<Members access={access} />}
               />
             )}
           </Route>

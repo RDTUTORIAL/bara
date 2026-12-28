@@ -102,27 +102,18 @@ enum Role {
   OWNER
 }
 
-enum TokenKind {
-  VERIFY
-  RESET
-  INVITE
-}
-
 model User {
   orders       Order[]
   id           String         @id @default(uuid())
   email        String         @unique
   role         Role
   active       Boolean        @default(true)
-  verifiedAt   DateTime?      @map("verified_at")
+  deletedAt    DateTime?      @map("deleted_at")
   passwordHash String?        @map("password_hash")
-  secondFactor String?        @map("second_factor")
-  lastStep     Int?           @map("last_step")
   name         String         @default("")
   phone        String         @default("")
   version      Int            @default(1)
   sessions     Session[]
-  tokens       AccountToken[]
   addresses    Address[]
   actions      AuditLog[]
 
@@ -140,23 +131,10 @@ model Session {
   user              User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
   expiresAt         DateTime      @map("expires_at")
   revokedAt         DateTime?     @map("revoked_at")
-  reauthenticatedAt DateTime?     @map("reauthenticated_at")
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
   @@map("sessions")
-}
-
-model AccountToken {
-  tokenHash  String    @id @map("token_hash")
-  kind       TokenKind
-  userId     String    @map("user_id")
-  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  expiresAt  DateTime  @map("expires_at")
-  consumedAt DateTime? @map("consumed_at")
-
-  @@index([userId, kind])
-  @@map("account_tokens")
 }
 
 model Address {

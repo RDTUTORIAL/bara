@@ -223,7 +223,7 @@ Hero dan menu mengikuti isi katalog, sampai 12 pizza. Nama tersebar rata di cinc
 
 ## Dashboard staf
 
-Pemilik dan admin memakai menu samping: Ringkasan, Pesanan, Dapur, Menu, Jadwal dan kuota, Area antar, Pembayaran, Laporan dan Tim. Di bawah 900 piksel, menu berpindah ke tombol di kepala halaman. Kasir dan dapur tetap satu layar tanpa menu samping. Fraunces hanya untuk judul halaman. Isi lain memakai Manrope dengan ukuran tetap. Ember dipakai untuk tindakan utama, basil untuk status aktif dan grafik.
+Pemilik dan admin memakai menu samping: Ringkasan, Pesanan, Dapur, Menu, Jadwal, Area antar, Pembayaran, Laporan dan Tim. Di bawah 900 piksel, menu berpindah ke tombol di kepala halaman. Kasir dan dapur tetap satu layar tanpa menu samping. Fraunces hanya untuk judul halaman. Isi lain memakai Manrope dengan ukuran tetap. Ember dipakai untuk tindakan utama, basil untuk status aktif dan grafik.
 
 Daftar pizza berupa tabel berfoto. Halaman ubah memakai dua kolom dengan tombol simpan yang selalu terlihat. Tautan keluar meminta konfirmasi bila ada perubahan yang belum disimpan. Grafik dana masuk tujuh hari memakai satu warna, rincian saat disorot atau difokus, dan tabel sebagai pilihan lain. Tidak ada animasi baru selain sakelar dan warna saat disorot. Contoh pola yang dipelajari: daftar dan halaman rincian Shopify Polaris. Tidak ada kode atau aset yang diambil.
 
@@ -232,4 +232,14 @@ Daftar pizza berupa tabel berfoto. Halaman ubah memakai dua kolom dengan tombol 
 - Web, `/staf` dan `/api` memakai satu alamat. Tampilan, token dan animasi tidak berubah.
 - Di Vercel label pesanan berbunyi "Pembaruan berkala" dan data dibaca ulang setiap 10 detik.
 - Foto menu di atas 4 MB dikecilkan di browser sebelum diunggah.
-- Tanpa SMTP, formulir daftar menjelaskan bahwa email belum aktif dan pesanan tamu tetap bisa dibuat.
+
+## Pembayaran, tim dan papan pesanan (29 Desember 2026)
+
+Bagian ini menggantikan catatan dashboard, antrean fase 6 dan aktivasi staf di atas bila berbeda.
+
+- **Bukti pesanan.** Lima langkah berikon menunjukkan posisi pesanan. Kartu arang memuat total, cincin hitung mundur dan pilihan QRIS, BCA, BNI atau BRI. Pilihan membuka metode itu langsung di Snap. Setelah kembali, kartu memberi tahu bahwa pembayaran sedang diperiksa. Bila siap diambil, kode lima karakter tampil besar.
+- **Papan pesanan.** Empat jalur: Belum bayar, Baru, Dapur, Siap. Kartu memakai foto pizza dan satu tombol untuk langkah berikutnya. Rincian terbuka di panel samping. Di ponsel satu jalur tampil per tab. Dapur memakai kartu yang sama dengan tiga jalur.
+- **Ringkasan.** Api menyala saat layanan aktif, garis hari menunjukkan jam berjalan, empat hitungan jalur menuju papan pesanan.
+- **Menu, jadwal, laporan, tim.** Kartu foto dengan sakelar, batang kuota per jam dengan tombol tambah dan kurang, batang pembagian dana dan pesanan, kartu anggota dengan inisial serta sakelar aktif.
+- **Animasi.** Framer Motion memiliki masuknya kartu pesanan. CSS memiliki api, dialog, batang dan cincin. Semuanya berhenti pada `prefers-reduced-motion`.
+- Teks bantuan dipangkas. Label pembaca layar tetap lengkap. Tidak ada aset atau token warna baru. Ikon digambar sendiri di `src/Icons.tsx`.

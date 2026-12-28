@@ -5,9 +5,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
-import { client, letter, password } from '../apps/api/test/access.mjs'
-import { code } from '../apps/api/test/staff.mjs'
-import { firstOwner } from '../apps/api/dist/access/staff.js'
+import { client, password } from '../apps/api/test/access.mjs'
+import { saveOwner } from '../apps/api/dist/access/staff.js'
 
 export async function accessBrowser(t, base, db, config, settle, restart) {
   const root = fileURLToPath(new URL('../', import.meta.url))
@@ -55,16 +54,6 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await fill('email', email)
   await fill('password', password)
   await button('Daftar')
-  await page.getByText(/Cek kotak surat/).waitFor()
-  await page.goto(letter(config.mailDir, email, 'verify').url)
-  await heading('Verifikasi email')
-  assert.equal(new URL(page.url()).hash, '')
-  await fill('password', password)
-  await button('Verifikasi')
-  await heading('Masuk ke BARA')
-  await fill('email', email)
-  await fill('password', password)
-  await page.keyboard.press('Enter')
   await heading('Akun saya')
   await fill('name', 'Made')
   await fill('phone', '081234567890')
@@ -123,53 +112,30 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await fill('password', password)
   await button('Masuk')
   await heading('Akun saya')
-  const other = await browser.newPage({ reducedMotion: 'reduce' })
-  other.setDefaultTimeout(8000)
-  other.on('pageerror', (error) => errors.push(error.message))
-  await other.goto(config.webOrigin + '/akun')
-  await other.getByRole('button', { name: 'Buat akun' }).click()
-  await other.locator('[name=email]').fill('second@example.org')
-  await other.locator('[name=password]').fill(password)
-  await other.getByRole('button', { name: 'Daftar' }).click()
-  await other.getByText(/Cek kotak surat/).waitFor()
-  await other.close()
-  await page.bringToFront()
-  await page.goto(letter(config.mailDir, 'second@example.org', 'verify').url)
-  await heading('Verifikasi email')
-  await fill('password', password)
-  await button('Verifikasi')
-  await heading('Masuk ke BARA')
-  assert.equal(await page.getByText(email).count(), 0)
-  await fill('email', email)
-  await fill('password', password)
-  await button('Masuk')
   await button('Keluar')
   await heading('Masuk ke BARA')
-  await button('Lupa sandi?')
+  await button('Buat akun')
   await fill('email', email)
-  await button('Kirim tautan')
-  await page.getByText(/Cek kotak surat/).waitFor()
-  await page.goto(letter(config.mailDir, email, 'reset').url)
-  await heading('Sandi baru')
-  await fill('password', password + '2')
-  await button('Simpan sandi')
-  await heading('Masuk ke BARA')
+  await fill('password', password)
+  await button('Daftar')
+  await page.getByText('Email ini sudah punya akun. Silakan masuk.').waitFor()
+  // The refused form logs one expected 409.
+  assert.match(errors.pop(), /409/)
+  await button('Sudah punya akun')
   await size(1440, 'login')
   const owner = 'first@example.org'
-  await firstOwner(db, config, owner)
-  const invitation = letter(config.mailDir, owner, 'invite')
-  await page.goto(invitation.url)
-  await heading('Aktifkan akses staf')
-  assert.equal(new URL(page.url()).hash, '')
+  await saveOwner(db, owner, password)
+  await page.goto(config.webOrigin + '/staf')
+  await heading('Masuk staf')
+  await size(360, 'staff-login')
+  await fill('email', owner)
   await fill('password', password)
-  invitation.secret = await page.locator('.enrollment code').innerText()
-  await fill('code', code(invitation.secret))
-  await button('Aktifkan')
+  await button('Masuk')
   const visit = (path) => page.goto(config.webOrigin + '/staf' + path)
   await heading('Ringkasan')
   await size(360, 'staff')
   await button('Buka navigasi')
-  await page.getByRole('link', { name: 'Jadwal dan kuota', exact: true }).click()
+  await page.getByRole('link', { name: 'Jadwal', exact: true }).click()
   await fill('hour-17', '3')
   await fill('limit-margherita', '6')
   await fill('limit-racik', '5')
@@ -234,7 +200,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
     },
     { times: 1 },
   )
-  await buyer.getByRole('button', { name: 'Buat pesanan' }).click()
+  await buyer.getByRole('button', { name: 'Buat pesanan dan bayar' }).click()
   await buyer.getByText(/Hasil pesanan belum pasti/).waitFor()
   assert.equal(await buyer.evaluate(() => JSON.parse(localStorage.getItem('bara-cart-v1')).length), 1)
   assert.doesNotMatch(
@@ -281,7 +247,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await reader.getByText('Hanya baca', { exact: true }).waitFor()
   assert.doesNotMatch(
     await reader.locator('main').innerText(),
-    /Wayan|Jalan Raya|Batalkan pesanan|Buat tautan|Lanjutkan pembayaran/,
+    /Wayan|Jalan Raya|Batalkan pesanan|Buat tautan|Bayar sekarang/,
   )
   assert.ok(
     !(await reader.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).includes(
@@ -407,17 +373,21 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   // Trap the entire host. No requests are sent outside this browser test.
   let snapVisits = 0
   await buyer.route('https://app.sandbox.midtrans.com/**', async (route) => {
-    assert.equal(route.request().url(), redirectUrl)
+    assert.equal(route.request().url().split('#')[0], redirectUrl)
     snapVisits++
     await route.fulfill({
       status: 302,
       headers: { location: receipt + '?transaction_status=settlement&status_code=200' },
     })
   })
-  await buyer.getByRole('button', { name: 'Lanjutkan pembayaran' }).press('Enter')
-  await buyer.waitForURL('**/pesanan/*?transaction_status=*')
+  // The chosen bank opens directly in Snap.
+  await buyer.getByRole('radio', { name: /BNI/ }).check()
+  await buyer.getByRole('button', { name: 'Bayar sekarang' }).press('Enter')
+  // Chromium carries the fragment through the redirect, so it shows which method was opened.
+  await buyer.waitForURL(/\?transaction_status=settlement&status_code=200#\/bank-transfer\/bni-va$/)
   await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
   assert.equal(snapVisits, 1)
+  await buyer.getByText(/Memeriksa pembayaranmu/).waitFor()
   assert.doesNotMatch(
     await buyer.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
     /midtrans|vtweb|redirection/i,
@@ -425,7 +395,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await settle()
   await buyer.reload()
   await buyer.getByRole('heading', { name: 'Pembayaran diterima' }).waitFor()
-  assert.equal(await buyer.getByRole('button', { name: 'Lanjutkan pembayaran' }).count(), 0)
+  assert.equal(await buyer.getByRole('button', { name: 'Bayar sekarang' }).count(), 0)
   assert.equal(await buyer.getByRole('button', { name: 'Batalkan pesanan' }).count(), 0)
   assert.ok(await buyer.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   if (process.env.BARA_CAPTURES)
@@ -446,25 +416,19 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await restart()
   await page.goto(config.webOrigin + '/staf')
   await heading('Ringkasan')
-  const admin = client(base, true, config.webOrigin)
-  const cookie = (await ctx.cookies(base)).find((c) => c.name === '__Host-bara-staff')
-  admin.state.cookie = cookie.name + '=' + cookie.value
-  await admin.begin()
-  await admin.call('POST', '/staff/reauthentications', { password, code: code(invitation.secret, 1) }, 200)
   const cook = 'oven@example.org'
-  await admin.call('POST', '/staff/users', { email: cook, role: 'KITCHEN' }, 201)
-  const ticket = letter(config.mailDir, cook, 'invite')
+  await manageTeam({ page, visit, size, cook })
   const oven = await browser.newPage({ reducedMotion: 'reduce' })
   oven.setDefaultTimeout(8000)
   oven.on('pageerror', (error) => errors.push(error.message))
   oven.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
-  await oven.goto(ticket.url)
+  await oven.goto(config.webOrigin + '/staf')
+  await oven.locator('[name=email]').fill(cook)
   await oven.locator('[name=password]').fill(password)
-  await oven.locator('[name=code]').fill(code(await oven.locator('.enrollment code').innerText()))
-  await oven.getByRole('button', { name: 'Aktifkan', exact: true }).click()
-  await oven.getByText('Belum ada tiket dapur.').waitFor()
+  await oven.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await oven.getByRole('heading', { name: 'Dapur', exact: true }).waitFor()
   await oven.getByText('Terhubung langsung').waitFor()
   await visit('/pesanan')
   await operationsBrowser({
@@ -489,7 +453,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   // Revoke after both tabs have actually loaded their protected resources.
   await second.getByRole('button', { name: 'Jeda layanan' }).waitFor()
   await second.goto(config.webOrigin + '/staf/tim')
-  await second.locator('.access-list summary').filter({ hasText: owner }).waitFor()
+  await second.locator('.team').getByText(owner).waitFor()
   await db.session.updateMany({ where: { staff: true }, data: { revokedAt: new Date() } })
   await Promise.all(
     [page, second].map(async (tab) => {
@@ -503,6 +467,39 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
     await page.evaluate(() => Object.keys(localStorage).some((k) => /session|token|password/i.test(k))),
     false,
   )
+}
+
+// The owner adds a cashier, edits it, turns it off, removes it, then adds the kitchen account.
+async function manageTeam({ page, visit, size, cook }) {
+  await visit('/tim')
+  const team = page.locator('.team')
+  const press = (name) => page.getByRole('button', { name, exact: true }).click()
+  async function add(name, email, role) {
+    await press('Tambah akun')
+    const form = page.locator('dialog')
+    await form.locator('[name=name]').fill(name)
+    await form.locator('[name=email]').fill(email)
+    await form.locator('[name=password]').fill(password)
+    await form.getByRole('radio', { name: role }).check()
+    await form.getByRole('button', { name: 'Buat akun' }).click()
+    await team.getByText(email).waitFor()
+  }
+  await size(360, 'team')
+  await add('Ayu', 'ayu@example.org', /Kasir/)
+  await press('Ubah Ayu')
+  await size(360, 'team-form')
+  await page.locator('dialog [name=name]').fill('Ayu Lestari')
+  await press('Simpan')
+  await press('Ubah Ayu Lestari')
+  await page.keyboard.press('Escape')
+  const active = page.getByRole('switch', { name: 'Ayu Lestari aktif' })
+  await active.click()
+  await page.waitForFunction(() => !document.querySelector('[aria-label="Ayu Lestari aktif"]').checked)
+  await press('Ubah Ayu Lestari')
+  await press('Hapus akun')
+  await press('Ya, hapus akun ini')
+  await team.getByText('ayu@example.org').waitFor({ state: 'detached' })
+  await add('Oven', cook, /Dapur/)
 }
 
 // The owner adds a pizza with a photo, a customer sees it, then the owner removes it.
@@ -583,6 +580,6 @@ export async function delayedStaffCheck(page, origin) {
     }),
   )
   await page.goto(origin + '/staf')
-  await page.getByRole('heading', { name: 'Antrean pesanan' }).waitFor({ timeout: 5000 })
+  await page.getByRole('heading', { name: 'Pesanan', exact: true }).waitFor({ timeout: 5000 })
   await page.getByRole('heading', { name: 'Masuk staf' }).waitFor({ timeout: 13000 })
 }

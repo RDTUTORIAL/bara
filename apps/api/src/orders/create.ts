@@ -101,5 +101,6 @@ export async function create(
     },
     select: { id: true },
   })
+  await tx.$queryRaw`SELECT pg_notify('bara_orders', ${id})::text`
   return id
 }

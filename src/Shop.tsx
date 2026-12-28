@@ -154,7 +154,7 @@ export function Detail() {
 const steps = ['Data diri', 'Pengiriman', localAccess ? 'Penawaran' : 'Pembayaran']
 function actionLabel(step: number, pending: boolean) {
   if (pending) return 'Memeriksa…'
-  if (step === 3) return 'Buat pesanan'
+  if (step === 3) return localAccess ? 'Buat pesanan dan bayar' : 'Buat pesanan'
   return localAccess && step === 2 ? 'Cek harga' : 'Lanjut'
 }
 
@@ -605,7 +605,7 @@ export function Checkout() {
             {localAccess
               ? step === 3
                 ? store?.paymentMethods.includes('SNAP')
-                ? 'Setelah pesanan dibuat, lanjutkan ke Midtrans Sandbox dalam 15 menit. Gunakan data uji saja.'
+                ? 'Pilih QRIS atau transfer bank di langkah berikutnya. Midtrans Sandbox, tanpa uang asli.'
                 : 'Pesanan uji akan disimpan. Stok ditahan 15 menit. Pembayaran belum aktif.'
                 : 'Gunakan data contoh. Pesanan uji tidak ditagih atau diantar.'
               : 'Ini pesanan latihan. Pakai data contoh, ya. Kami tidak akan menagih atau mengantar pizza.'}

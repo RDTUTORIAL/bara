@@ -7,9 +7,6 @@ export const wrongHost = !!domain && location.origin !== 'https://' + domain
 export const localAccess = domain ? !wrongHost : location.hostname === '127.0.0.1' && import.meta.env.DEV
 // Staff pages load without the shop around them. Links between the two sides reload the page.
 export const staffSite = localAccess && /^\/staf(?:\/|$)/.test(location.pathname)
-export const mailNotice = domain
-  ? 'Cek email dan folder spam. Jika email memenuhi syarat, tautan sudah dikirim.'
-  : 'Cek kotak surat lokal dengan npm run mail:local. Jika email memenuhi syarat, tautannya ada di sana.'
 const sameOrigin = !!import.meta.env.VITE_SAME_ORIGIN
 export const apiBase = domain
   ? 'https://' + (sameOrigin ? '' : 'api.') + domain + '/api/v1'
@@ -108,7 +105,7 @@ export function useSignedIn() {
 export type Session = Output<'session'>
 export type Profile = Output<'me'>
 export type Address = Output<'addAddress'>
-export type Member = Output<'invite'>
+export type Member = Output<'addStaff'>
 
 export class AccessError extends Error {
   constructor(
@@ -155,13 +152,12 @@ export async function request<K extends Operation>(
   if (!response.ok || (response.status === 202 && result?.code === 'PROCESSING'))
     throw new AccessError(result.message, result.code, result.fields?.[0]?.path, response.status)
   if (
-    ['login', 'logout', 'recover', 'verify', 'staffLogin', 'staffLogout', 'activate', 'changeStaff'].includes(
-      operation,
-    )
+    ['login', 'register', 'logout', 'staffLogin', 'staffLogout', 'changeStaff', 'removeStaff'].includes(operation)
   ) {
     changes?.postMessage('refresh')
   }
-  if (operation === 'session' || operation === 'login') remember(result.actor.role === 'CUSTOMER')
+  if (operation === 'session' || operation === 'login' || operation === 'register')
+    remember(result.actor.role === 'CUSTOMER')
   return result
 }
 
@@ -252,20 +248,3 @@ export function useAccess() {
 }
 
 export type Access = ReturnType<typeof useAccess>
-
-// A link can open in a new tab or replace the fragment on a page already open.
-export function useLetter() {
-  const [letter, setLetter] = useState<{ kind: string; token: string }>()
-  useEffect(() => {
-    const read = () => {
-      const match = /^#(verify|reset|invite)=([^&]*)/.exec(location.hash)
-      if (!match) return
-      history.replaceState(history.state, '', location.pathname + location.search)
-      setLetter({ kind: match[1], token: match[2] })
-    }
-    read()
-    window.addEventListener('hashchange', read)
-    return () => window.removeEventListener('hashchange', read)
-  }, [])
-  return { letter, clear: () => setLetter(undefined) }
-}

@@ -85,9 +85,9 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 - [x] Petunjuk SSE setelah commit, hak baca per pesanan dan peran, pemulihan REST dan penanda koneksi.
 - [x] Tiga sesi Chromium dengan pembayaran simulasi, pembeli offline selama persiapan, pemulihan hingga serah terima dan laporan.
 - [x] Konfigurasi [staging HTTPS](STAGING.md) untuk satu web dan satu API di belakang Caddy beserta tes lokal terisolasi.
-- [x] Pengiriman surat lewat SMTP pada staging dan penyiapan autentikator dengan QR di halaman aktivasi. Diuji dengan server SMTP tiruan.
+- [x] Akun tanpa email dan autentikator, pengelolaan tim oleh pemilik, pilihan metode bayar dan papan pesanan visual. Pengiriman surat dari fase sebelumnya dihapus.
 - [x] Pengelolaan menu dengan foto, dashboard staf dan penyimpanan R2. R2 diuji dengan penerima tiruan, belum dengan bucket sungguhan.
-- [ ] Pasang domain, VPS dan sertifikat publik, hubungkan penyedia surat, uji perangkat gerai fisik dan callback Midtrans Sandbox dengan akun merchant khusus.
+- [ ] Pasang domain, VPS dan sertifikat publik, uji perangkat gerai fisik dan callback Midtrans Sandbox dengan akun merchant khusus.
 
 ## 3. Uji penerimaan dari ujung ke ujung
 

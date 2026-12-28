@@ -27,6 +27,7 @@ import { actions, allocate, cashier, kitchen, nextStatus, permitted } from './ru
 const items = {
   orderBy: { position: 'asc' },
   select: {
+    slug: true,
     name: true,
     qty: true,
     sizeCm: true,
@@ -36,10 +37,11 @@ const items = {
 const queue = {
   ...overview,
   ticket: true,
+  items,
   history: { where: { reason: 'PAYMENT_VERIFIED' }, select: { at: true }, take: 1 },
 } as const
 type Row = Prisma.OrderGetPayload<{ include: typeof queue }>
-function lines(rows: { name: string; qty: number; sizeCm: number; options: { name: string }[] }[]) {
+function lines(rows: { slug: string; name: string; qty: number; sizeCm: number; options: { name: string }[] }[]) {
   return rows.map((line) => ({ ...line, options: line.options.map((option) => option.name) }))
 }
 function display(row: Row, role: Role, now: Date) {
@@ -49,6 +51,7 @@ function display(row: Row, role: Role, now: Date) {
       : 0
   return {
     ...summary(row),
+    items: lines(row.items),
     zoneName: row.zoneName ?? undefined,
     prepStartAt: row.prepStartAt.toISOString(),
     actions: actions(row, row.payment!.status, role),
@@ -96,12 +99,14 @@ export class Operations {
         mode,
         number: number ? { contains: number } : undefined,
         slotId: from === null ? undefined : { gte: new Date(from), lt: new Date(from + 86400000) },
-        fulfillmentStatus: status ?? { notIn: ['AWAITING_PAYMENT', 'COMPLETED', 'CANCELLED'] },
-        payment: { status: { not: 'PENDING' } },
+        fulfillmentStatus: status ?? { notIn: ['COMPLETED', 'CANCELLED'] },
       },
       ...params,
       include: queue,
-      orderBy: [{ prepStartAt: 'asc' }, { id: 'asc' }],
+      // Work comes in cooking order. Finished orders come newest first.
+      orderBy: status === 'COMPLETED' || status === 'CANCELLED'
+        ? [{ createdAt: 'desc' }, { id: 'desc' }]
+        : [{ prepStartAt: 'asc' }, { id: 'asc' }],
     })
     const now = this.now()
     return page(
@@ -114,15 +119,14 @@ export class Operations {
     const role = req.current.user!.role
     if (!cashier(role)) return denied()
     const row = await this.db.order.findFirst({
-      where: { id, payment: { status: { not: 'PENDING' } } },
-      include: { ...queue, items, contact: true },
+      where: { id },
+      include: { ...queue, contact: true },
     })
     if (!row) return missing()
     version(req, row.version)
     const contact = row.contact
     return {
       ...display(row, role, this.now()),
-      items: lines(row.items),
       courier: row.ticket?.courier ?? undefined,
       kitchenNote: row.ticket?.kitchenNote ?? undefined,
       contact: contact
@@ -183,7 +187,7 @@ export class Operations {
           staff: true,
           revokedAt: null,
           expiresAt: { gt: new Date() },
-          user: { active: true, verifiedAt: { not: null } },
+          user: { active: true },
         },
         select: { user: { select: { id: true, role: true } } },
       })

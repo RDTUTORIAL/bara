@@ -146,7 +146,7 @@ export class OrderEvents implements OnModuleDestroy {
           if (!row.ticket) return
           if (row.ticket.closedAt && ['COMPLETED', 'CANCELLED'].includes(row.history[0]?.previous ?? ''))
             return
-        } else if (session.staff && row.fulfillmentStatus === 'AWAITING_PAYMENT') return
+        }
         if (id) {
           const hint = orderHint.parse({ number: row.number, version: row.version })
           data = 'event: order.updated\ndata: ' + JSON.stringify(hint) + '\n\n'
@@ -161,7 +161,7 @@ export class OrderEvents implements OnModuleDestroy {
           staff: session.staff,
           revokedAt: null,
           expiresAt: { gt: new Date() },
-          ...(session.user && { user: { role: session.user.role, active: true, verifiedAt: { not: null } } }),
+          ...(session.user && { user: { role: session.user.role, active: true } }),
           ...(orderId && !session.userId && { grants: { some: { orderId } } }),
         },
         select: { id: true },
