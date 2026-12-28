@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Input, Output } from '../apps/api/src/access/contracts'
 import { watchOrders } from './live'
-import { AccessError, apiBase, request, requestKey, watchSession, type Access } from './access'
+import { AccessError, orderStream, request, requestKey, watchSession, type Access } from './access'
 import { stages } from './fulfillment'
 import { windowLabel, wita } from './Menu'
 import { rupiah } from './order'
@@ -239,7 +239,7 @@ function Queue({
   useEffect(() => {
     if (busy) return
     return watchOrders(
-      apiBase + '/staff/events',
+      orderStream('/staff/events'),
       async () => (kitchen ? request('tickets', filters) : request('staffOrders', filters)),
       (result) => {
         setPage(result)

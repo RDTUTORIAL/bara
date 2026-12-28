@@ -3,7 +3,7 @@ import { stages } from './fulfillment'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
-import { AccessError, request, requestKey, takeGuestLink, useAccess, apiBase, type Session } from './access'
+import { AccessError, request, requestKey, takeGuestLink, useAccess, orderStream, type Session } from './access'
 import { refreshMenu, windowLabel, wita } from './Menu'
 import { Prices } from './Cart'
 import { rupiah } from './order'
@@ -323,7 +323,7 @@ function Receipt({ id, session }: { id: string; session: Session }) {
   }
   useEffect(() => {
     return watchOrders(
-      apiBase + '/orders/' + encodeURIComponent(id) + '/events',
+      orderStream('/orders/' + encodeURIComponent(id) + '/events'),
       () => request('order', undefined, undefined, id),
       (data) => {
         accept(data)

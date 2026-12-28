@@ -50,7 +50,7 @@ const invalid = (res: Response, status: number, code: string, message: string) =
   res.status(status).json({ requestId: res.locals.requestId, code, message, fields: [] })
 
 export function accessHttp(app: INestApplication, config: Config) {
-  // Staging exposes only Caddy. Trust exactly one reverse proxy for client IP and TLS.
+  // Staging exposes only Caddy and Vercel only its own proxy. Trust exactly one reverse proxy for client IP and TLS.
   if (config.apiHost) app.getHttpAdapter().getInstance().set('trust proxy', 1)
   const parse = json({ limit: '16kb', inflate: false })
   app.use('/api/v1', (req: Request, res: Response, next: NextFunction) => {
@@ -181,7 +181,9 @@ export class AccessBoundary implements NestInterceptor {
       req.body = parsed.data
       return next.handle().pipe(map(data => routes.midtrans.output.parse(data)))
     }
-    if ((!route.public || req.headers.origin !== undefined) && req.headers.origin !== this.config.webOrigin) denied()
+    // Browsers omit Origin on same-origin reads. Responses to other sites stay unreadable without CORS headers.
+    const sameSite = this.config.vercel && req.method === 'GET' && [undefined, 'same-origin'].includes(req.get('Sec-Fetch-Site'))
+    if (req.headers.origin === undefined ? !route.public && !sameSite : req.headers.origin !== this.config.webOrigin) denied()
     this.limit(req, 'ip:' + req.ip, 240)
     const validated = () => next.handle().pipe(map(data => route.output?.parse(data)))
     if (route.public && route.method === 'GET') return validated()

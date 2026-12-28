@@ -60,7 +60,7 @@ export class Midtrans {
       .digest()
     return timingSafeEqual(expected, Buffer.from(signature, 'hex'))
   }
-  private async send(url: string, method: 'POST' | 'GET', data?: object) {
+  private async send(url: string, method: 'POST' | 'GET', data?: object, extra?: Record<string, string>) {
     const credentials = this.config.midtrans
     if (!credentials) throw new Error('Sandbox nonaktif.')
     const response = await this.transport(url, {
@@ -69,6 +69,7 @@ export class Midtrans {
         Authorization: 'Basic ' + Buffer.from(credentials.serverKey + ':').toString('base64'),
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...extra,
       },
       body: data ? JSON.stringify(data) : undefined,
       redirect: 'error',
@@ -94,7 +95,7 @@ export class Midtrans {
       expiry: { ...expiry, start_time },
       page_expiry: expiry,
       callbacks: { finish: this.config.webOrigin + '/pesanan/' + orderId },
-    })
+    }, this.config.vercel ? { 'X-Override-Notification': this.config.webOrigin + '/api/v1/webhooks/midtrans' } : undefined)
     return redirect(response?.redirect_url)
   }
   status(id: string) {

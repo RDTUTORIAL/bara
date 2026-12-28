@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { watchOrders } from '../src/live.ts'
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
-function setup(t, read) {
+function setup(t, read, ...address) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const streams = []
   class Stream extends EventTarget {
@@ -32,7 +32,7 @@ function setup(t, read) {
   const states = []
   const results = []
   const stop = watchOrders(
-    '/events',
+    address.length ? address[0] : '/events',
     read,
     (rows) => {
       results.push(rows)
@@ -149,4 +149,17 @@ test('going offline closes the stream and coming back immediately resyncs', asyn
   await flush()
   assert.equal(streams.length, 2)
   assert.equal(results.length, count + 1)
+})
+
+test('without a stream address the timer keeps reading at a steady pace', async (t) => {
+  let reads = 0
+  const { streams, states } = setup(t, async () => [{ number: 'B1', version: ++reads }], undefined)
+  await flush()
+  for (let i = 0; i < 4; i++) {
+    t.mock.timers.tick(10_000)
+    await flush()
+  }
+  assert.equal(reads, 5)
+  assert.equal(streams.length, 0)
+  assert.equal(states.at(-1), 'Pembaruan berkala')
 })

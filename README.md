@@ -1,6 +1,6 @@
 # BARA
 
-Situs pizza kayu bakar di Canggu. Fase 7 menyinkronkan status pesanan pelanggan, kasir dan dapur lewat API. Gunakan data contoh. Antrean memerlukan pembayaran terverifikasi. Midtrans Sandbox nonaktif secara bawaan. Build publik tetap demo.
+Situs pizza kayu bakar di Canggu. Fase 7 menyinkronkan status pesanan pelanggan, kasir dan dapur lewat API. Gunakan data contoh. Antrean memerlukan pembayaran terverifikasi. Midtrans Sandbox nonaktif secara bawaan. Situs publik berjalan di Vercel dengan Supabase dan R2, lihat [VERCEL.md](docs/production/VERCEL.md). Build tanpa `BARA_SITE_DOMAIN` tetap demo.
 
 ## Menjalankan aplikasi
 

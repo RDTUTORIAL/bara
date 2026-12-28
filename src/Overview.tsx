@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
-import { apiBase, request, watchSession, type Access } from './access'
+import { orderStream, request, watchSession, type Access } from './access'
 import { stages } from './fulfillment'
 import { watchOrders } from './live'
 import { hourLabel } from './Menu'
@@ -168,7 +168,7 @@ function Attention() {
   useEffect(
     () =>
       watchOrders(
-        apiBase + '/staff/events',
+        orderStream('/staff/events'),
         () => request('staffOrders', {}),
         (result) => {
           setOrders(result.items)

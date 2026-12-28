@@ -4,7 +4,7 @@ const fallback = 'Pembaruan berkala'
 
 // Events only invalidate a snapshot. REST owns permissions, deadlines and actions.
 export function watchOrders<T>(
-  url: string,
+  url: string | undefined,
   read: () => Promise<T>,
   apply: (data: T) => Version[],
   fail: (error: unknown) => void,
@@ -24,7 +24,8 @@ export function watchOrders<T>(
     clearTimeout(timer)
     timer = window.setTimeout(() => {
       if (document.hidden) return
-      delay = Math.min(delay * 2, 60_000)
+      // Without a stream the timer is the only source, so it keeps its pace.
+      if (url) delay = Math.min(delay * 2, 60_000)
       if (!source) connect()
       void refresh()
     }, delay)
@@ -82,7 +83,7 @@ export function watchOrders<T>(
   }
 
   function connect() {
-    if (document.hidden || stopped) return
+    if (!url || document.hidden || stopped) return
     let stream: EventSource
     try {
       stream = new EventSource(url, { withCredentials: true })

@@ -28,9 +28,9 @@ Untuk surat sungguhan isi `BARA_SMTP_URL` dengan `smtps://pengguna:sandi@host:46
 
 API menolak menyala bila hanya sebagian yang terisi. Bila semuanya kosong, foto masuk ke volume `inbox` bersama surat dan disajikan API di `/media`. Isi variabel ini sebelum mengunggah foto pertama, karena alamat foto lama tidak ikut berpindah.
 
-### PostgreSQL di Supabase
+### Supabase dan Vercel
 
-Belum aktif. `apps/api/src/config.ts` baru menerima database di dalam Compose, jadi aturan alamatnya harus diperluas lebih dulu. Saat itu, pakai session pooler port 5432 atau koneksi langsung. Transaction pooler port 6543 tidak mendukung `LISTEN/NOTIFY` yang dipakai pembaruan pesanan. Matikan Data API Supabase, karena tabel BARA tidak memakai RLS dan hanya boleh dibaca lewat API ini.
+Staging VPS memakai PostgreSQL di Compose. Untuk satu proyek Vercel dengan Supabase, ikuti [VERCEL.md](VERCEL.md).
 
 ## Urutan manual
 

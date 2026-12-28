@@ -8,10 +8,11 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   const databaseUrl = env.DATABASE_URL ?? ''
   const port = env.API_PORT ?? '3000'
   const staging = mode === 'staging'
-  const domain = staging ? stageDomain(env.BARA_STAGE_DOMAIN) : undefined
+  const vercel = mode === 'vercel'
+  const domain = staging ? stageDomain(env.BARA_STAGE_DOMAIN) : vercel ? stageDomain(env.BARA_SITE_DOMAIN) : undefined
   const invalid = () =>
     new Error(
-      staging ? 'Konfigurasi staging tidak valid.' : 'Konfigurasi lokal tidak valid. Periksa apps/api/.env.',
+      domain ? 'Konfigurasi ' + mode + ' tidak valid.' : 'Konfigurasi lokal tidak valid. Periksa apps/api/.env.',
     )
 
   // Local services may only access the dedicated loopback database. No URL overrides.
@@ -24,6 +25,15 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       env.NODE_ENV !== 'production' ||
       port !== '3000' ||
       !/^postgresql:\/\/bara:[a-f0-9]{64}@db:5432\/bara_staging$/.test(databaseUrl)
+    )
+      throw invalid()
+  } else if (vercel) {
+    // Functions share the transaction pooler (6543). Migrations and scripts use the session pooler (5432).
+    if (
+      env.NODE_ENV !== 'production' ||
+      !/^postgresql:\/\/postgres\.[a-z]{20}:[^\s@/?#]+@aws-\d-[a-z0-9-]+\.pooler\.supabase\.com:(?:5432|6543)\/postgres$/.test(
+        databaseUrl,
+      )
     )
       throw invalid()
   } else if (
@@ -49,7 +59,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       !merchantId ||
       !/^[a-zA-Z0-9_-]{3,64}$/.test(merchantId) ||
       !serverKey ||
-      !/^SB-Mid-server-[a-zA-Z0-9_-]{12,128}$/.test(serverKey) ||
+      !/^SB-Mid-server-[a-zA-Z0-9_~-]{12,128}$/.test(serverKey) ||
       !signatureSecret ||
       !/^[!-~]{16,256}$/.test(signatureSecret)
     )
@@ -59,7 +69,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   let smtp:
     | { host: string; port: number; secure: boolean; requireTLS: boolean; auth: { user: string; pass: string }; from: string }
     | undefined
-  if (staging && env.BARA_SMTP_URL) {
+  if (domain && env.BARA_SMTP_URL) {
     const url = URL.parse(env.BARA_SMTP_URL)
     const from = env.BARA_MAIL_FROM ?? ''
     if (
@@ -101,6 +111,8 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     const endpoint = 'https://' + account + '.r2.cloudflarestorage.com'
     r2 = { endpoint, bucket, accessKeyId, secretAccessKey, publicUrl: publicUrl.href.replace(/\/+$/, '') }
   }
+  // Functions have no disk that survives a request.
+  if (vercel && !r2) throw invalid()
   const key = mode === 'test' ? randomBytes(32).toString('hex') : env.BARA_FACTOR_KEY
   if (!key || !/^[a-f0-9]{64}$/.test(key)) throw invalid()
   const instance = createHash('sha256').update(databaseUrl).digest('hex').slice(0, 16)
@@ -114,7 +126,9 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     factorKey: Buffer.from(key, 'hex'),
     mediaDir: join(homedir(), '.local', 'state', 'bara', 'media-' + instance),
     mailDir: join(homedir(), '.local', 'state', 'bara', 'mail-' + instance),
-    apiHost: domain ? 'api.' + domain : undefined,
+    // Vercel serves the site and the API from one origin, without long-lived streams or a mailbox on disk.
+    vercel,
+    apiHost: vercel ? domain : domain && 'api.' + domain,
     // Customers and staff share one site. Staff pages live under /staf with their own cookie.
     webOrigin: domain ? 'https://' + domain : 'http://127.0.0.1:5183',
   }

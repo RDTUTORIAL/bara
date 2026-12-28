@@ -13,7 +13,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "npm run build && prisma db seed",
-    "test": "npm run build && node --test test/catalog.test.mjs test/health.test.mjs test/mail.test.mjs test/media.test.mjs test/local-db.test.mjs test/payments.test.mjs",
+    "test": "npm run build && node --test test/catalog.test.mjs test/health.test.mjs test/mail.test.mjs test/media.test.mjs test/local-db.test.mjs test/payments.test.mjs test/vercel.test.mjs",
     "test:integration": "npm run build && node --test test/database.test.mjs"
   },
   "dependencies": {
@@ -22,6 +22,7 @@
     "@nestjs/platform-express": "12.7.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@vercel/functions": "^4.0.8",
     "aws4fetch": "^1.0.20",
     "express": "^5.3.0",
     "nodemailer": "^11.4.1",

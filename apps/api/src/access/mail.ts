@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import type { Config } from '../config.js'
 import type { Prisma, TokenKind } from '../generated/prisma/client.js'
 import { digest, randomToken } from './credentials.js'
+import { fail } from './http.js'
 
 export async function issueToken(tx: Prisma.TransactionClient, userId: string, kind: TokenKind) {
   const token = randomToken()
@@ -13,6 +14,12 @@ export async function issueToken(tx: Prisma.TransactionClient, userId: string, k
   await tx.accountToken.updateMany({ where: { userId, kind, consumedAt: null }, data: { consumedAt: now } })
   await tx.accountToken.create({ data: { userId, tokenHash: digest(token), kind, expiresAt } })
   return token
+}
+
+// Refuse before creating anything when the letter could never arrive.
+export function requireMail(config: Config) {
+  if (config.vercel && !config.smtp)
+    fail(503, 'MAIL_UNAVAILABLE', 'Email akun belum aktif di situs ini. Kamu tetap bisa memesan tanpa akun.')
 }
 
 const letters = {

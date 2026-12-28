@@ -1,0 +1,36 @@
+# BARA di Vercel
+
+Satu proyek Vercel melayani semuanya dari satu alamat: `/` untuk pelanggan, `/staf` untuk staf dan `/api` untuk API. Database ada di Supabase, foto di Cloudflare R2, pembayaran di Midtrans Sandbox. Push ke `main` memicu deploy produksi.
+
+## Cara kerja
+
+- `npm run build:vercel` membangun API dan web. `api/index.js` meneruskan permintaan ke `apps/api/src/vercel.ts`.
+- `BARA_SITE_DOMAIN` hanya dipasang untuk Production. Deploy Preview tetap menjadi demo tanpa API.
+- Vercel tidak punya proses yang menyala terus. Halaman pesanan membaca ulang setiap 10 detik, tanpa SSE. Tenggat pesanan dan status pembayaran diperiksa sesudah permintaan masuk, serta lewat jadwal 15 menit (`/api/cron`, dilindungi `CRON_SECRET`). Fitur Schedules Vercel masih beta.
+- Batas badan permintaan Vercel 4,5 MB. Browser mengecilkan foto yang lebih besar sebelum mengunggah.
+- Pembatas percobaan disimpan di memori tiap instance, jadi batasnya lebih longgar bila Vercel menjalankan beberapa instance.
+- Alamat notifikasi Midtrans dikirim di setiap transaksi Snap. Dashboard Midtrans tidak perlu diubah.
+
+## Variabel Production
+
+`APP_ENV=vercel`, `BARA_SITE_DOMAIN`, `DATABASE_URL`, `BARA_FACTOR_KEY`, `CRON_SECRET` (minimal 32 karakter), `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`, `PAYMENTS_MODE`, `MIDTRANS_MERCHANT_ID`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_SECRET`. API menolak menyala bila ada yang salah. Ganti nilai, lalu deploy ulang.
+
+Di Vercel, `DATABASE_URL` memakai transaction pooler port 6543. Migrasi dan skrip dari komputer operator memakai session pooler port 5432 dan `NODE_ENV=production`. Simpan salinan operator di luar repositori, misalnya `~/.local/state/bara/vercel.env` dengan mode 0600. `BARA_FACTOR_KEY` harus tetap sama, karena kode autentikator staf terkunci dengannya.
+
+## Migrasi dan pemilik pertama
+
+Jalankan migrasi **sebelum** push kode yang memerlukannya.
+
+```sh
+cd apps/api
+node --env-file=$HOME/.local/state/bara/vercel.env ../../node_modules/prisma/build/index.js migrate deploy
+node --env-file=$HOME/.local/state/bara/vercel.env prisma/seed.mjs
+node --env-file=$HOME/.local/state/bara/vercel.env dist/owner.js pemilik@domain.example
+node --env-file=$HOME/.local/state/bara/vercel.env dist/inbox.js
+```
+
+Perintah terakhir menampilkan tautan undangan dari kotak surat di komputer operator. Semua tabel memakai RLS tanpa kebijakan, sehingga Data API Supabase tidak bisa membacanya.
+
+## Email
+
+Tanpa `BARA_SMTP_URL` dan `BARA_MAIL_FROM`, pendaftaran, reset sandi dan undangan staf dari web ditolak dengan pesan jelas. Pemesanan sebagai tamu tetap berjalan. Isi keduanya untuk mengaktifkan akun pelanggan.

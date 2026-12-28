@@ -106,6 +106,7 @@ export class OrderEvents implements OnModuleDestroy {
   }
   private async subscribe(req: AccessRequest, res: Response, orderId?: string) {
     if (req.method !== 'GET') return denied()
+    if (this.config.vercel) return fail(503, 'UNAVAILABLE', 'Pembaruan langsung tidak tersedia. Muat data secara berkala.')
     const session = req.current
     const connection = (this.connection ??= this.listen())
     await connection

@@ -10,9 +10,12 @@ export const staffSite = localAccess && /^\/staf(?:\/|$)/.test(location.pathname
 export const mailNotice = domain
   ? 'Cek email dan folder spam. Jika email memenuhi syarat, tautan sudah dikirim.'
   : 'Cek kotak surat lokal dengan npm run mail:local. Jika email memenuhi syarat, tautannya ada di sana.'
+const sameOrigin = !!import.meta.env.VITE_SAME_ORIGIN
 export const apiBase = domain
-  ? 'https://api.' + domain + '/api/v1'
+  ? 'https://' + (sameOrigin ? '' : 'api.') + domain + '/api/v1'
   : 'http://127.0.0.1:' + (import.meta.env.VITE_API_PORT || '3000') + '/api/v1'
+// Vercel cannot hold a stream open, so pages there read the orders again on a timer.
+export const orderStream = (path: string) => (sameOrigin ? undefined : apiBase + path)
 function readGuestLink() {
   if (!localAccess || staffSite || location.pathname !== '/pesanan' || !location.hash.startsWith('#akses='))
     return
@@ -162,15 +165,33 @@ export async function request<K extends Operation>(
   return result
 }
 
+// Vercel accepts request bodies up to 4.5 MB, so shrink larger photos first. WebP keeps transparency.
+async function compact(file: File): Promise<Blob> {
+  const limit = 4_000_000
+  if (file.size <= limit) return file
+  const bitmap = await createImageBitmap(file)
+  const canvas = document.createElement('canvas')
+  for (const side of [2000, 1600, 1200, 900]) {
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height))
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9))
+    if (blob && blob.size <= limit) return blob
+  }
+  return file
+}
+
 // Photos go up as raw bytes. The server checks, resizes and re-encodes them.
 export async function uploadPhoto(file: File, session?: Session): Promise<Output<'uploadImage'>> {
   if (!localAccess) throw new AccessError('Unggah foto tidak tersedia di situs demo.')
+  const photo = await compact(file).catch(() => file)
   const response = await fetch(apiBase + endpoints.uploadImage[1], {
     method: 'POST',
     credentials: 'include',
     signal: AbortSignal.timeout(90000),
-    headers: { 'Content-Type': file.type, ...(session && { 'X-CSRF-Token': session.csrfToken }) },
-    body: file,
+    headers: { 'Content-Type': photo.type, ...(session && { 'X-CSRF-Token': session.csrfToken }) },
+    body: photo,
   })
   const result = await response.json()
   if (!response.ok) throw new AccessError(result.message, result.code, '', response.status)

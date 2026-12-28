@@ -10,7 +10,7 @@ import {
   AccessBoundary, AccessErrors, type AccessRequest, attach, audit, badLogin, badToken,
   CONFIG, describe, Endpoint, fail, isStaff, logout, missing, newSession, revoke, unauthorized,
 } from './http.js'
-import { deliver, issueToken } from './mail.js'
+import { deliver, issueToken, requireMail } from './mail.js'
 
 type Tx = Prisma.TransactionClient
 
@@ -168,6 +168,7 @@ export class Staff {
 
   @Endpoint('invite')
   invite(@Req() req: AccessRequest, @Body() data: Input<'invite'>) {
+    requireMail(this.config)
     return invite(this.db, this.config, data, req)
   }
 

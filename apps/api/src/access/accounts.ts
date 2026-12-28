@@ -9,7 +9,8 @@ import {
   AccessBoundary, AccessErrors, type AccessRequest, attach, audit, badLogin, badToken,
   CONFIG, describe, Endpoint, fail, logout, missing, newSession, revoke,
 } from './http.js'
-import { deliver, issueToken } from './mail.js'
+import { waitUntil } from '@vercel/functions'
+import { deliver, issueToken, requireMail } from './mail.js'
 
 const ok = { ok: true }
 const profile = { email: true, name: true, phone: true }
@@ -55,6 +56,7 @@ export class Accounts {
 
   @Endpoint('register')
   async register(@Body() { email, password }: Input<'register'>) {
+    requireMail(this.config)
     const deadline = Date.now() + 150
     const passwordHash = await hashPassword(password)
     const token = await this.db.$transaction(async tx => {
@@ -84,6 +86,7 @@ export class Accounts {
 
   @Endpoint('reset')
   async reset(@Body() { email }: Input<'reset'>) {
+    requireMail(this.config)
     const deadline = Date.now() + 150
     const token = await this.db.$transaction(async tx => {
       const user = await tx.user.findUnique({ where: { email } })
@@ -99,6 +102,7 @@ export class Accounts {
     const sending = token && deliver(this.config, email, kind, token).catch(() =>
       console.error('BARA gagal mengirim surat akun. Periksa SMTP atau izin direktori kotak surat.'))
     if (!this.config.smtp) await sending
+    else if (sending) waitUntil(sending)
     await delay(Math.max(0, deadline - Date.now()))
     return ok
   }
