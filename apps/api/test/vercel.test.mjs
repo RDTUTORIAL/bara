@@ -22,6 +22,7 @@ test('Vercel needs Supabase over the pooler, R2 and sandbox payments on one orig
   assert.equal(config.webOrigin, 'https://shop.bara.test')
   assert.equal(config.apiHost, 'shop.bara.test')
   assert.ok(config.midtrans)
+  assert.equal(config.r2.publicUrl, 'https://shop.bara.test')
   for (const change of [
     { NODE_ENV: 'development' }, { BARA_SITE_DOMAIN: undefined }, { R2_ACCOUNT_ID: undefined }, { BARA_FACTOR_KEY: '' },
     { PAYMENTS_MODE: 'live' }, { DATABASE_URL: env.DATABASE_URL.replace('supabase.com', 'example.org') },

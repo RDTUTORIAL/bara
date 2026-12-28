@@ -94,7 +94,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   let r2: { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; publicUrl: string } | undefined
   if (mode !== 'test' && env.R2_ACCOUNT_ID) {
     const { R2_ACCOUNT_ID: account, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = env
-    const publicUrl = URL.parse(env.R2_PUBLIC_URL ?? '')
+    const publicUrl = URL.parse(vercel ? 'https://' + domain : (env.R2_PUBLIC_URL ?? ''))
     if (
       !/^[a-f0-9]{32}$/.test(account!) ||
       !bucket ||

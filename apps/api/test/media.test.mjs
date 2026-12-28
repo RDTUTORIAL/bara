@@ -65,6 +65,7 @@ test('R2 receives signed immutable files and the public address is stored', asyn
   assert.equal(await media.exists(id), true)
   status = 404
   assert.equal(await media.exists(id), false)
+  await assert.rejects(media.fetch(id + '-full.webp'), (e) => e.getStatus() === 404)
   await assert.rejects(media.upload(req()), code('IMAGE_NOT_SAVED'))
   await assert.rejects(media.upload(Object.assign(Readable.from([]), { headers: { 'content-length': '99999999' } })), code('IMAGE_TOO_LARGE'))
 })
@@ -74,4 +75,13 @@ test('incomplete R2 settings stop the API instead of losing photos', () => {
   for (const key of ['R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_PUBLIC_URL'])
     assert.throws(() => readConfig({ ...local, ...r2, [key]: '' }), /Konfigurasi/)
   assert.throws(() => readConfig({ ...local, ...r2, R2_PUBLIC_URL: 'http://media.example.org' }), /Konfigurasi/)
+})
+
+test('pictures stored in R2 are also readable from the site itself', async () => {
+  const media = new Media(readConfig({ ...local, ...r2 }), async (request) => {
+    assert.equal(request.method, 'GET')
+    return new Response('picture')
+  })
+  assert.equal((await media.fetch('a.webp')).toString(), 'picture')
+  assert.equal(await new Media(readConfig(local)).fetch('a.webp'), undefined)
 })

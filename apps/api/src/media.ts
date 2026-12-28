@@ -88,6 +88,16 @@ export class Media {
     return this.transport(request, { signal: AbortSignal.timeout(20000) })
   }
 
+  // Some Indonesian networks block r2.dev, so the site can hand out pictures itself.
+  async fetch(file: string) {
+    if (!this.client) return
+    const found = await this.r2('GET', file)
+    if (found.ok) return Buffer.from(await found.arrayBuffer())
+    await found.body?.cancel()
+    if (found.status === 404) throw new NotFoundException()
+    throw new Error('R2 ' + found.status)
+  }
+
   async exists(id: string) {
     const file = id + '-full.webp'
     if (this.client) return (await this.r2('HEAD', file)).ok
@@ -115,17 +125,19 @@ export class Media {
   }
 }
 
-// Without R2 the API serves its own pictures. File names are random and carry no private data.
+// Vercel's CDN keeps each picture after the first read. File names are random and carry no private data.
 @Controller('media')
 export class MediaFiles {
-  constructor(@Inject(CONFIG) private config: Config) {}
+  constructor(@Inject(CONFIG) private config: Config, @Inject(Media) private media: Media) {}
 
   @Get(':file')
-  read(@Param('file') file: string, @Res() res: Response) {
+  async read(@Param('file') file: string, @Res() res: Response) {
     if (!fileName.test(file)) throw new NotFoundException()
-    res.set({ 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' })
+    const stored = await this.media.fetch(file)
+    res.set({ 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'CDN-Cache-Control': 'max-age=31536000' })
+    if (stored) return res.type('image/webp').send(stored)
     res.type('image/webp').sendFile(file, { root: this.config.mediaDir, dotfiles: 'allow' }, (error) => {
-      if (error && !res.headersSent) res.set('Cache-Control', 'no-store').status(404).end()
+      if (error && !res.headersSent) res.removeHeader('CDN-Cache-Control'), res.set('Cache-Control', 'no-store').status(404).end()
     })
   }
 }

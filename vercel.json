@@ -8,7 +8,7 @@
     "payment-checks": { "schedule": "*/15 * * * *", "path": "/api/cron", "requestMethod": "GET" }
   },
   "rewrites": [
-    { "source": "/(api|health)/(.*)", "destination": "/api" },
+    { "source": "/(api|health|media)/(.*)", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
