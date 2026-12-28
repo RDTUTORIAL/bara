@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
-  const staging = mode === 'staging-shop' || mode === 'staging-staff'
+  const staging = mode === 'staging'
   const domain = staging ? stageDomain(process.env.VITE_STAGE_DOMAIN) : ''
   return {
     define: { 'import.meta.env.VITE_STAGE_DOMAIN': JSON.stringify(domain) },

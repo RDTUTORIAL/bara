@@ -51,7 +51,7 @@ test('letters go through SMTP with their link and failures reach the caller', as
   await deliver(config, 'staf@example.org', 'invite', token)
   const plain = message.replace(/=\r\n/g, '').replace(/=3D/g, '=')
   assert.match(plain, /^To: staf@example\.org/m)
-  assert.ok(plain.includes('https://staff.stage.example.org/staf#invite=' + token))
+  assert.ok(plain.includes('https://stage.example.org/staf#invite=' + token))
   accept = false
   await assert.rejects(deliver(config, 'staf@example.org', 'reset', token))
 })

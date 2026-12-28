@@ -58,8 +58,7 @@ test('staging only accepts its isolated database, HTTPS origins and sandbox paym
     BARA_FACTOR_KEY: 'b'.repeat(64), PAYMENTS_MODE: 'disabled',
   }
   const config = readConfig(stage)
-  assert.equal(config.shopOrigin, 'https://shop.stage.bara.test')
-  assert.equal(config.staffOrigin, 'https://staff.stage.bara.test')
+  assert.equal(config.webOrigin, 'https://stage.bara.test')
   assert.equal(config.apiHost, 'api.stage.bara.test')
   const sandbox = {
     ...stage, PAYMENTS_MODE: 'sandbox', MIDTRANS_MERCHANT_ID: 'test-merchant',

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { request, shopHome, type Access, type Member } from './access'
+import { request, type Access, type Member } from './access'
 import { Wordmark } from './brand'
 import { Finance } from './Finance'
 import { Icon } from './Icons'
@@ -145,7 +145,7 @@ export function Dashboard({ access, role }: { access: Access; role: Member['role
               )}
             </ul>
           ))}
-          <a className="dash-shop" href={shopHome} target="_blank" rel="noreferrer">
+          <a className="dash-shop" href="/" target="_blank" rel="noreferrer">
             Lihat situs <Icon name="outside" size={16} />
           </a>
           {account}

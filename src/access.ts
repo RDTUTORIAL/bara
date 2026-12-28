@@ -3,11 +3,10 @@ import type { Input, Operation, Output } from '../apps/api/src/access/contracts'
 import { endpoints } from './accessRoutes'
 
 const domain = import.meta.env.VITE_STAGE_DOMAIN
-const staff = import.meta.env.MODE === 'staging-staff'
-export const wrongHost = !!domain && location.origin !== 'https://' + (staff ? 'staff.' : 'shop.') + domain
+export const wrongHost = !!domain && location.origin !== 'https://' + domain
 export const localAccess = domain ? !wrongHost : location.hostname === '127.0.0.1' && import.meta.env.DEV
-export const staffSite = localAccess && (staff || import.meta.env.MODE === 'staff')
-export const shopHome = domain ? 'https://shop.' + domain + '/' : 'http://127.0.0.1:5183/'
+// Staff pages load without the shop around them. Links between the two sides reload the page.
+export const staffSite = localAccess && /^\/staf(?:\/|$)/.test(location.pathname)
 export const mailNotice = domain
   ? 'Cek email dan folder spam. Jika email memenuhi syarat, tautan sudah dikirim.'
   : 'Cek kotak surat lokal dengan npm run mail:local. Jika email memenuhi syarat, tautannya ada di sana.'

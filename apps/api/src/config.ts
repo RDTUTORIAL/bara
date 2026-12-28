@@ -115,8 +115,8 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     mediaDir: join(homedir(), '.local', 'state', 'bara', 'media-' + instance),
     mailDir: join(homedir(), '.local', 'state', 'bara', 'mail-' + instance),
     apiHost: domain ? 'api.' + domain : undefined,
-    shopOrigin: domain ? 'https://shop.' + domain : 'http://127.0.0.1:5183',
-    staffOrigin: domain ? 'https://staff.' + domain : 'http://127.0.0.1:5184',
+    // Customers and staff share one site. Staff pages live under /staf with their own cookie.
+    webOrigin: domain ? 'https://' + domain : 'http://127.0.0.1:5183',
   }
 }
 

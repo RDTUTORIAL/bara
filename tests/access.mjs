@@ -11,18 +11,15 @@ import { firstOwner } from '../apps/api/dist/access/staff.js'
 
 export async function accessBrowser(t, base, db, config, settle, restart) {
   const root = fileURLToPath(new URL('../', import.meta.url))
-  for (const staff of [false, true]) {
-    const server = await createServer({
-      root,
-      cacheDir: 'node_modules/.vite-access-' + (staff ? 'staff' : 'shop'),
-      mode: staff ? 'staff' : 'development',
-      server: { host: '127.0.0.1', port: 0, hmr: false },
-      define: { 'import.meta.env.VITE_API_PORT': JSON.stringify(new URL(base).port) },
-    })
-    t.after(() => server.close())
-    await server.listen()
-    config[staff ? 'staffOrigin' : 'shopOrigin'] = 'http://127.0.0.1:' + server.httpServer.address().port
-  }
+  const server = await createServer({
+    root,
+    cacheDir: 'node_modules/.vite-access',
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+    define: { 'import.meta.env.VITE_API_PORT': JSON.stringify(new URL(base).port) },
+  })
+  t.after(() => server.close())
+  await server.listen()
+  config.webOrigin = 'http://127.0.0.1:' + server.httpServer.address().port
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   t.after(() => browser.close())
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' })
@@ -51,7 +48,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
       await page.screenshot({ path: process.env.BARA_CAPTURES + '/' + name + width + '.png' })
   }
 
-  await page.goto(config.shopOrigin + '/akun')
+  await page.goto(config.webOrigin + '/akun')
   await heading('Masuk ke BARA')
   await size(360, 'login')
   await button('Buat akun')
@@ -97,7 +94,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await page.getByText('Jalan Raya Canggu 15').waitFor()
   assert.equal(await page.locator('[name=name]').inputValue(), 'Made')
   for (const width of [360, 768, 1024, 1440, 1920]) await size(width, 'account')
-  await page.goto(config.shopOrigin + '/menu/matah')
+  await page.goto(config.webOrigin + '/menu/matah')
   await page.locator('[data-add]').click()
   await button('Checkout')
   await page.getByRole('link', { name: 'Gunakan data akun' }).click()
@@ -115,12 +112,12 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await page.locator('[name=name]').waitFor()
   assert.equal(await page.locator('[name=saved]').count(), 0)
   assert.equal(await page.locator('[name=phone]').inputValue(), '')
-  await page.goto(config.shopOrigin + '/checkout?akun=1')
+  await page.goto(config.webOrigin + '/checkout?akun=1')
   await page.waitForFunction(() => document.querySelector('[name=name]')?.value === 'Made')
   await db.session.updateMany({ where: { staff: false }, data: { revokedAt: new Date() } })
   await page.waitForFunction(() => document.querySelector('[name=name]')?.value === '')
   assert.equal(await page.locator('[name=phone]').inputValue(), '')
-  await page.goto(config.shopOrigin + '/akun')
+  await page.goto(config.webOrigin + '/akun')
   await heading('Masuk ke BARA')
   await fill('email', email)
   await fill('password', password)
@@ -129,7 +126,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   const other = await browser.newPage({ reducedMotion: 'reduce' })
   other.setDefaultTimeout(8000)
   other.on('pageerror', (error) => errors.push(error.message))
-  await other.goto(config.shopOrigin + '/akun')
+  await other.goto(config.webOrigin + '/akun')
   await other.getByRole('button', { name: 'Buat akun' }).click()
   await other.locator('[name=email]').fill('second@example.org')
   await other.locator('[name=password]').fill(password)
@@ -168,7 +165,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   invitation.secret = await page.locator('.enrollment code').innerText()
   await fill('code', code(invitation.secret))
   await button('Aktifkan')
-  const visit = (path) => page.goto(config.staffOrigin + '/staf' + path)
+  const visit = (path) => page.goto(config.webOrigin + '/staf' + path)
   await heading('Ringkasan')
   await size(360, 'staff')
   await button('Buka navigasi')
@@ -193,7 +190,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
     if (msg.type() === 'error' && !/Failed to load resource: .*status of (409|503) /.test(msg.text()))
       errors.push(msg.text() + ' ' + msg.location().url.split('?')[0])
   })
-  await buyer.goto(config.shopOrigin + '/menu/margherita')
+  await buyer.goto(config.webOrigin + '/menu/margherita')
   await buyer.locator('[data-add]').click()
   await buyer.getByRole('button', { name: 'Checkout' }).click()
   await buyer.locator('[name=name]').fill('Wayan')
@@ -272,7 +269,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
     route.fulfill({
       status: 503,
       headers: {
-        'Access-Control-Allow-Origin': config.shopOrigin,
+        'Access-Control-Allow-Origin': config.webOrigin,
         'Access-Control-Allow-Credentials': 'true',
       },
       json: { message: 'Menu belum tersedia.' },
@@ -301,7 +298,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await buyer.locator('main article').waitFor({ state: 'detached' })
   if (process.env.BARA_CAPTURES)
     await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/history360.png', fullPage: true })
-  await buyer.goto(config.shopOrigin + '/menu/margherita')
+  await buyer.goto(config.webOrigin + '/menu/margherita')
   await buyer.locator('[data-add]').click()
   await page.locator('[name=active]').uncheck()
   const save = page.waitForResponse(
@@ -310,7 +307,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   )
   await button('Simpan Margherita Bedugul')
   assert.equal((await save).status(), 200)
-  await buyer.goto(config.shopOrigin + '/menu/margherita')
+  await buyer.goto(config.webOrigin + '/menu/margherita')
   await buyer.locator('[data-add]:disabled').waitFor()
   await buyer.locator('[data-cart]').click()
   await buyer.getByText(/Habis · Hapus/).waitFor()
@@ -322,14 +319,14 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
       route.fulfill({
         status: 503,
         headers: {
-          'Access-Control-Allow-Origin': config.shopOrigin,
+          'Access-Control-Allow-Origin': config.webOrigin,
           'Access-Control-Allow-Credentials': 'true',
         },
         json: { message: 'Coba lagi.' },
       }),
     { times: 1 },
   )
-  await buyer.goto(config.shopOrigin + '/racik')
+  await buyer.goto(config.webOrigin + '/racik')
   await buyer.getByText('Menu belum tersedia.').waitFor()
   assert.equal(await buyer.locator('[data-recipe]').count(), 0)
   await buyer.getByRole('button', { name: 'Coba lagi' }).click()
@@ -384,7 +381,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   const shopping = await buyer.context().newPage()
   shopping.setDefaultTimeout(9000)
   try {
-    await shopping.goto(config.shopOrigin + '/racik')
+    await shopping.goto(config.webOrigin + '/racik')
     await shopping.locator('[data-recipe]').click()
     await shopping.locator('dialog [data-remove]').nth(1).waitFor()
   } finally {
@@ -447,9 +444,9 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await buyer.getByRole('heading', { name: 'Dana sedang dikembalikan' }).waitFor()
   await Promise.all([page.goto('about:blank'), buyer.goto('about:blank')])
   await restart()
-  await page.goto(config.staffOrigin + '/staf')
+  await page.goto(config.webOrigin + '/staf')
   await heading('Ringkasan')
-  const admin = client(base, config.staffOrigin)
+  const admin = client(base, true, config.webOrigin)
   const cookie = (await ctx.cookies(base)).find((c) => c.name === '__Host-bara-staff')
   admin.state.cookie = cookie.name + '=' + cookie.value
   await admin.begin()
@@ -487,11 +484,11 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await buyers.close()
   await page.bringToFront()
   const second = await ctx.newPage()
-  await second.goto(config.staffOrigin + '/staf')
+  await second.goto(config.webOrigin + '/staf')
   await second.getByRole('heading', { name: 'Ringkasan', exact: true }).waitFor()
   // Revoke after both tabs have actually loaded their protected resources.
   await second.getByRole('button', { name: 'Jeda layanan' }).waitFor()
-  await second.goto(config.staffOrigin + '/staf/tim')
+  await second.goto(config.webOrigin + '/staf/tim')
   await second.locator('.access-list summary').filter({ hasText: owner }).waitFor()
   await db.session.updateMany({ where: { staff: true }, data: { revokedAt: new Date() } })
   await Promise.all(
@@ -500,7 +497,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
       await tab.getByRole('heading', { name: 'Masuk staf' }).waitFor()
     }),
   )
-  await delayedStaffCheck(await ctx.newPage(), config.staffOrigin)
+  await delayedStaffCheck(await ctx.newPage(), config.webOrigin)
   assert.deepEqual(errors, [])
   assert.equal(
     await page.evaluate(() => Object.keys(localStorage).some((k) => /session|token|password/i.test(k))),
@@ -529,12 +526,12 @@ async function manageMenu({ page, buyer, config, visit }) {
   await save.click()
   await page.getByText('Jamur Kintamani masuk menu.').waitFor()
   await buyer.bringToFront()
-  await buyer.goto(config.shopOrigin + '/menu/jamur-kintamani')
+  await buyer.goto(config.webOrigin + '/menu/jamur-kintamani')
   await buyer.getByRole('heading', { name: 'Jamur Kintamani' }).waitFor()
   await buyer.waitForFunction(() => document.querySelector('.detail-layout > img')?.naturalWidth > 500)
   await buyer.locator('[data-add]').click()
   await buyer.locator('dialog .amount').getByText(/95[.]000/).waitFor()
-  await buyer.goto(config.shopOrigin + '/')
+  await buyer.goto(config.webOrigin + '/')
   await buyer.getByRole('button', { name: 'Jamur Kintamani', exact: true }).waitFor()
   await page.bringToFront()
   for (const path of ['', '/pesanan', '/menu', '/menu/baru', '/menu/jamur-kintamani', '/jadwal', '/area', '/pembayaran', '/laporan', '/tim']) {
@@ -552,7 +549,7 @@ async function manageMenu({ page, buyer, config, visit }) {
   await page.getByRole('button', { name: 'Ya, hapus' }).click()
   await page.getByText('Jamur Kintamani dihapus dari menu.').waitFor()
   await buyer.bringToFront()
-  await buyer.goto(config.shopOrigin + '/menu/jamur-kintamani')
+  await buyer.goto(config.webOrigin + '/menu/jamur-kintamani')
   await buyer.locator('main h1').waitFor()
   assert.equal(await buyer.getByRole('heading', { name: 'Jamur Kintamani' }).count(), 0)
 }

@@ -50,7 +50,7 @@ export async function operationsTests(
     await get(cook, orders, 403)
     await get(cook, orders + '/' + o.id, 403)
     await get(cashier, tickets, 403)
-    await get(buyer, tickets, 403)
+    await get(buyer, tickets, 401)
     await get(cashier, orders + '?date=2026-02-30', 400)
     await get(cashier, orders + '?other=true', 400)
     await action(cashier, o, 'ACCEPT', 409)

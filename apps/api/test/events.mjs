@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { client, shop, staff } from './access.mjs'
+import { client, web, stranger } from './access.mjs'
 
 async function stream(t, base, path, session, origin, expected = 200) {
   const controller = new AbortController()
@@ -43,12 +43,12 @@ export async function streamTests(t, { base, db, buyer, cashier, cook, make, mov
       const other = client(base)
       await other.begin()
       const path = '/orders/' + o.id + '/events'
-      await stream(t, base, path, other, shop, 404)
-      await stream(t, base, path, buyer, staff, 403)
-      await stream(t, base, '/staff/events', buyer, staff, 401)
-      const watch = await stream(t, base, path, buyer, shop)
-      const cash = await stream(t, base, '/staff/events', cashier, staff)
-      const kitchen = await stream(t, base, '/staff/events', cook, staff)
+      await stream(t, base, path, other, web, 404)
+      await stream(t, base, path, buyer, stranger, 403)
+      await stream(t, base, '/staff/events', buyer, web, 401)
+      const watch = await stream(t, base, path, buyer, web)
+      const cash = await stream(t, base, '/staff/events', cashier, web)
+      const kitchen = await stream(t, base, '/staff/events', cook, web)
       const { transition } = await import('../dist/payments/state.js')
       await assert.rejects(
         db.$transaction(async (tx) => {
@@ -66,7 +66,7 @@ export async function streamTests(t, { base, db, buyer, cashier, cook, make, mov
       const guestPath = '/orders/' + o.id
       const token = (await buyer.call('POST', guestPath + '/access-links', undefined, 201)).value.token
       await other.call('POST', '/guest-access', { token }, 200)
-      const reader = await stream(t, base, path, other, shop)
+      const reader = await stream(t, base, path, other, web)
       await db.guestAccess.deleteMany({ where: { orderId: o.id, readOnly: true } })
       await buyer.call('POST', guestPath + '/cancellations', { reason: 'CHANGE_PLANS' }, 200, {
         'idempotency-key': crypto.randomUUID(),
@@ -98,8 +98,8 @@ export async function streamTests(t, { base, db, buyer, cashier, cook, make, mov
       assert.deepEqual(killed, [{ done: true }])
       assert.equal(await watch(), null)
       assert.equal(await kitchen(), null)
-      await stream(t, base, path, buyer, shop)
-      await stream(t, base, '/staff/events', cashier, staff, 401)
+      await stream(t, base, path, buyer, web)
+      await stream(t, base, '/staff/events', cashier, web, 401)
     },
   )
 }

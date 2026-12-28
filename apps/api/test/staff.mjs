@@ -3,7 +3,7 @@ import { orderTests } from './orders.mjs'
 import { quoteTests } from './quotes.mjs'
 import assert from 'node:assert/strict'
 import { TOTP } from 'otpauth'
-import { client, letter, staff, shop, password } from './access.mjs'
+import { client, letter, stranger, password } from './access.mjs'
 
 export const code = (secret, step = 0) => new TOTP({ secret }).generate({ timestamp: Date.now() + step * 30000 })
 
@@ -14,9 +14,9 @@ export async function seed(db, config, email) {
 }
 
 export async function staffTests(t, base, db, config, clock) {
-  const owner = client(base, staff)
-  const a = client(base, staff)
-  const b = client(base, staff)
+  const owner = client(base, true)
+  const a = client(base, true)
+  const b = client(base, true)
   const email = 'owner@example.org'
   const employee = 'kitchen@example.org'
   const users = '/staff/users'
@@ -29,7 +29,7 @@ export async function staffTests(t, base, db, config, clock) {
     assert.equal(anon.value.actor.role, 'ANONYMOUS')
     assert.match(owner.state.cookie, /^__Host-bara-staff=/)
     await owner.call('GET', users, undefined, 401)
-    await owner.call('GET', '/staff/session', undefined, 403, { origin: shop })
+    await owner.call('GET', '/staff/session', undefined, 403, { origin: stranger })
     const { firstOwner } = await import('../dist/access/staff.js')
     await firstOwner(db, config, email)
     await assert.rejects(firstOwner(db, config, 'duplicate@example.org'))
@@ -62,7 +62,8 @@ export async function staffTests(t, base, db, config, clock) {
     const active = await a.call('POST', activate, { token: letter2.token, password, code: prev }, 200)
     assert.equal(active.value.actor.role, 'KITCHEN')
     await a.call('GET', users, undefined, 403)
-    await a.call('GET', '/me', undefined, 403)
+    // One address serves both sides, so the separate cookies must keep the sessions apart.
+    await a.call('GET', '/me', undefined, 401)
     await b.call('POST', login, { email: employee, password, code: prev }, 401)
     const otp = code(letter2.secret)
     const signedIn = await b.call('POST', login, { email: employee, password, code: otp }, 200)
@@ -70,12 +71,14 @@ export async function staffTests(t, base, db, config, clock) {
     assert.ok(Math.abs(Date.parse(signedIn.value.expiresAt) - Date.now() - 8 * 3600000) < 5000)
     const guest = client(base)
     await guest.begin()
+    await guest.call('GET', '/staff/orders', undefined, 401)
+    await guest.call('GET', users, undefined, 401)
     await guest.call('GET', '/me', undefined, 401, { cookie: b.state.cookie.replace('staff', 'shop') })
     await guest.call('POST', '/sessions', { email: employee, password }, 401)
     await t.test('catalog, versioned staff edits, quotes, expiry and session isolation', () =>
       quoteTests(base, db, owner, a, clock))
     await orderTests(t, base, db, owner, clock)
-    const cashier = client(base, staff)
+    const cashier = client(base, true)
     await cashier.begin()
     const counter = 'counter@example.org'
     await owner.call('POST', users, { email: counter, role: 'CASHIER' }, 201)

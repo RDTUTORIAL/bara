@@ -93,7 +93,7 @@ export class Midtrans {
       enabled_payments: ['other_qris', 'bca_va', 'bni_va', 'bri_va'],
       expiry: { ...expiry, start_time },
       page_expiry: expiry,
-      callbacks: { finish: this.config.shopOrigin + '/pesanan/' + orderId },
+      callbacks: { finish: this.config.webOrigin + '/pesanan/' + orderId },
     })
     return redirect(response?.redirect_url)
   }

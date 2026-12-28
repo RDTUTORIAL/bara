@@ -67,14 +67,14 @@ npm run -s staff:code   # kode autentikator berikutnya
 
 Menjalankan `staff:demo` lagi mengganti sandi dan mengakhiri sesinya. Kedua perintah hanya berjalan di lingkungan `development`. Langkah di bawah memperagakan undangan sebenarnya.
 
-Jalankan `npm run dev:staff` di terminal lain. Untuk pertama kali, gunakan alamat uji milik pemilik yang belum pernah dipakai akun pelanggan.
+Halaman staf ada di web yang sama, di `/staf`. Untuk pertama kali, gunakan alamat uji milik pemilik yang belum pernah dipakai akun pelanggan.
 
 ```sh
 npm run owner:invite -- pemilik@example.test
 npm run mail:local
 ```
 
-Buka tautan undangan dan pindai kode QR dengan aplikasi autentikator TOTP. Kunci manual ada di samping QR untuk kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5184/staf).
+Buka tautan undangan dan pindai kode QR dengan aplikasi autentikator TOTP. Kunci manual ada di samping QR untuk kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5183/staf).
 
 Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur langsung masuk ke antrean sesuai peran. Admin dan pemilik mendapat menu samping.
 
@@ -90,7 +90,7 @@ Tanpa konfigurasi R2, foto lokal tersimpan di `~/.local/state/bara/media-<id>`.
 
 ## Mencoba pesanan tanpa gateway
 
-1. Masuk lewat [layar staf](http://127.0.0.1:5184/staf) sebagai pemilik atau admin. Untuk instalasi baru, ikuti bagian **Pemilik dan staf** di atas.
+1. Masuk lewat [layar staf](http://127.0.0.1:5183/staf) sebagai pemilik atau admin. Untuk instalasi baru, ikuti bagian **Pemilik dan staf** di atas.
 2. Buka **Jadwal dan kuota**. Pilih jam buka dan tutup, lalu isi jumlah pizza yang bisa mulai dibuat tiap jam dan batas tiap menu. Contoh uji pukul 17.01 WITA memakai kuota 3 pada jam 17 dan 18, batas 6 untuk Margherita serta 5 untuk racikan. Pilih **Simpan jadwal**, lalu **Buka layanan** di **Ringkasan**. Kuota harus diisi kembali setiap hari. Tanpa kuota, gerai tidak memberi penawaran.
 3. Di [web pelanggan](http://127.0.0.1:5183/menu/margherita), tambahkan Margherita 28 cm, pilih **Checkout**, isi data uji dan pilih antar ke Canggu. Pilih **Segera** dan **Cek harga**. Pada harga awal, Rp85.000 ditambah Rp15.000 menghasilkan Rp100.000. Ambil sendiri gratis. Ketersediaan mengikuti jam server dan sisa waktu persiapan, termasuk perjalanan.
 4. Tekan **Buat pesanan**. Jika staf mengubah harga sebelum langkah ini, penawaran baru perlu disetujui lagi. Satu penawaran berlaku 5 menit. Sesudah pesanan tersimpan, bukti memuat nomor, waktu penerimaan, harga dan batas waktu. Status **Menunggu pembayaran** hanya untuk pengujian. Pemesanan menahan kuota 15 menit dan tidak memanggil Midtrans.
@@ -120,7 +120,7 @@ Aktivasi uang asli berada di luar fase ini. Hasil tes lokal belum membuktikan ke
 
 Tanpa merchant, jalankan `CHROMIUM_PATH=/usr/bin/chromium npm run test:access`. Chromium mencoba pembayaran simulasi, pengembalian, penerimaan oleh kasir, persiapan, pengambilan dan laporan dalam gerai sementara. `npm run test:integration` juga menguji pengantaran, konflik dua kasir, sengketa dan batas akses. Tes tidak mengubah layanan lokal.
 
-Untuk mencoba sendiri, gunakan pesanan baru yang sudah lunas lewat [sandbox](#fase-5--midtrans-sandbox) dan buka [layar staf](http://127.0.0.1:5184/staf). Gunakan profil browser berbeda untuk akun staf berbeda.
+Untuk mencoba sendiri, gunakan pesanan baru yang sudah lunas lewat [sandbox](#fase-5--midtrans-sandbox) dan buka [layar staf](http://127.0.0.1:5183/staf). Gunakan profil browser berbeda untuk akun staf berbeda.
 
 1. **Kasir** memilih **Lihat rincian**, memeriksa alamat, jam dan ketersediaan, lalu menulis instruksi masak bila perlu dan memilih **Terima pesanan**. Pengingat muncul setelah 3 menit menunggu keputusan. Setelah 5 menit, hubungi penanggung jawab. Bila waktu tak lagi memungkinkan, pilih **Tolak pesanan**, alasan dan konfirmasi pengembalian.
 2. **Dapur** melihat satu tiket per pesanan, diurutkan menurut waktu mulai WITA. Ikuti **Mulai siapkan → Mulai panggang → Selesai kemas**. Kuota tetap terpakai begitu persiapan dimulai. Catatan pelanggan hanya tampil di rincian kasir. Jangan menyalin identitas atau alamat ke instruksi masak.
@@ -138,7 +138,7 @@ Jalankan `npm run test:access` untuk skenario tiga layar dan `npm run test:stagi
 
 ### Batas lingkungan lokal
 
-- Pakai host `127.0.0.1` dan port web 5183 serta staf 5184. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
+- Pakai host `127.0.0.1` dan port web 5183 untuk pelanggan dan staf. API memeriksa origin. Gunakan Chromium untuk alur lokal dengan cookie Secure. `npm run preview` dan build web publik masih menyajikan demo. Jangan membuka server pengembangan ke jaringan.
 - `mail:local` menampilkan 10 surat terakhir dari direktori privat `~/.local/state/bara/mail-<id>` di luar situs. Isinya mencakup tautan rahasia. Jangan bagikan terminal atau rekam isinya. Hapus surat uji setelah digunakan. Tidak ada email keluar. Jika surat pelanggan tidak muncul, periksa izin folder di terminal API. Respons web tetap sama saat pengiriman gagal agar status pendaftaran tidak terungkap. Staging dapat mengirim lewat SMTP. Kunci faktor kedua hanya tampil di halaman aktivasi dan tidak ikut di surat.
 - Lihat [kontrak akses, katalog dan pesanan](docs/production/API.md) dan [OpenAPI](docs/production/access.openapi.json). Setelah mengubah DTO, jalankan `npm run contract`. CI memeriksa kecocokan berkas yang dihasilkan.
 
@@ -169,7 +169,7 @@ npm run test:revision
 npm run test:performance
 ```
 
-Variabel `CHROMIUM_PATH` dapat menunjuk ke instalasi Chromium lokal. Tetapkan `BARA_URL` ke pratinjau untuk tes demo. Tes akses menyalakan dua web sementara sendiri. `test:viewports` memeriksa 11 ukuran layar dari 320×568 sampai 4K, termasuk keranjang. Gunakan `BARA_CAPTURES` untuk menyimpan hasil pemeriksaan visual di direktori tersendiri.
+Variabel `CHROMIUM_PATH` dapat menunjuk ke instalasi Chromium lokal. Tetapkan `BARA_URL` ke pratinjau untuk tes demo. Tes akses menyalakan web sementara sendiri. `test:viewports` memeriksa 11 ukuran layar dari 320×568 sampai 4K, termasuk keranjang. Gunakan `BARA_CAPTURES` untuk menyimpan hasil pemeriksaan visual di direktori tersendiri.
 
 ## Rekaman v2
 

@@ -7,8 +7,10 @@ Latihan ini hanya untuk identitas fiktif. Sebelum membuka akses eksternal, siapk
 Ganti `stage.example.org` dengan domain staging yang dikuasai. Gunakan nama domain saja, tanpa protokol, port, path, atau wildcard.
 
 - Arahkan DNS `api.stage.example.org` ke VPS. Buka TCP 80 dan 443 untuk Caddy. Batasi akses administrasi ke operator. Jangan publikasikan port 3000 atau 5432.
-- Buat dua proyek Vercel dari root repositori dengan output `dist`. Pasang `VITE_STAGE_DOMAIN=stage.example.org` saat build keduanya. Simpan semua rahasia di VPS.
-- Untuk `shop.stage.example.org` gunakan `npm run build:staging:shop`. Untuk `staff.stage.example.org` gunakan `npm run build:staging:staff`. Pasang domain masing-masing di Vercel dan ikuti petunjuk DNS proyek.
+- Buat satu proyek Vercel dari root repositori dengan output `dist`. Pasang `VITE_STAGE_DOMAIN=stage.example.org` saat build dan gunakan `npm run build:staging`. Simpan semua rahasia di VPS.
+- Pasang domain `stage.example.org` di Vercel dan ikuti petunjuk DNS proyek. Pelanggan membuka `/`, staf membuka `/staf`.
+
+Pelanggan dan staf berbagi satu origin. Cookie, token CSRF dan sesi keduanya tetap terpisah, dan API memeriksa peran di setiap permintaan staf. Risikonya, celah skrip di halaman pelanggan juga bisa menyentuh sesi staf pada browser yang sama. Jangan tambahkan skrip pihak ketiga ke halaman ini.
 
 ## Konfigurasi privat
 
@@ -55,12 +57,12 @@ Pertahankan volume database, inbox, dan sertifikat saat menghentikan stack denga
 
 ## Pemeriksaan
 
-Caddy otomatis mengurus sertifikat HTTPS publik dan pengalihan HTTP untuk host API. Periksa sertifikat, akses dari kedua origin web, penolakan origin asing, cookie aman, dan penerimaan peristiwa SSE tanpa menunggu koneksi ditutup. Pastikan hanya Caddy yang memiliki port publik dan host lain tidak mencapai API.
+Caddy otomatis mengurus sertifikat HTTPS publik dan pengalihan HTTP untuk host API. Periksa sertifikat, akses dari web, penolakan origin asing, cookie aman, dan penerimaan peristiwa SSE tanpa menunggu koneksi ditutup. Pastikan hanya Caddy yang memiliki port publik dan host lain tidak mencapai API.
 
 ## Uji HTTPS lokal
 
 Jalankan `npm run test:staging` dari root dengan Docker Compose yang mendukung `!override`, curl dan Chromium Playwright. Gunakan `CHROMIUM_PATH` jika perlu. Skrip membangun dua situs, menjalankan migrasi dan seed di PostgreSQL terpisah, serta menguji API, undangan simulasi dan penerimaan heartbeat SSE di Chromium setelah muat ulang. Caddy menggantikan host statis untuk pengujian dan hanya membuka port HTTPS acak di loopback. Curl memeriksa sertifikat API dengan CA lokal. Hanya konteks Chromium sementara yang mengabaikan galat CA. Tidak ada perubahan pada DNS atau sertifikat sistem.
 
-Periksa `shop.stage.bara.test`, `staff.stage.bara.test` dan `api.stage.bara.test` melalui tes ini. Nama tersebut hanya berlaku di dalam tes. Skrip menghapus proyek Docker sementara sesudah pengujian. Tes lokal tidak menguji DNS publik, konfigurasi Vercel yang terpasang, penerbitan sertifikat publik atau callback Midtrans. Untuk uji pembayaran ikuti [panduan sandbox](../../README.md#fase-5--midtrans-sandbox) dengan alamat API staging.
+Periksa `stage.bara.test` dan `api.stage.bara.test` melalui tes ini. Nama tersebut hanya berlaku di dalam tes. Skrip menghapus proyek Docker sementara sesudah pengujian. Tes lokal tidak menguji DNS publik, konfigurasi Vercel yang terpasang, penerbitan sertifikat publik atau callback Midtrans. Untuk uji pembayaran ikuti [panduan sandbox](../../README.md#fase-5--midtrans-sandbox) dengan alamat API staging.
 
 Caddy meneruskan aliran [text/event-stream](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming) secara langsung. Pertahankan satu lapisan proxy di depan API agar alamat klien dan HTTPS dikenali. Jika API bermasalah, jeda layanan lewat layar gerai, periksa `stage_compose ps`, pulihkan versi terakhir yang kompatibel dengan skema dan periksa kembali status pesanan sebelum membuka gerai.

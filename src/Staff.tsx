@@ -1,7 +1,7 @@
 import { Dashboard } from './Dashboard'
 import { useEffect, useState } from 'react'
 import { encode } from 'uqr'
-import { mailNotice, request, shopHome, useAccess, useLetter, type Access, type Member, AccessError } from './access'
+import { mailNotice, request, useAccess, useLetter, type Access, type Member, AccessError } from './access'
 import { AccessLayout, Password, submit } from './Account'
 import type { Output } from '../apps/api/src/access/contracts'
 import { Button } from './motion'
@@ -115,7 +115,7 @@ export default function Staff() {
                 Kembali ke halaman masuk
               </button>
             )}
-            <a className="back" href={shopHome}>
+            <a className="back" href="/">
               Bukan staf? Buka situs pelanggan →
             </a>
           </form>

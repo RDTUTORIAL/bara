@@ -40,7 +40,7 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 
 ### Fase 2 · Akses lokal, 16 Desember 2026
 
-- [x] Sesi tamu 7 hari, akun 30 hari, staf 8 jam. Origin terpisah, identitas server, cookie Secure/HttpOnly, CSRF, validasi, batas permintaan dan log tambah-saja.
+- [x] Sesi tamu 7 hari, akun 30 hari, staf 8 jam. Satu origin web, cookie pelanggan dan staf terpisah, identitas server, cookie Secure/HttpOnly, CSRF, validasi, batas permintaan dan log tambah-saja.
 - [x] Pendaftaran, verifikasi, pemulihan sandi, logout, profil dan alamat privat. Email diterima di kotak surat lokal. Tamu dapat menyelesaikan checkout demo tanpa akun. Pelanggan dapat memakai data tersimpan.
 - [x] Pemilik awal lewat undangan, kode autentikator sekali pakai, konfirmasi ulang 5 menit, undangan anggota, perubahan peran, penonaktifan, perlindungan pemilik terakhir dan pencabutan sesi.
 - [x] Dua instalasi bersih pada Node 24.24.0 dan 26.8.2 memverifikasi tipe, kontrak, unit, PostgreSQL, build, Chromium untuk akses dan demo, serta audit npm tanpa kerentanan terlapor. Uji mencakup token paralel, penolakan akses alamat orang lain, reset lintas perangkat, perubahan versi serentak dan dua layar staf. Pemeriksaan CI dijalankan lokal.
@@ -84,7 +84,7 @@ Target pertama untuk tim adalah satu komputer yang dapat menjalankan situs lama,
 
 - [x] Petunjuk SSE setelah commit, hak baca per pesanan dan peran, pemulihan REST dan penanda koneksi.
 - [x] Tiga sesi Chromium dengan pembayaran simulasi, pembeli offline selama persiapan, pemulihan hingga serah terima dan laporan.
-- [x] Konfigurasi [staging HTTPS](STAGING.md) untuk dua build web dan satu API di belakang Caddy beserta tes lokal terisolasi.
+- [x] Konfigurasi [staging HTTPS](STAGING.md) untuk satu web dan satu API di belakang Caddy beserta tes lokal terisolasi.
 - [x] Pengiriman surat lewat SMTP pada staging dan penyiapan autentikator dengan QR di halaman aktivasi. Diuji dengan server SMTP tiruan.
 - [x] Pengelolaan menu dengan foto, dashboard staf dan penyimpanan R2. R2 diuji dengan penerima tiruan, belum dengan bucket sungguhan.
 - [ ] Pasang domain, VPS dan sertifikat publik, hubungkan penyedia surat, uji perangkat gerai fisik dan callback Midtrans Sandbox dengan akun merchant khusus.

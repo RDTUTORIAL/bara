@@ -40,7 +40,7 @@ const compose = (...args) =>
     { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
   ).trim()
 
-// Stand in for the two static hosts without changing the VPS reverse proxy.
+// Stand in for the static host without changing the VPS reverse proxy.
 writeFileSync(
   dir + '/Caddyfile',
   `{
@@ -48,13 +48,8 @@ writeFileSync(
   auto_https disable_redirects
 }
 ${readFileSync('infrastructure/staging/Caddyfile', 'utf8')}
-shop.${domain}, wrong.${domain} {
-  root * /srv/shop
-  try_files {path} /index.html
-  file_server
-}
-staff.${domain} {
-  root * /srv/staff
+${domain}, wrong.${domain} {
+  root * /srv/web
   try_files {path} /index.html
   file_server
 }
@@ -67,20 +62,17 @@ writeFileSync(
     ports: !override ["127.0.0.1::443"]
     volumes:
       - "${dir}/Caddyfile:/etc/caddy/Caddyfile:ro"
-      - "${dir}/shop:/srv/shop:ro"
-      - "${dir}/staff:/srv/staff:ro"
+      - "${dir}/web:/srv/web:ro"
 `,
 )
 
 let browser
 try {
   compose('config', '--quiet')
-  for (const site of ['shop', 'staff']) {
-    execFileSync('npm', ['run', 'build:staging:' + site, '--', '--outDir', join(dir, site)], {
-      env: { ...process.env, VITE_STAGE_DOMAIN: domain },
-      stdio: 'inherit',
-    })
-  }
+  execFileSync('npm', ['run', 'build:staging', '--', '--outDir', join(dir, 'web')], {
+    env: { ...process.env, VITE_STAGE_DOMAIN: domain },
+    stdio: 'inherit',
+  })
   compose('build', 'api')
   compose('up', '-d', '--wait', 'db')
   for (const cmd of ['db:migrate', 'db:seed']) compose('run', '--rm', '--no-deps', 'api', 'npm', 'run', cmd)
@@ -120,7 +112,7 @@ try {
   // All DNS overrides and certificate exceptions are confined to this disposable browser.
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
-    args: ['--no-proxy-server', '--host-resolver-rules=MAP *.' + domain + ' 127.0.0.1:' + port],
+    args: ['--no-proxy-server', '--host-resolver-rules=' + ['', '*.'].map((sub) => 'MAP ' + sub + domain + ' 127.0.0.1:' + port).join(',')],
   })
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: 'reduce' })
   context.setDefaultTimeout(12000)
@@ -132,14 +124,23 @@ try {
     })
   })
   const page = await context.newPage()
-  const shop = 'https://shop.' + domain
-  const staff = 'https://staff.' + domain
-  await page.goto('https://wrong.' + domain + '/akun')
+  const web = 'https://' + domain
+  // New container interfaces can abort Chromium's first request. Later failures still count.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.goto('https://wrong.' + domain + '/akun')
+      break
+    } catch (error) {
+      if (attempt === 5 || !/ERR_NETWORK_CHANGED/.test(error.message)) throw error
+      await delay(1000)
+    }
+  }
+  errors.length = 0
   await page.getByRole('heading', { name: 'Alamat situs tidak sesuai' }).waitFor()
   assert.equal((await context.cookies(url)).length, 0)
-  await page.goto(shop + '/akun')
+  await page.goto(web + '/akun')
   await page.getByRole('heading', { name: 'Masuk ke BARA' }).waitFor()
-  const denied = https('-i', '-H', 'Origin: ' + shop, url + '/api/v1/staff/session')
+  const denied = https('-i', '-H', 'Origin: https://wrong.' + domain, url + '/api/v1/staff/session')
   assert.match(denied, /^HTTP\/\S+ 403/)
   assert.doesNotMatch(denied, /access-control-allow-origin/i)
 
@@ -161,7 +162,7 @@ try {
   `,
     ),
   )
-  assert.equal(new URL(invite.url).origin, staff)
+  assert.equal(new URL(invite.url).origin, web)
   await page.goto(invite.url)
   await page.locator('[name=password]').fill(secret())
   await page.locator('[name=code]').fill(new TOTP({ secret: await page.locator('.enrollment code').innerText() }).generate())
@@ -183,9 +184,9 @@ try {
     const cookie = cookies.find((c) => c.name === '__Host-bara-' + site)
     assert.ok(cookie?.httpOnly && cookie.secure && cookie.domain === api && cookie.sameSite === 'Lax')
   }
-  assert.equal((await context.cookies([shop, staff])).length, 0)
+  assert.equal((await context.cookies(web)).length, 0)
   assert.deepEqual(errors, [])
-  console.log('HTTPS staging OK — shop, staff, API, cookie, CORS, heartbeat SSE dan muat ulang.')
+  console.log('HTTPS staging OK — web pelanggan dan staf, API, cookie, CORS, heartbeat SSE dan muat ulang.')
 } finally {
   await browser?.close()
   try {

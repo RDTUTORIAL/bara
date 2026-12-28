@@ -1,7 +1,7 @@
 import { operationsTests } from './operations.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { client, staff } from './access.mjs'
+import { client } from './access.mjs'
 import { item, quote, payload, key } from './orders.mjs'
 import { createApp } from '../dist/app.js'
 export const sandbox = {
@@ -82,7 +82,7 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
       assert.deepEqual(transaction_details, { order_id: o.number, gross_amount: o.total })
       assert.equal(expiry.duration, 15)
       assert.equal(page_expiry.duration, 15)
-      assert.equal(callbacks.finish, config.shopOrigin + '/pesanan/' + o.id)
+      assert.equal(callbacks.finish, config.webOrigin + '/pesanan/' + o.id)
       const payment = await db.payment.findUniqueOrThrow({ where: { orderId: o.id } })
       assert.ok(payment.sessionCipher && !payment.sessionCipher.includes(redirectUrl))
       assert.ok(!(await buyer.call('GET', '/orders/' + o.id, undefined, 200)).value.redirectUrl)
@@ -268,8 +268,8 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
         assert.equal(await db.refund.count({ where: { attemptId: paid.transaction_id } }), 0)
       },
     )
-    const owner = client(base, staff),
-      cook = client(base, staff)
+    const owner = client(base, true),
+      cook = client(base, true)
     Object.assign(owner.state, staffOwner.state)
     Object.assign(cook.state, employee.state)
     const refunds = '/staff/refunds'
@@ -523,7 +523,7 @@ export async function paymentTests(t, db, config, clock, now, staffOwner, employ
     await app.listen(0, '127.0.0.1')
     base = await app.getUrl()
     function resume(previous) {
-      const next = client(base, staff)
+      const next = client(base, true)
       Object.assign(next.state, previous.state)
       return next
     }

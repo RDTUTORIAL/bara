@@ -59,7 +59,7 @@ export function accessHttp(app: INestApplication, config: Config) {
     res.vary('Origin')
     if (config.apiHost && (!req.secure || req.headers.host !== config.apiHost))
       return invalid(res, 403, 'FORBIDDEN', 'Gunakan alamat API resmi.')
-    const allowed = /^\/staff(?:\/|$)/i.test(req.path) ? config.staffOrigin : config.shopOrigin
+    const allowed = config.webOrigin
     if (req.headers.origin === allowed) {
       res.set({ 'Access-Control-Allow-Origin': allowed, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Expose-Headers': 'Location, Retry-After, ETag' })
       if (req.method === 'OPTIONS') {
@@ -181,7 +181,7 @@ export class AccessBoundary implements NestInterceptor {
       req.body = parsed.data
       return next.handle().pipe(map(data => routes.midtrans.output.parse(data)))
     }
-    if ((!route.public || req.headers.origin !== undefined) && req.headers.origin !== (staff ? this.config.staffOrigin : this.config.shopOrigin)) denied()
+    if ((!route.public || req.headers.origin !== undefined) && req.headers.origin !== this.config.webOrigin) denied()
     this.limit(req, 'ip:' + req.ip, 240)
     const validated = () => next.handle().pipe(map(data => route.output?.parse(data)))
     if (route.public && route.method === 'GET') return validated()

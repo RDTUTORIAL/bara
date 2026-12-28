@@ -23,7 +23,7 @@ const letters = {
 
 // Without SMTP, letters stay in a private directory. Neither the API nor Vite serves it.
 export async function deliver(config: Config, email: string, kind: 'verify' | 'reset' | 'invite', token: string) {
-  const route = kind === 'invite' ? config.staffOrigin + '/staf' : config.shopOrigin + '/akun'
+  const route = config.webOrigin + (kind === 'invite' ? '/staf' : '/akun')
   const url = route + '#' + kind + '=' + token
   if (config.smtp) {
     const { from, ...server } = config.smtp

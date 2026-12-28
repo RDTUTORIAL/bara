@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 
-export const shop = 'http://127.0.0.1:5183'
-export const staff = 'http://127.0.0.1:5184'
+export const web = 'http://127.0.0.1:5183'
+export const stranger = 'http://127.0.0.1:5184'
 export const password = 'panas dari oven hari ini'
 
-export function client(base, origin = shop) {
+export function client(base, staff = false, origin = web) {
   const state = { cookie: '', csrf: '' }
   async function call(method, path, body, expected, headers = {}) {
     const response = await fetch(base + '/api/v1' + path, {
@@ -33,7 +33,7 @@ export function client(base, origin = shop) {
     if (value?.csrfToken) state.csrf = value.csrfToken
     return { value, status: response.status, headers: response.headers }
   }
-  return { state, call, begin: () => call('GET', origin === shop ? '/session' : '/staff/session', undefined, 200) }
+  return { state, call, begin: () => call('GET', staff ? '/staff/session' : '/session', undefined, 200) }
 }
 
 export function letter(dir, email, kind) {
@@ -57,12 +57,12 @@ export async function buyerTests(t, base, db, config) {
   await t.test('guest session, strict origin, CSRF, limits and input', async () => {
     const { value, headers } = await a.begin()
     assert.equal(value.actor.role, 'GUEST')
-    assert.equal(headers.get('access-control-allow-origin'), shop)
+    assert.equal(headers.get('access-control-allow-origin'), web)
     assert.ok(Math.abs(Date.parse(value.expiresAt) - Date.now() - 7 * 86400000) < 5000)
     assert.equal((await a.begin()).value.csrfToken, value.csrfToken)
     assert.ok(!JSON.stringify(await db.session.findMany()).includes(a.state.cookie.split('=')[1]))
     await a.call('GET', '/me', undefined, 401)
-    await a.call('GET', '/session', undefined, 403, { origin: staff })
+    await a.call('GET', '/session', undefined, 403, { origin: stranger })
     await a.call('POST', '/accounts', credentials, 403, { 'x-csrf-token': '' })
     await a.call('POST', '/accounts', credentials, 403, { origin: 'null' })
     await a.call('POST', '/accounts', credentials, 415, { 'content-type': 'text/plain' })

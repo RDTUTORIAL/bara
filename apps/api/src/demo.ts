@@ -45,7 +45,7 @@ try {
       await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } })
       await tx.accountToken.updateMany({ where: { userId: user.id, consumedAt: null }, data: { consumedAt: now } })
     })
-    console.log('Situs staf:', config.staffOrigin + '/staf')
+    console.log('Situs staf:', config.webOrigin + '/staf')
     console.log('Email:', email)
     console.log('Sandi:', password)
     console.log('Kode: jalankan npm run -s staff:code')

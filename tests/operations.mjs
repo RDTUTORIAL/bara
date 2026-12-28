@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function operationsBrowser({ oven, buyer, page, config, settle, next, setReturnUrl }) {
   // Checkout the pizza left in the second tab. The gateway stays entirely local.
-  await buyer.goto(config.shopOrigin + '/checkout')
+  await buyer.goto(config.webOrigin + '/checkout')
   await buyer.locator('[name=name]').fill('Kadek')
   await buyer.locator('[name=phone]').fill('081234567890')
   await next.click()
@@ -102,12 +102,12 @@ export async function operationsBrowser({ oven, buyer, page, config, settle, nex
   await button('Selesaikan pesanan').press('Enter')
   await view.getByText('Tidak ada pesanan di antrean ini.').waitFor()
   await buyer.getByRole('heading', { name: 'Pesanan selesai' }).waitFor()
-  await page.goto(config.staffOrigin + '/staf/laporan')
+  await page.goto(config.webOrigin + '/staf/laporan')
   await view.getByLabel('Tanggal laporan').fill('2026-12-16')
   await view.getByText('Dana masuk bruto').waitFor()
   assert.match(await view.innerText(), /Selesai\s+1\b/)
   await capture('report')
-  await page.goto(config.staffOrigin + '/staf/pesanan')
+  await page.goto(config.webOrigin + '/staf/pesanan')
   await view.locator('summary').click()
   await view.getByLabel('Tahap pesanan').selectOption('COMPLETED')
   await button('Terapkan').hover()

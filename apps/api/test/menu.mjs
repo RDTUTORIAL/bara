@@ -7,7 +7,7 @@ export async function menuTests(base, db, owner, kitchen, buyer) {
   const upload = (c, body = png, headers = {}) =>
     fetch(base + '/api/v1/staff/images', {
       method: 'POST', body,
-      headers: { origin: 'http://127.0.0.1:5184', cookie: c.state.cookie, 'x-csrf-token': c.state.csrf, 'content-type': 'image/png', ...headers },
+      headers: { origin: 'http://127.0.0.1:5183', cookie: c.state.cookie, 'x-csrf-token': c.state.csrf, 'content-type': 'image/png', ...headers },
     })
   assert.equal((await upload(kitchen)).status, 403)
   assert.equal((await upload(owner, png, { 'x-csrf-token': '' })).status, 403)

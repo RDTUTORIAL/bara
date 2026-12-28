@@ -185,6 +185,8 @@ function App() {
   )
 }
 
+if (staffSite) document.title = 'BARA · Staf'
+
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
     <MotionConfig reducedMotion="user">
