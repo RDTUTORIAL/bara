@@ -16,7 +16,7 @@ dialog::backdrop {
   background: var(--color-flour);
   margin-left: auto;
   height: 100%;
-  max-width: 500px;
+  max-width: 31.25rem;
   padding: clamp(1.1rem, 3vw, 2.25rem);
   display: flex;
   flex-direction: column;
@@ -33,20 +33,20 @@ dialog::backdrop {
 }
 .cart-lines {
   flex: 1;
-  overflow-y: auto;
-  min-height: 150px;
+  overflow: hidden auto;
+  min-height: 9.375rem;
 }
 .cart-lines li,
 .summary li {
   display: grid;
-  grid-template-columns: clamp(52px, 10vw, 80px) 1fr auto;
+  grid-template-columns: clamp(3.25rem, 10vw, 5rem) minmax(0, 1fr) auto;
   align-items: start;
   gap: 0.8rem;
   padding: 1.25rem 0;
   border-top: 1px solid var(--line);
 }
 .cart-lines .icon-button[data-remove] {
-  margin: -10px -8px 0 0;
+  margin: -0.625rem 0 0;
 }
 .cart-lines li > div:last-child {
   align-self: stretch;
@@ -56,17 +56,18 @@ dialog::backdrop {
 }
 .cart-lines .amount {
   font-size: 0.94rem;
-  line-height: 44px;
+  line-height: 2.75rem;
 }
 .desc {
   font-size: 0.88rem;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .stepper {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--line);
-  border-radius: 99px;
+  border-radius: 6.1875rem;
 }
 .stepper span {
   width: 1.4rem;
@@ -95,11 +96,11 @@ dialog::backdrop {
 .shop {
   padding-block: calc(var(--bar) + 1rem) 5rem;
   min-height: 100svh;
-  max-width: 1440px;
+  max-width: 90rem;
 }
 .back {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 2.75rem;
   gap: 0.65rem;
   align-items: center;
   font-weight: 750;
@@ -132,7 +133,7 @@ dialog::backdrop {
 .detail-layout > img {
   max-width: min(75vw, 60svh);
   margin-inline: auto;
-  filter: drop-shadow(4px 9px 9px #3a200e38);
+  filter: drop-shadow(0.25rem 0.5625rem 0.5625rem #3a200e38);
 }
 .sources {
   font-size: 0.91rem;
@@ -163,7 +164,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 0.8em;
-  min-height: 46px;
+  min-height: 2.875rem;
   border-top: 1px solid var(--line);
 }
 .choice:has(:checked) {
@@ -171,8 +172,8 @@ textarea {
   font-weight: 750;
 }
 .choice input {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   cursor: pointer;
 }
 .choice strong {
@@ -199,7 +200,7 @@ textarea {
 }
 .summary {
   background: var(--color-flour);
-  border-radius: 28px;
+  border-radius: 1.75rem;
   padding: 1.25rem;
   order: -1;
 }
@@ -208,7 +209,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   font: 700 1.35rem var(--font-display);
-  min-height: 44px;
+  min-height: 2.75rem;
 }
 .summary[open] summary svg {
   transform: rotate(180deg);
@@ -218,7 +219,7 @@ textarea {
 }
 .summary li {
   font-size: 0.9rem;
-  grid-template-columns: 48px 1fr auto;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
 }
 .summary li small {
   font-size: 0.82rem;
@@ -236,7 +237,7 @@ textarea {
   text-align: center;
 }
 .checkout-steps button {
-  min-height: 44px;
+  min-height: 2.75rem;
   opacity: 1;
 }
 .checkout-steps li[aria-current] {
@@ -269,7 +270,7 @@ form {
   padding: 0.9rem 1rem;
   font-weight: 500;
   border: 1px solid #8a817a;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   margin-top: 0.5rem;
 }
 .fields input::placeholder {
@@ -318,7 +319,7 @@ form {
 .tracker:before {
   content: '';
   position: absolute;
-  top: 17px;
+  top: 1.0625rem;
   left: 6%;
   right: 6%;
   height: 1px;
@@ -333,8 +334,8 @@ form {
   font-weight: 700;
 }
 .tracker span {
-  width: 34px;
-  height: 34px;
+  width: 2.125rem;
+  height: 2.125rem;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -367,7 +368,7 @@ form {
   }
   .summary li {
     font-size: 1rem;
-    grid-template-columns: 4.5rem 1fr auto;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   }
   .checkout-layout {
     grid-template-columns: 1.2fr 1fr;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { client } from './access.mjs'
+import { menuTests } from './menu.mjs'
 
 export async function quoteTests(base, db, owner, kitchen, clock) {
   const a = client(base),
@@ -75,6 +76,7 @@ export async function quoteTests(base, db, owner, kitchen, clock) {
     assert.equal((await issue([item])).total, price + 15000)
   }
   assert.equal((await db.dailyLimit.findFirstOrThrow()).capacity, 4)
+  await menuTests(base, db, owner, kitchen, a)
   await assert.rejects(db.dailyLimit.updateMany({ data: { capacity: -1 } }), /daily_capacity/)
   const path = '/staff/products/margherita'
   const price = { variants: [{ sizeCm: 28, price: 90000 }] }
@@ -114,5 +116,5 @@ export async function quoteTests(base, db, owner, kitchen, clock) {
   assert.equal(last.fulfillment.startsAt, '2026-12-16T10:00:00.000Z')
   await owner.call('PATCH', '/staff/store', { paused: true }, 200, { 'If-Match': '"3"' })
   assert.equal((await check(last, 409)).code, 'STORE_CLOSED')
-  assert.equal(await db.auditLog.count({ where: { action: 'PRODUCT_CHANGED' } }), 2)
+  assert.equal(await db.auditLog.count({ where: { action: 'PRODUCT_CHANGED' } }), 3)
 }

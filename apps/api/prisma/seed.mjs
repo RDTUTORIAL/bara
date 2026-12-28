@@ -6,7 +6,7 @@ const { databaseUrl } = readConfig(process.env)
 const db = new Database(databaseUrl)
 
 // Use the existing demo as the source of local fixtures until the catalog moves to the API.
-const products = pizzas.map(({ price, ...pizza }) => ({ ...pizza, image: pizzaSrc(pizza.slug) }))
+const products = pizzas.map(({ price, ...pizza }, i) => ({ ...pizza, position: i + 1, image: pizzaSrc(pizza.slug) }))
 products.push({
   slug: 'racik', name: 'Pizza racikanmu', ingredients: '', filters: [], origins: [],
   image: '/img/method-dough-base.webp',

@@ -8,7 +8,7 @@ const uniqueCodes = (max: number) =>
     .max(max)
     .refine((a) => new Set(a).size === a.length)
 const regular = z.strictObject({
-  slug: z.enum(['margherita', 'matah', 'pedas', 'bianca']),
+  slug: code.refine((slug) => slug !== 'racik'),
   sizeCm: z.union([z.literal(28), z.literal(33)]),
   extras: uniqueCodes(3),
   qty,
@@ -27,7 +27,7 @@ const slotId = z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/)
 const requested = { slotId: z.union([slotId, z.literal('ASAP')]) }
 export const quoteInput = z.strictObject({
   items: z
-    .array(z.discriminatedUnion('slug', [regular, custom]))
+    .array(z.union([custom, regular]))
     .min(1)
     .max(50),
   fulfillment: z.discriminatedUnion('mode', [pickup.extend(requested), delivery.extend(requested)]),
@@ -58,8 +58,24 @@ const product = z.strictObject({
   options: z.array(option.extend({ name: z.string(), image: z.string().nullable() })),
 })
 const catalog = z.strictObject({ version: z.string(), maxToppings: z.int(), items: z.array(product) })
-const changeProduct = z
-  .strictObject({
+// The hero, the menu grid and the kitchen board stay legible up to this many pizzas.
+export const menuLimit = 12
+const recipe = z.strictObject({
+  name: z.string().trim().min(2).max(28),
+  ingredients: z.string().trim().min(8).max(140),
+  filters: z.array(z.enum(['Vegetarian', 'Pedas', 'Tanpa tomat'])).max(3),
+  origins: z.array(z.enum(['tomato', 'basil', 'chili', 'shallot', 'lime', 'salt', 'oil', 'honey'])).max(8),
+  image: z.uuid(),
+})
+const capacity = z.int().min(0).max(10000)
+const newProduct = recipe.extend({
+  active: z.boolean(),
+  variants: z.array(variant).length(2),
+  capacity,
+})
+const changeProduct = recipe
+  .partial()
+  .extend({
     active: z.boolean().optional(),
     variants: z.array(variant).min(1).max(2).optional(),
     options: z.array(option).min(1).max(20).optional(),
@@ -80,7 +96,6 @@ const settings = z.strictObject({
   closesAtMinute: z.int().min(60).max(1440).multipleOf(60),
 })
 const day = z.iso.date()
-const capacity = z.int().min(0).max(10000)
 const plan = z.strictObject({
   day,
   hours: z.array(z.strictObject({ hour: z.int().min(0).max(23), capacity })).max(24),
@@ -102,7 +117,7 @@ const promise = { slotId, startsAt: z.iso.datetime(), endsAt: z.iso.datetime() }
 export const quote = z.strictObject({
   id: z.uuid(),
   expiresAt: z.iso.datetime(),
-  items: z.array(z.discriminatedUnion('slug', [regular.extend(line), custom.extend(line)])),
+  items: z.array(z.union([custom.extend(line), regular.extend(line)])),
   fulfillment: z.discriminatedUnion('mode', [pickup.extend(promise), delivery.extend(promise)]),
   subtotal: money,
   deliveryFee: money,
@@ -123,6 +138,16 @@ export const catalogRoutes = {
   quote: { method: 'POST', path: '/quotes', status: 201, input: quoteInput, output: quote },
   confirmQuote: { method: 'POST', path: '/quotes/:id/confirm', status: 200, output: quote },
   staffProducts: { ...admin, method: 'GET', path: '/staff/products', output: catalog },
+  createProduct: { auth: 'ADMIN', method: 'POST', path: '/staff/products', status: 201, input: newProduct, output: product },
+  removeProduct: { ...admin, method: 'DELETE', path: '/staff/products/:slug', output: z.strictObject({ ok: z.literal(true) }) },
+  uploadImage: {
+    auth: 'ADMIN',
+    method: 'POST',
+    path: '/staff/images',
+    status: 201,
+    limited: true,
+    output: z.strictObject({ id: z.uuid(), url: z.string() }),
+  },
   editProduct: {
     ...admin,
     method: 'PATCH',

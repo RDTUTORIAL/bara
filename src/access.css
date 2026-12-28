@@ -1,5 +1,5 @@
 .shop.access {
-  max-width: 1120px;
+  max-width: 70rem;
   padding-top: clamp(7.5rem, 17vh, 11rem);
   display: grid;
   gap: 2rem;
@@ -35,7 +35,7 @@
 }
 .access .fields .button {
   margin-top: 0.5rem;
-  min-height: 50px;
+  min-height: 3.125rem;
 }
 .access-actions {
   display: flex;
@@ -50,10 +50,10 @@
   display: inline-flex;
   font-weight: 750;
   align-items: center;
-  min-height: 44px;
+  min-height: 2.75rem;
   color: var(--color-ember-dark);
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-underline-offset: 0.25rem;
 }
 .access-actions :is(button, a):hover {
   color: var(--color-charcoal);
@@ -79,7 +79,7 @@
   padding-block: 1rem;
 }
 .address-line summary {
-  min-height: 44px;
+  min-height: 2.75rem;
   font-weight: 700;
 }
 .address-line:last-child {
@@ -90,17 +90,17 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  min-height: 44px;
+  min-height: 2.75rem;
 }
 .staff .fields .access-check input {
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
   margin: 0;
   accent-color: var(--color-ember-dark);
 }
 .staff-brand {
   position: absolute;
-  width: 115px;
+  width: 7.1875rem;
   color: var(--color-ember);
   inset: 2rem 0 auto;
   margin: auto;
@@ -114,7 +114,7 @@
 .enrollment svg {
   width: 11rem;
   background: #fff;
-  border-radius: 16px;
+  border-radius: 1rem;
 }
 .enrollment p {
   flex: 1 1 11rem;
@@ -134,10 +134,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-width: 44px;
-  height: 44px;
+  min-width: 2.75rem;
+  height: 2.75rem;
   padding-inline: 0.6rem;
-  border-radius: 99px;
+  border-radius: 6.1875rem;
   font-size: 0.875rem;
   font-weight: 700;
   white-space: nowrap;
@@ -155,7 +155,7 @@
     display: none;
   }
   .shop.access {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 27.5rem);
     gap: clamp(2rem, 6vw, 7rem);
   }
   .access-art {
@@ -166,13 +166,13 @@
   }
   .access-art img {
     border-radius: 50%;
-    filter: drop-shadow(0 13px 12px #4c29152e);
+    filter: drop-shadow(0 0.8125rem 0.75rem #4c29152e);
   }
   .access-art svg {
     position: absolute;
     inset: auto -12% 5% auto;
     width: 38%;
-    min-width: 88px;
+    min-width: 5.5rem;
     background-color: var(--color-flour);
     color: var(--color-ember);
     border-radius: 50%;
@@ -200,38 +200,6 @@
   }
 }
 
-.manage h3 {
-  margin: 2rem 0 0.5rem;
-  font-size: 1.25rem;
-}
-.manage summary {
-  cursor: pointer;
-  align-content: center;
-}
-.manage summary small {
-  float: right;
-  color: var(--color-ember-dark);
-  font-variant-numeric: tabular-nums;
-}
-.manage details[open] summary {
-  color: var(--color-ember-dark);
-  margin-bottom: 1rem;
-}
-.manage-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: end;
-}
-.manage-grid label {
-  min-width: 0;
-  font-weight: 700;
-}
-.manage .button {
-  max-width: 100%;
-  padding-inline: 0.85rem;
-  font-size: clamp(0.9rem, 3.8vw, 1rem);
-}
 .quote-review strong {
   display: block;
   color: var(--color-ember-dark);
@@ -249,7 +217,7 @@
 }
 .menu-warning button {
   text-decoration: underline;
-  min-height: 44px;
+  min-height: 2.75rem;
 }
 .shop .button:disabled,
 .menu .button:disabled {
@@ -257,32 +225,12 @@
   filter: grayscale(1);
 }
 
-.manage .access-actions .back {
-  margin-bottom: 0;
-}
 
-.finance > details > summary,
-.finance h3 {
-  font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2vw, 1.55rem);
-  font-weight: 700;
-  min-height: 44px;
-}
-.finance h3 {
-  margin-top: 1.5rem;
-}
 .finance :is(p, small) {
   display: block;
-  line-height: 1.55;
   margin-block: 0.4rem;
-}
-.finance small {
-  color: var(--muted);
 }
 .finance [role='status'] {
   font-weight: 750;
   color: var(--color-ember-dark);
-}
-.finance .fields {
-  margin-block: 1rem;
 }

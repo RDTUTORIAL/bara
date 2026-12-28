@@ -203,7 +203,7 @@ Panel **Pembayaran dan pengembalian** memakai elemen buka-tutup bawaan browser d
 
 ## Fase 6 · Operasional gerai lokal
 
-Layar staf memakai satu kolom dengan judul peran yang lebih ringkas. Kasir dan dapur langsung melihat antrean masing-masing. Pemilik dan admin berpindah antara Kasir, Dapur dan Laporan. Tiket berwarna flour, angka jam sejajar, pengingat berwarna ember gelap dan tombol tindakan berlabel sesuai tahap. Filter dan keputusan pembatalan bisa dibuka dengan papan ketik. Kontak hanya diminta saat kasir membuka rincian. Instruksi dapur memakai kolom khusus.
+Layar staf memakai satu kolom dengan judul peran yang lebih ringkas. Kasir dan dapur langsung melihat antrean masing-masing. Pemilik dan admin memakai [dashboard](#dashboard-staf). Tiket berwarna flour, angka jam sejajar, pengingat berwarna ember gelap dan tombol tindakan berlabel sesuai tahap. Filter dan keputusan pembatalan bisa dibuka dengan papan ketik. Kontak hanya diminta saat kasir membuka rincian. Instruksi dapur memakai kolom khusus.
 
 Antrean mengikuti urutan persiapan WITA. Perubahan versi menutup formulir lama. Jika pembacaan gagal, tindakan menghilang sampai data terbaru tersedia. Bukti dan riwayat pembeli membedakan siap diambil, sedang diantar dan selesai. Perubahan tahap memakai teks dan pengumuman pembaca layar tanpa animasi baru. Tidak ada aset atau token visual baru.
 
@@ -214,3 +214,15 @@ Bukti, antrean dan tiket menampilkan status koneksi dalam teks kecil beratribut 
 ## Akses yang mudah ditemukan
 
 Ikon akun di header kini berlabel **Masuk**, atau **Akun saya** setelah pelanggan masuk. Menu ponsel memakai label yang sama. Label mengikuti petunjuk di `localStorage`. Hak akses tetap diperiksa server. Di halaman masuk, **Buat akun** memakai tombol garis. Halaman masuk staf menyediakan tautan ke situs pelanggan. Aktivasi staf menampilkan QR hitam di atas putih agar mudah dipindai, dengan kunci manual di sampingnya. Tidak ada animasi atau token visual baru. Build publik tetap tanpa tautan akun.
+
+## Ukuran layar dan menu dinamis
+
+Semua ukuran tetap memakai `rem`. Ukuran akar mengikuti `max(100%, min(100vw / 120, 100svh / 60))`, jadi tata letak 1920×960 membesar utuh di TV, layar 4K dan jendela yang diperkecil dengan zoom. Di bawah ukuran itu, breakpoint lama tetap berlaku. Jendela setinggi 400 piksel atau kurang menyembunyikan cincin nama dan jam oven. Daftar keranjang hanya bergulir ke bawah.
+
+Hero dan menu mengikuti isi katalog, sampai 12 pizza. Nama tersebar rata di cincin. Lebih dari lima pizza memakai titik, dengan nama hanya pada pilihan aktif. Menu berisi lima atau enam pizza memakai satu baris, selebihnya dua baris. Di ponsel, baris bergulir ke samping. Empat pizza awal mempertahankan warnanya. Pizza baru memakai salah satu dari tiga warna cadangan: zaitun tua `#6b5526`, marun `#7a3b4a` atau hijau daun `#2f5d50`. Nama dibatasi 28 karakter dan ukuran judul turun menurut panjang nama.
+
+## Dashboard staf
+
+Pemilik dan admin memakai menu samping: Ringkasan, Pesanan, Dapur, Menu, Jadwal dan kuota, Area antar, Pembayaran, Laporan dan Tim. Di bawah 900 piksel, menu berpindah ke tombol di kepala halaman. Kasir dan dapur tetap satu layar tanpa menu samping. Fraunces hanya untuk judul halaman. Isi lain memakai Manrope dengan ukuran tetap. Ember dipakai untuk tindakan utama, basil untuk status aktif dan grafik.
+
+Daftar pizza berupa tabel berfoto. Halaman ubah memakai dua kolom dengan tombol simpan yang selalu terlihat. Tautan keluar meminta konfirmasi bila ada perubahan yang belum disimpan. Grafik dana masuk tujuh hari memakai satu warna, rincian saat disorot atau difokus, dan tabel sebagai pilihan lain. Tidak ada animasi baru selain sakelar dan warna saat disorot. Contoh pola yang dipelajari: daftar dan halaman rincian Shopify Polaris. Tidak ada kode atau aset yang diambil.

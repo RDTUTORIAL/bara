@@ -18,6 +18,18 @@ Biarkan `PAYMENTS_MODE=disabled` untuk pengujian biasa. Untuk simulasi Midtrans 
 
 Untuk surat sungguhan isi `BARA_SMTP_URL` dengan `smtps://pengguna:sandi@host:465` atau `smtp://pengguna:sandi@host:587` dan `BARA_MAIL_FROM` dengan alamat pengirim pada domain yang sudah diverifikasi di penyedia. Karakter khusus pada pengguna atau sandi harus dikodekan sebagai URL. Port 587 mewajibkan STARTTLS. API menolak menyala bila isinya tidak lengkap. Pasang SPF, DKIM dan DMARC sesuai petunjuk penyedia. Bila `BARA_SMTP_URL` kosong, surat masuk ke volume `inbox`. Kegagalan kirim surat pelanggan hanya tercatat di log tanpa alamat, dan pelanggan bisa meminta ulang.
 
+### Foto menu di Cloudflare R2
+
+1. Buat bucket khusus staging dan pasang domain publik sendiri, misalnya `media.stage.example.org`.
+2. Buat token API R2 dengan izin baca dan tulis objek hanya untuk bucket itu.
+3. Isi `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` dan `R2_PUBLIC_URL=https://media.stage.example.org`.
+
+API menolak menyala bila hanya sebagian yang terisi. Bila semuanya kosong, foto masuk ke volume `inbox` bersama surat dan disajikan API di `/media`. Isi variabel ini sebelum mengunggah foto pertama, karena alamat foto lama tidak ikut berpindah.
+
+### PostgreSQL di Supabase
+
+Belum aktif. `apps/api/src/config.ts` baru menerima database di dalam Compose, jadi aturan alamatnya harus diperluas lebih dulu. Saat itu, pakai session pooler port 5432 atau koneksi langsung. Transaction pooler port 6543 tidak mendukung `LISTEN/NOTIFY` yang dipakai pembaruan pesanan. Matikan Data API Supabase, karena tabel BARA tidak memakai RLS dan hanya boleh dibaca lewat API ini.
+
 ## Urutan manual
 
 Hentikan proses bila satu langkah gagal. Periksa cadangan volume database sebelum migrasi ulang. Gunakan proyek Compose staging terpisah dari pengembangan lokal.

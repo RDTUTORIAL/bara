@@ -76,18 +76,28 @@ npm run mail:local
 
 Buka tautan undangan dan pindai kode QR dengan aplikasi autentikator TOTP. Kunci manual ada di samping QR untuk kode berbasis waktu, 6 angka, 30 detik. Buat sandi lalu masukkan kode. Undangan berlaku 24 jam. Sebelum aktivasi, perintah yang sama untuk alamat yang sama mengganti undangan sebelumnya. Setelah aktivasi, pembuatan pemilik awal ditutup. Untuk masuk berikutnya, buka [akses staf](http://127.0.0.1:5184/staf).
 
-Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur langsung masuk ke antrean sesuai peran. Admin dan pemilik dapat berpindah layar.
+Pemilik mengonfirmasi ulang sandi dan **kode baru** sebelum mengundang atau mengubah staf. Konfirmasi berlaku 5 menit. Anggota lain menerima tautan lewat kotak surat lokal yang sama. Jika perlu mengirim ulang undangan, gunakan email dan peran yang sama. Perubahan peran atau status mencabut sesi yang terdampak. Kasir dan dapur langsung masuk ke antrean sesuai peran. Admin dan pemilik mendapat menu samping.
+
+### Mengelola menu
+
+Buka **Menu** di layar staf sebagai pemilik atau admin.
+
+1. **Tambah pizza** meminta foto, nama, bahan, dua harga dan kuota hari ini. Foto diambil dari atas, JPG, PNG atau WebP, sisi terpendek 600 piksel, maksimal 10 MB. Server memotongnya menjadi bulat bila latarnya tidak transparan dan membuang data kamera. Menu memuat paling banyak 12 pizza selain racikan.
+2. Sakelar **Dijual** menandai pizza habis tanpa menghapusnya. **Ubah** membuka harga, foto, tambahan, penyaring dan asal bahan.
+3. **Hapus pizza** ada di halaman ubah dan meminta konfirmasi. Pesanan lama tidak berubah. Pizza terakhir dan racikan tidak bisa dihapus.
+
+Tanpa konfigurasi R2, foto lokal tersimpan di `~/.local/state/bara/media-<id>`.
 
 ## Mencoba pesanan tanpa gateway
 
 1. Masuk lewat [layar staf](http://127.0.0.1:5184/staf) sebagai pemilik atau admin. Untuk instalasi baru, ikuti bagian **Pemilik dan staf** di atas.
-2. Buka **Gerai dan menu → Jam dan kuota hari ini**. Pilih jam buka dan tutup, lalu isi jumlah pizza yang bisa mulai dibuat tiap jam dan batas tiap menu. Contoh uji pukul 17.01 WITA memakai kuota 3 pada jam 17 dan 18, batas 6 untuk Margherita serta 5 untuk racikan. Pilih **Simpan jadwal**, lalu **Buka layanan**. Kuota harus diisi kembali setiap hari. Tanpa kuota, gerai tidak memberi penawaran.
+2. Buka **Jadwal dan kuota**. Pilih jam buka dan tutup, lalu isi jumlah pizza yang bisa mulai dibuat tiap jam dan batas tiap menu. Contoh uji pukul 17.01 WITA memakai kuota 3 pada jam 17 dan 18, batas 6 untuk Margherita serta 5 untuk racikan. Pilih **Simpan jadwal**, lalu **Buka layanan** di **Ringkasan**. Kuota harus diisi kembali setiap hari. Tanpa kuota, gerai tidak memberi penawaran.
 3. Di [web pelanggan](http://127.0.0.1:5183/menu/margherita), tambahkan Margherita 28 cm, pilih **Checkout**, isi data uji dan pilih antar ke Canggu. Pilih **Segera** dan **Cek harga**. Pada harga awal, Rp85.000 ditambah Rp15.000 menghasilkan Rp100.000. Ambil sendiri gratis. Ketersediaan mengikuti jam server dan sisa waktu persiapan, termasuk perjalanan.
 4. Tekan **Buat pesanan**. Jika staf mengubah harga sebelum langkah ini, penawaran baru perlu disetujui lagi. Satu penawaran berlaku 5 menit. Sesudah pesanan tersimpan, bukti memuat nomor, waktu penerimaan, harga dan batas waktu. Status **Menunggu pembayaran** hanya untuk pengujian. Pemesanan menahan kuota 15 menit dan tidak memanggil Midtrans.
 5. Buka **Riwayat pesanan** dari keranjang atau halaman akun. Tamu juga bisa memilih **Buat tautan baca** di bukti dan membukanya sekali di jendela privat dalam 10 menit. Penerima tidak bisa melihat data pribadi, membagikan ulang lewat aplikasi atau membatalkan. Akun menyimpan riwayatnya sendiri. Bukti tamu sebelum login hanya ikut ke sesi pengganti di browser itu hingga keluar.
 6. Pilih **Batalkan pesanan → Ya, batalkan** atau tunggu hingga tenggat. Muat ulang bukti untuk melihat status dan waktu pembatalan. Kuota kembali setelah pelepasan tercatat di server.
 7. Jika koneksi putus sesudah menekan tombol, pilih **Periksa pesanan** atau muat ulang checkout di tab itu. Server mencari bukti atau menutup penawaran yang belum dipakai agar permintaan terlambat tidak membuat pesanan ganda. Cek [riwayat](http://127.0.0.1:5183/pesanan) sebelum membuat pesanan lain. Aplikasi hanya mengurangi jumlah pizza yang telah dikonfirmasi server.
-8. **Pizza dan racikan** juga bisa menutup satu produk atau bahan. **Area antar** mengatur tarif, durasi dan status zona. Jika data berubah di perangkat lain, pilih **Muat ulang data** lalu ulangi perubahan. Pembaruan pelanggan terjadi saat halaman aktif setiap 30 detik atau saat kembali ke tab. Server selalu memeriksa ulang sebelum menyetujui.
+8. **Menu** juga bisa menutup satu produk atau bahan. **Area antar** mengatur tarif, durasi dan status zona. Jika data berubah di perangkat lain, pilih **Muat data terbaru** lalu ulangi perubahan. Pembaruan pelanggan terjadi saat halaman aktif setiap 30 detik atau saat kembali ke tab. Server selalu memeriksa ulang sebelum menyetujui.
 
 Di luar jam layanan, `CHROMIUM_PATH=/usr/bin/chromium npm run test:access` bisa memperagakan alur otomatis pada gerai uji sementara dengan jam tetap. Sesuaikan jalur Chromium jika perlu. Pengujian tidak membuka gerai lokal dan tidak memerlukan akun nyata.
 
@@ -115,10 +125,10 @@ Untuk mencoba sendiri, gunakan pesanan baru yang sudah lunas lewat [sandbox](#fa
 1. **Kasir** memilih **Lihat rincian**, memeriksa alamat, jam dan ketersediaan, lalu menulis instruksi masak bila perlu dan memilih **Terima pesanan**. Pengingat muncul setelah 3 menit menunggu keputusan. Setelah 5 menit, hubungi penanggung jawab. Bila waktu tak lagi memungkinkan, pilih **Tolak pesanan**, alasan dan konfirmasi pengembalian.
 2. **Dapur** melihat satu tiket per pesanan, diurutkan menurut waktu mulai WITA. Ikuti **Mulai siapkan → Mulai panggang → Selesai kemas**. Kuota tetap terpakai begitu persiapan dimulai. Catatan pelanggan hanya tampil di rincian kasir. Jangan menyalin identitas atau alamat ke instruksi masak.
 3. **Kasir** menandai **Siap diambil** atau mengisi nama kurir lalu **Berangkatkan kurir**. Setelah pelanggan menerima pizza, cek konfirmasi penyerahan lalu pilih **Selesaikan pesanan**. Tiket ditutup dan bukti pelanggan menampilkan **Pesanan selesai**.
-4. **Admin atau pemilik** bisa membatalkan pesanan aktif yang sudah diterima dengan alasan. Pengembalian penuh masuk untuk persetujuan pemilik. Bila pembayaran disengketakan, hentikan pekerjaan dan hubungi kurir bila sudah berangkat. Pemilik memeriksa bukti di **Pembayaran dan pengembalian**. Jika ada beberapa masalah pada transaksi utama, selesaikan kasus pendamping dengan **Selesai tanpa perubahan dana**. Tiket tetap ditahan sampai kasus terakhir ditangani. Jika pembayaran dibalik dalam perjalanan, catat apakah pesanan sudah diserahkan.
+4. **Admin atau pemilik** bisa membatalkan pesanan aktif yang sudah diterima dengan alasan. Pengembalian penuh masuk untuk persetujuan pemilik. Bila pembayaran disengketakan, hentikan pekerjaan dan hubungi kurir bila sudah berangkat. Pemilik memeriksa bukti di **Pembayaran**. Jika ada beberapa masalah pada transaksi utama, selesaikan kasus pendamping dengan **Selesai tanpa perubahan dana**. Tiket tetap ditahan sampai kasus terakhir ditangani. Jika pembayaran dibalik dalam perjalanan, catat apakah pesanan sudah diserahkan.
 5. **Laporan** merangkum pesanan yang dibuat pada tanggal WITA pilihan, dana masuk bruto menurut waktu bayar, pengembalian terkonfirmasi dan kasus terbuka. Cocokkan dengan laporan merchant secara manual.
 
-Antrean dan bukti pesanan mengikuti perubahan langsung dari server. Jika permintaan terputus, pilih **Muat ulang** dan periksa tahap terkini sebelum mengulang. Gunakan filter tahap untuk mencari pesanan selesai atau batal. Saat layanan terganggu, minta admin menjeda pesanan baru di **Gerai dan menu**. Tunai belum aktif.
+Antrean dan bukti pesanan mengikuti perubahan langsung dari server. Jika permintaan terputus, pilih **Muat ulang** dan periksa tahap terkini sebelum mengulang. Gunakan filter tahap untuk mencari pesanan selesai atau batal. Saat layanan terganggu, minta admin menjeda pesanan baru di **Ringkasan**. Tunai belum aktif.
 
 ## Fase 7 · Pembaruan langsung dan staging
 
@@ -153,12 +163,13 @@ npx playwright install chromium
 export BARA_URL=http://127.0.0.1:4173
 npm run test:browser
 npm run test:access
+npm run test:viewports
 npm run test:experience
 npm run test:revision
 npm run test:performance
 ```
 
-Variabel `CHROMIUM_PATH` dapat menunjuk ke instalasi Chromium lokal. Tetapkan `BARA_URL` ke pratinjau untuk tes demo. Tes akses menyalakan dua web sementara sendiri. Gunakan `BARA_CAPTURES` untuk menyimpan hasil pemeriksaan visual di direktori tersendiri.
+Variabel `CHROMIUM_PATH` dapat menunjuk ke instalasi Chromium lokal. Tetapkan `BARA_URL` ke pratinjau untuk tes demo. Tes akses menyalakan dua web sementara sendiri. `test:viewports` memeriksa 11 ukuran layar dari 320×568 sampai 4K, termasuk keranjang. Gunakan `BARA_CAPTURES` untuk menyimpan hasil pemeriksaan visual di direktori tersendiri.
 
 ## Rekaman v2
 

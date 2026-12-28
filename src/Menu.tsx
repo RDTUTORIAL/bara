@@ -2,7 +2,7 @@ import { Routes, useMatch } from 'react-router-dom'
 import { createContext, useContext, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { Output } from '../apps/api/src/access/contracts'
-import { localAccess, request } from './access'
+import { apiBase, localAccess, request } from './access'
 import * as demo from './order'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchInterval: 30000 } } })
@@ -22,7 +22,18 @@ type Store = Output<'store'>
 type Product = Catalog['items'][number]
 type Kind = Product['options'][number]['kind']
 
-// Artwork and the ordering of the five pilot recipes are fixed. Live prices never fall back to demo values.
+// Uploaded photos live beside the API or on the media domain. The first four ship with the site.
+export function photo(image: string) {
+  if (image.startsWith('/img/')) return
+  return image.startsWith('/') ? new URL(apiBase).origin + image : image
+}
+
+export function productThumb(image: string) {
+  const url = photo(image)
+  return url ? url + '-thumb.webp' : image.replace('/img/pizza-', '/img/thumb/pizza-')
+}
+
+// Live prices never fall back to demo values.
 function project(catalog?: Catalog, store?: Store) {
   const product = (slug: string) => catalog?.items.find((p) => p.slug === slug)
   const zones = store
@@ -32,13 +43,17 @@ function project(catalog?: Catalog, store?: Store) {
       })
     : demo.zones
   const area = (name?: string) => zones.find((z) => z.name === name)
+  // A pizza removed while it sits in a cart has no price until the customer takes it out.
   const variant = (slug: string, large = false) =>
-    product(slug)!.variants.find((v) => v.sizeCm === (large ? 33 : 28))!.price
-  const pizzas = demo.pizzas.map((p) => {
-    if (!catalog) return p
-    const { slug, name, ingredients, filters, origins } = product(p.slug)!
-    return { slug, name, ingredients, filters, origins, price: variant(slug) }
-  })
+    product(slug)?.variants.find((v) => v.sizeCm === (large ? 33 : 28))?.price ?? 0
+  const pizzas = catalog
+    ? catalog.items
+        .filter((p) => p.slug !== 'racik')
+        .map(({ slug, name, ingredients, filters, origins, image }) => ({
+          slug, name, ingredients, filters, origins, image: photo(image), price: variant(slug),
+        }))
+    : demo.pizzas
+  demo.learn(pizzas)
   const options = <T extends { id: string; name: string; price: number }>(
     slug: string,
     kind: Kind,

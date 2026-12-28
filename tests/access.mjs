@@ -1,6 +1,7 @@
 import { operationsBrowser } from './operations.mjs'
 import { redirectUrl } from '../apps/api/test/payments.mjs'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
@@ -167,19 +168,22 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   invitation.secret = await page.locator('.enrollment code').innerText()
   await fill('code', code(invitation.secret))
   await button('Aktifkan')
-  await heading('Pemilik')
+  const visit = (path) => page.goto(config.staffOrigin + '/staf' + path)
+  await heading('Ringkasan')
   await size(360, 'staff')
-  await page.getByText('Jam dan kuota hari ini', { exact: true }).click()
+  await button('Buka navigasi')
+  await page.getByRole('link', { name: 'Jadwal dan kuota', exact: true }).click()
   await fill('hour-17', '3')
   await fill('limit-margherita', '6')
   await fill('limit-racik', '5')
   await button('Simpan jadwal')
   await page.getByText('Jadwal tersimpan.').waitFor()
+  await visit('')
   await button('Buka layanan')
   await page.getByText('Layanan dibuka.').waitFor()
-  await page.getByText('Jam dan kuota hari ini', { exact: true }).click()
-  await page.locator('summary').filter({ hasText: 'Margherita Bedugul' }).click()
-  await page.locator('[name=margherita-28]').scrollIntoViewIfNeeded()
+  await visit('/menu')
+  await page.getByRole('link', { name: /^Margherita Bedugul/ }).click()
+  await page.locator('[name=price-28]').scrollIntoViewIfNeeded()
   await size(360, 'price')
   const buyers = await browser.newContext({ viewport: { width: 360, height: 820 }, reducedMotion: 'reduce' })
   const buyer = await buyers.newPage()
@@ -203,7 +207,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await buyer.getByText(/Berlaku sampai/).waitFor()
   const total = buyer.locator('form [data-quote-total]')
   assert.match(await total.innerText(), /100\.000/)
-  await fill('margherita-28', '90000')
+  await fill('price-28', '90000')
   await button('Simpan Margherita Bedugul')
   await page.getByText('Margherita Bedugul tersimpan.').waitFor()
   await buyer.bringToFront()
@@ -299,7 +303,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
     await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/history360.png', fullPage: true })
   await buyer.goto(config.shopOrigin + '/menu/margherita')
   await buyer.locator('[data-add]').click()
-  await page.locator('details[open] [name=active]').uncheck()
+  await page.locator('[name=active]').uncheck()
   const save = page.waitForResponse(
     (response) =>
       response.url().endsWith('/staff/products/margherita') && response.request().method() === 'PATCH',
@@ -430,7 +434,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   if (process.env.BARA_CAPTURES)
     await buyer.screenshot({ path: process.env.BARA_CAPTURES + '/paid360.png', fullPage: true })
   await page.bringToFront()
-  await page.getByText('Pembayaran dan pengembalian', { exact: true }).click()
+  await visit('/pembayaran')
   await page.getByText(/Batalkan dan ajukan pengembalian/).click()
   await page.getByLabel('Kembalikan seluruh pembayaran').check()
   await button('Ajukan pengembalian')
@@ -444,7 +448,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await Promise.all([page.goto('about:blank'), buyer.goto('about:blank')])
   await restart()
   await page.goto(config.staffOrigin + '/staf')
-  await heading('Pemilik')
+  await heading('Ringkasan')
   const admin = client(base, config.staffOrigin)
   const cookie = (await ctx.cookies(base)).find((c) => c.name === '__Host-bara-staff')
   admin.state.cookie = cookie.name + '=' + cookie.value
@@ -465,6 +469,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await oven.getByRole('button', { name: 'Aktifkan', exact: true }).click()
   await oven.getByText('Belum ada tiket dapur.').waitFor()
   await oven.getByText('Terhubung langsung').waitFor()
+  await visit('/pesanan')
   await operationsBrowser({
     oven,
     buyer,
@@ -478,13 +483,15 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   })
   await oven.close()
   assert.equal(snapVisits, 2)
+  await manageMenu({ page, buyer, config, visit })
   await buyers.close()
   await page.bringToFront()
   const second = await ctx.newPage()
   await second.goto(config.staffOrigin + '/staf')
-  await second.getByRole('heading', { name: 'Pemilik', exact: true }).waitFor()
+  await second.getByRole('heading', { name: 'Ringkasan', exact: true }).waitFor()
   // Revoke after both tabs have actually loaded their protected resources.
-  await second.getByText('Jam dan kuota hari ini', { exact: true }).waitFor()
+  await second.getByRole('button', { name: 'Jeda layanan' }).waitFor()
+  await second.goto(config.staffOrigin + '/staf/tim')
   await second.locator('.access-list summary').filter({ hasText: owner }).waitFor()
   await db.session.updateMany({ where: { staff: true }, data: { revokedAt: new Date() } })
   await Promise.all(
@@ -499,6 +506,55 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
     await page.evaluate(() => Object.keys(localStorage).some((k) => /session|token|password/i.test(k))),
     false,
   )
+}
+
+// The owner adds a pizza with a photo, a customer sees it, then the owner removes it.
+async function manageMenu({ page, buyer, config, visit }) {
+  await page.bringToFront()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await visit('/menu')
+  await page.getByRole('link', { name: 'Tambah pizza' }).click()
+  const fields = { name: 'Jamur Kintamani', ingredients: 'Jamur, mozzarella, bawang putih', 'price-28': '95000', 'price-33': '120000' }
+  for (const [name, value] of Object.entries(fields)) await page.locator('[name="' + name + '"]').fill(value)
+  await page.getByLabel('Vegetarian').check()
+  const save = page.getByRole('button', { name: 'Tambah ke menu' })
+  await save.click()
+  await page.getByText('Tambahkan foto pizza dulu.').waitFor()
+  const upload = (buffer, mimeType) =>
+    page.locator('[name=photo]').setInputFiles({ name: 'pizza', mimeType, buffer })
+  await upload(Buffer.from('%PDF'), 'application/pdf')
+  await page.getByText('Gunakan foto JPG, PNG atau WebP.').waitFor()
+  await upload(readFileSync(new URL('../public/img/pizza-pedas.webp', import.meta.url)), 'image/webp')
+  await page.getByText('Ganti foto', { exact: true }).waitFor()
+  await save.click()
+  await page.getByText('Jamur Kintamani masuk menu.').waitFor()
+  await buyer.bringToFront()
+  await buyer.goto(config.shopOrigin + '/menu/jamur-kintamani')
+  await buyer.getByRole('heading', { name: 'Jamur Kintamani' }).waitFor()
+  await buyer.waitForFunction(() => document.querySelector('.detail-layout > img')?.naturalWidth > 500)
+  await buyer.locator('[data-add]').click()
+  await buyer.locator('dialog .amount').getByText(/95[.]000/).waitFor()
+  await buyer.goto(config.shopOrigin + '/')
+  await buyer.getByRole('button', { name: 'Jamur Kintamani', exact: true }).waitFor()
+  await page.bringToFront()
+  for (const path of ['', '/pesanan', '/menu', '/menu/baru', '/menu/jamur-kintamani', '/jadwal', '/area', '/pembayaran', '/laporan', '/tim']) {
+    await visit(path)
+    await page.locator('.dash h1').waitFor()
+    for (const [width, height] of [[320, 568], [768, 1024], [1100, 700], [3840, 2160]]) {
+      await page.setViewportSize({ width, height })
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      assert.ok(wide <= 0, 'staff' + path + ' at ' + width)
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await visit('/menu/jamur-kintamani')
+  await page.getByRole('button', { name: 'Hapus Jamur Kintamani' }).click()
+  await page.getByRole('button', { name: 'Ya, hapus' }).click()
+  await page.getByText('Jamur Kintamani dihapus dari menu.').waitFor()
+  await buyer.bringToFront()
+  await buyer.goto(config.shopOrigin + '/menu/jamur-kintamani')
+  await buyer.locator('main h1').waitFor()
+  assert.equal(await buyer.getByRole('heading', { name: 'Jamur Kintamani' }).count(), 0)
 }
 
 // A slow connection must not leave an old staff role visible indefinitely.
@@ -530,6 +586,6 @@ export async function delayedStaffCheck(page, origin) {
     }),
   )
   await page.goto(origin + '/staf')
-  await page.getByRole('heading', { name: 'Kasir' }).waitFor({ timeout: 5000 })
+  await page.getByRole('heading', { name: 'Antrean pesanan' }).waitFor({ timeout: 5000 })
   await page.getByRole('heading', { name: 'Masuk staf' }).waitFor({ timeout: 13000 })
 }

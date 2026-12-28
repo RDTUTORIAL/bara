@@ -13,8 +13,6 @@ type Row = Output<'staffOrders'>['items'][number]
 type Detail = Output<'staffOrder'>
 type Change = Input<'transition'>
 type Submit = (row: Row | Ticket, change: Change) => Promise<void>
-const tabs = ['Kasir', 'Dapur', 'Laporan'] as const
-type View = (typeof tabs)[number]
 const kitchenActions = {
   PREPARE: 'Mulai siapkan',
   BAKE: 'Mulai panggang',
@@ -38,37 +36,21 @@ const payments = {
   REFUNDED: 'Dana dikembalikan',
 }
 const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' })
-const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar' }).format(new Date())
+export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar' }).format(new Date())
 function message(error: unknown) {
   return error instanceof AccessError ? error.message : 'Koneksi terputus. Periksa jaringan dan muat ulang.'
 }
 
-export function Operations({ access }: { access: Access }) {
-  const role = access.session?.actor.role
-  const [view, setView] = useState<View>(role === 'KITCHEN' ? 'Dapur' : 'Kasir')
+export function Operations({ access, kitchen = false }: { access: Access; kitchen?: boolean }) {
   const [busy, setBusy] = useState(false)
-  const supervisor = role === 'OWNER' || role === 'ADMIN'
   return (
     <section className="operations" aria-label="Operasional gerai">
-      {supervisor && (
-        <div className="ops-tabs" role="group" aria-label="Pilih layar">
-          {tabs.map((label) => (
-            <button key={label} aria-pressed={label === view} disabled={busy} onClick={() => setView(label)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {view === 'Laporan' ? (
-        <Report />
-      ) : (
-        <Queue key={view} kitchen={view === 'Dapur'} access={access} busy={busy} setBusy={setBusy} />
-      )}
+      <Queue kitchen={kitchen} access={access} busy={busy} setBusy={setBusy} />
     </section>
   )
 }
 
-function Report() {
+export function Report() {
   const [date, setDate] = useState(today)
   const [report, setReport] = useState<Output<'dailyReport'>>()
   const [error, setError] = useState('')
@@ -96,9 +78,9 @@ function Report() {
     }
   }, [date, revision])
   return (
-    <>
-      <div className="ops-heading">
-        <h2>Laporan harian</h2>
+    <section className="operations">
+      <div className="dash-head">
+        <h1>Laporan harian</h1>
         <button className="back" onClick={() => reload(revision + 1)}>
           Muat ulang
         </button>
@@ -167,7 +149,7 @@ function Report() {
       ) : (
         <p role="status">{date ? 'Membaca laporan…' : 'Pilih tanggal laporan.'}</p>
       )}
-    </>
+    </section>
   )
 }
 
@@ -306,8 +288,8 @@ function Queue({
   }
   return (
     <>
-      <div className="ops-heading">
-        <h2>{kitchen ? 'Tiket dapur' : 'Antrean pesanan'}</h2>
+      <div className="dash-head">
+        <h1>{kitchen ? 'Tiket dapur' : 'Antrean pesanan'}</h1>
         <button className="back" onClick={refresh} disabled={busy}>
           Muat ulang
         </button>
@@ -333,10 +315,11 @@ function Queue({
             {kitchen ? 'Belum ada tiket dapur.' : 'Tidak ada pesanan di antrean ini.'}
           </p>
         ) : (
-          page.items.map((row) => (
+          <div className="ops-grid">
+          {page.items.map((row) => (
             <article key={row.id + '-' + row.version} className="ops-ticket">
               <div className="ops-line">
-                <h3>{row.number}</h3>
+                <h2>{row.number}</h2>
                 <strong>{stages[row.fulfillmentStatus]}</strong>
               </div>
               <p>
@@ -391,7 +374,8 @@ function Queue({
                 </>
               )}
             </article>
-          ))
+          ))}
+          </div>
         )}
         <div className="access-actions">
           {filters.cursor && (

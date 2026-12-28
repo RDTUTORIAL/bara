@@ -16,6 +16,8 @@ Rahasia [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html) dienkripsi dengan AE
 
 [Migrasi fase 3](../../apps/api/prisma/migrations/20261216020000_catalog_quotes/migration.sql) menambah `prep_minutes` dengan nilai awal 10, `service_slots`, `daily_limits` dan `quotes`. Slot menyimpan satu jam produksi absolut. Tanggal kuota adalah hari di Bali. Saat belum ada baris, kapasitas efektif nol. Pengaturan jam dan kuota satu hari disimpan bersama dan menaikkan versi gerai. Perubahan tarif zona serta harga atau status produk punya versi masing-masing. Audit perubahan dan perubahan data memakai transaksi yang sama.
 
+[Migrasi pengelolaan menu](../../apps/api/prisma/migrations/20261228150000_menu_management/migration.sql) menambah `position` untuk urutan tampil dan `archived_at` untuk pizza yang dihapus. Baris produk tidak pernah dihapus supaya pesanan dan audit tetap merujuk ke data yang sama. `image` menyimpan alamat dasar foto. Berkas foto lama belum dibersihkan otomatis setelah diganti.
+
 `quotes.selection` menyimpan kombinasi ternormalisasi dan slot yang dijanjikan, termasuk hasil pemilihan “Segera”. `snapshot` menyimpan rincian harga, waktu janji dan versi yang diperiksa ulang. Penawaran mengacu langsung ke sesi. Kontak dan alamat checkout tidak disimpan di sana. Tenggat memiliki indeks dan diperiksa saat akses. Pembersihan otomatis dan retensi masih perlu ditetapkan sebelum staging.
 
 ## Pesanan yang sudah dimigrasikan

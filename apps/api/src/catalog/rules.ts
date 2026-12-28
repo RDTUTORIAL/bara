@@ -13,7 +13,7 @@ const soldOut = (): never =>
   fail(409, 'OUT_OF_STOCK', 'Pizza atau bahan pilihanmu habis. Periksa keranjangmu.')
 
 function normalize(item: Choice): Choice {
-  if (item.slug === 'racik') {
+  if ('recipe' in item) {
     const { base, cheese, toppings } = item.recipe
     return {
       slug: item.slug,
@@ -45,7 +45,7 @@ export function priceItems(products: Product[], items: Choice[]) {
       if (!option.available) soldOut()
       unitPrice += option.price
     }
-    if (item.slug === 'racik') {
+    if ('recipe' in item) {
       add('base', item.recipe.base)
       add('cheese', item.recipe.cheese)
       for (const code of item.recipe.toppings) add('topping', code)

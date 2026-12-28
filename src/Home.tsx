@@ -4,7 +4,7 @@ import { Rise, OvenClock } from './Atmosphere'
 import { Depth } from './depth/Depth'
 import { useStage } from './scroll'
 // Framer Motion owns UI and all 2D layers. ScrollTrigger only reports section progress.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AnimatePresence,
@@ -63,11 +63,19 @@ function Props() {
   )
 }
 
+const counts = 'Satu Dua Tiga Empat Lima Enam Tujuh Delapan Sembilan Sepuluh Sebelas Dua_belas'.split(' ')
+const toned = ['margherita', 'matah', 'pedas', 'bianca']
+// The first four keep their own colours. Later ones pick from three spare tones by name.
+const tone = (slug: string) =>
+  toned.includes(slug) ? slug : 'tone-' + ([...slug].reduce((n, c) => n + c.charCodeAt(0), 0) % 3)
+const lengthOf = (name: string) => (name.length < 8 ? 'short' : name.length < 16 ? 'medium' : name.length < 20 ? 'long' : 'longest')
+
 let entered = false
 function Hero() {
-  const [index, setIndex] = useState(0)
+  const [turned, setIndex] = useState(0)
   const { put, open } = useCart()
   const { pizzas, available } = useMenu()
+  const index = turned % pizzas.length
   const { name, price, slug } = pizzas[index]
   const reduced = useReducedMotion()
   const [rising, setRising] = useState(() => !entered && !reduced && !location.hash)
@@ -108,6 +116,10 @@ function Hero() {
       const frame = el.querySelector<HTMLElement>('.pizza-frame')!
       const end = el.querySelector<HTMLElement>('[data-plate="' + slug + '"]')
       if (!end) return
+      // A long menu scrolls sideways on phones. Bring the landing plate into view first.
+      const list = el.querySelector<HTMLElement>('.menu-list')!
+      const row = end.closest<HTMLElement>('.menu-row')!
+      list.scrollLeft = row.offsetLeft - (list.clientWidth - row.offsetWidth) / 2
       // Offset coordinates stay local to the stage, even while transforms are in flight.
       function center(node: HTMLElement) {
         let x = node.offsetWidth / 2,
@@ -117,7 +129,7 @@ function Hero() {
           n && !n.classList.contains('hero-stage');
           n = n.offsetParent as HTMLElement | null
         ) {
-          x += n.offsetLeft
+          x += n.offsetLeft - (n.offsetParent === list ? list.scrollLeft : 0)
           y += n.offsetTop
         }
         return { x, y }
@@ -190,7 +202,7 @@ function Hero() {
           <AnimatePresence initial={false}>
             <motion.div
               key={slug}
-              className={'hero-color ' + slug}
+              className={'hero-color ' + tone(slug)}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -202,17 +214,18 @@ function Hero() {
             <Props />
             <div className="hero-heading">
               <p className="label hero-label">Pizza Kayu Bakar · Canggu, Bali</p>
-              <h1 data-slug={slug} aria-live="polite" aria-atomic="true">
+              <h1 data-slug={slug} data-length={lengthOf(name)} aria-live="polite" aria-atomic="true">
                 <Roll className="pizza-name" value={name}>
                   <span data-name>{name}</span>
                 </Roll>
               </h1>
             </div>
 
-            <div className="orbit">
+            <div className={'orbit' + (pizzas.length > 5 ? ' dense' : '')}>
               {pizzas.map((pizza, i) => (
                 <button
                   key={pizza.slug}
+                  style={{ '--t': pizzas.length > 1 ? (2 * i) / (pizzas.length - 1) - 1 : 0 } as CSSProperties}
                   aria-pressed={i === index}
                   aria-label={pizza.name}
                   onClick={() => {
@@ -220,7 +233,7 @@ function Hero() {
                     setIndex(i)
                   }}
                 >
-                  {pizza.name.split(' ')[0]}
+                  <span>{pizza.name.split(' ')[0]}</span>
                 </button>
               ))}
             </div>
@@ -367,7 +380,7 @@ function Hero() {
           style={reduced ? {} : { opacity: plates, y: rise }}
         >
           <p className="label">Menu malam ini</p>
-          <h2>Empat pizza. Satu adonan.</h2>
+          <h2>{counts[pizzas.length - 1]?.replace('_', ' ')} pizza. Satu adonan.</h2>
           <div role="group" className="menu-filters" aria-label="Saring pizza">
             {['Semua', ...new Set(pizzas.flatMap((p) => p.filters))].map((k) => (
               <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
@@ -378,11 +391,15 @@ function Hero() {
           <span className="sr-only" aria-live="polite">
             {visible.length} pizza
           </span>
-          <ul className="menu-list">
+          <ul
+            className={'menu-list' + (pizzas.length > 4 ? ' several' : '')}
+            style={{ '--cols': pizzas.length > 6 ? Math.ceil(pizzas.length / 2) : pizzas.length } as CSSProperties}
+            data-rows={pizzas.length > 6 ? 2 : 1}
+          >
             <AnimatePresence initial={false} mode="popLayout">
               {visible.map((p) => (
                 <motion.li
-                  className={'menu-row ' + p.slug}
+                  className={'menu-row ' + tone(p.slug)}
                   key={p.slug}
                   layout={!reduced}
                   initial={{ opacity: 0 }}

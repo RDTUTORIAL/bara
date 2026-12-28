@@ -17,7 +17,8 @@ export async function products(tx: Tx, day: string, held?: Awaited<ReturnType<ty
   // Keep related reads sequential on a single transaction connection.
   const counts = (held ?? (await usage(tx, day))).products
   const rows = await tx.product.findMany({
-    orderBy: { slug: 'asc' },
+    where: { archivedAt: null },
+    orderBy: [{ position: 'asc' }, { slug: 'asc' }],
     include: { variants: { select: { sizeCm: true, price: true }, orderBy: { sizeCm: 'asc' } } },
   })
   const prices = await tx.productOption.findMany({
@@ -46,7 +47,7 @@ export async function products(tx: Tx, day: string, held?: Awaited<ReturnType<ty
 
 export async function menu(tx: Tx, day: string) {
   const rows = await products(tx, day)
-  const items = rows.map(({ limit: _, ...product }) => product)
+  const items = rows.map(({ limit: _, position: _p, archivedAt: _a, ...product }) => product)
   return {
     version: items.map((p) => p.slug + '-' + p.version + '-' + Number(p.available)).join('.'),
     maxToppings,

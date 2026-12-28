@@ -11,6 +11,16 @@ const paths = {
   trash: 'M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   chat: 'M20 12a8 8 0 0 1-12 7l-5 1 1.3-5A8.2 8.2 0 1 1 20 12ZM9 8c-2 1 2 9 6 7l-2-2-1 1-2-3 1-1-2-2Z',
   pin: 'M19 10c0 5-7 12-7 12s-7-7-7-12a7 7 0 0 1 14 0Zm-4.5 0a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0Z',
+  home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
+  orders: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  flame: 'M12 21a6 6 0 0 0 6-6c0-5-5-6-4-12-4 2-5 6-4 9-1 0-2-1-2-3-1 2-2 3-2 6a6 6 0 0 0 6 6Z',
+  pizza: 'M4 7c5-4 11-4 16 0l-8 14zM9 10h.01M14 9h.01M12 14h.01',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+  card: 'M3 6h18v12H3zM3 10h18M7 14h3',
+  chart: 'M4 20h16M7 16v-5M12 16V6M17 16V8',
+  team: 'M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 20v-1a7 5 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8M19 15a6 5 0 0 1 3 4v1',
+  exit: 'M14 4h5v16h-5M3 12h11m-4-4 4 4-4 4',
+  image: 'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 4M16 9h.01',
   outside: 'M5 19 19 5M6 5h13v13',
 }
 export function Icon({
@@ -25,8 +35,8 @@ export function Icon({
   return (
     <svg
       aria-hidden="true"
-      width={size}
-      height={size}
+      width={size / 16 + 'rem'}
+      height={size / 16 + 'rem'}
       className={className}
       viewBox="0 0 24 24"
       fill="none"

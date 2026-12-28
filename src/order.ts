@@ -10,7 +10,16 @@ export const pantry = [
   { id: 'honey', name: 'Madu', origin: 'Bali Barat', lon: 114.5464, lat: -8.2475 },
 ]
 
-export const pizzas = [
+export type Pizza = {
+  slug: string
+  filters: string[]
+  name: string
+  price: number
+  ingredients: string
+  origins: string[]
+  image?: string
+}
+export const pizzas: Pizza[] = [
   {
     slug: 'margherita',
     filters: ['Vegetarian'],
@@ -65,10 +74,19 @@ export const times = [
 ]
 const idr = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
 export const rupiah = (amount: number) => idr.format(amount)
-export const pizzaSrc = (slug: string, size?: 'small' | 'thumb') =>
-  '/img/' + (size ? size + '/' : '') + 'pizza-' + slug + '.webp'
-export const pizzaBySlug = (slug: string) => pizzas.find((p) => p.slug === slug)
-export type Pizza = (typeof pizzas)[number]
+// Staff can add pizzas and photos, so names and pictures come from the latest menu read.
+// Removed pizzas stay known for carts and receipts that are already open.
+const known = new Map(pizzas.map((p) => [p.slug, p]))
+export function learn(list: Pizza[]) {
+  for (const pizza of list) known.set(pizza.slug, pizza)
+}
+export const pizzaBySlug = (slug: string) => known.get(slug)
+const dough = '/img/method-dough-base.webp'
+export function pizzaSrc(slug: string, size?: 'small' | 'thumb') {
+  const pizza = known.get(slug)
+  if (pizza?.image) return pizza.image + '-' + (size ?? 'full') + '.webp'
+  return pizza ? '/img/' + (size ? size + '/' : '') + 'pizza-' + slug + '.webp' : dough
+}
 
 export const zones = [
   { code: 'canggu', name: 'Canggu', fee: 15000, eta: '20–30' },
@@ -130,9 +148,9 @@ export function line(slug: string, large = false, extraIds: string[] = [], qty =
   return { slug, large, extras: [...extraIds].sort(), qty }
 }
 export type Line = ReturnType<typeof line> & { recipe?: Recipe }
-export const lineName = (item: Line) => (item.recipe ? 'Pizza racikanmu' : pizzaBySlug(item.slug)!.name)
+export const lineName = (item: Line) => (item.recipe ? 'Pizza racikanmu' : (pizzaBySlug(item.slug)?.name ?? 'Pizza'))
 export const lineImage = (item: Line, size: 'small' | 'thumb') =>
-  item.recipe ? '/img/method-dough-base.webp' : pizzaSrc(item.slug, size)
+  item.recipe ? dough : pizzaSrc(item.slug, size)
 export function lineDetails(item: Line) {
   const r = item.recipe
   const options = r

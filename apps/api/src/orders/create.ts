@@ -29,7 +29,7 @@ export async function create(
     held.set(slug, (held.get(slug) ?? 0) + qty)
     const options = product.options
       .filter((o) => {
-        if (line.slug !== 'racik') return o.kind === 'extra' && line.extras.includes(o.code)
+        if (!('recipe' in line)) return o.kind === 'extra' && line.extras.includes(o.code)
         const { base, cheese, toppings } = line.recipe
         return (
           (o.kind === 'base' && base === o.code) ||

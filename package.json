@@ -42,6 +42,7 @@
     "record:parity": "node scripts/recon/parity.mjs",
     "contract": "npm run build:api && node scripts/access-contract.mjs",
     "test:access": "BARA_ACCESS_BROWSER=1 npm run test:integration",
+    "test:viewports": "node tests/viewports.mjs",
     "test:browser": "node tests/browser.mjs",
     "record": "node scripts/recon/record.mjs",
     "test:experience": "node tests/experience.mjs"

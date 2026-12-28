@@ -1,6 +1,4 @@
-import { Operations } from './Operations'
-import { Finance } from './Finance'
-import { ManageMenu } from './ManageMenu'
+import { Dashboard } from './Dashboard'
 import { useEffect, useState } from 'react'
 import { encode } from 'uqr'
 import { mailNotice, request, shopHome, useAccess, useLetter, type Access, type Member, AccessError } from './access'
@@ -9,7 +7,7 @@ import type { Output } from '../apps/api/src/access/contracts'
 import { Button } from './motion'
 import { Wordmark } from './brand'
 
-const roles = { OWNER: 'Pemilik', ADMIN: 'Admin', CASHIER: 'Kasir', KITCHEN: 'Dapur' }
+export const roles = { OWNER: 'Pemilik', ADMIN: 'Admin', CASHIER: 'Kasir', KITCHEN: 'Dapur' }
 function Credentials({ fresh = false }) {
   return (
     <>
@@ -75,23 +73,15 @@ export default function Staff() {
   const invite = letter?.kind === 'invite'
   const role = session?.actor.role
   const member = role && role in roles && !invite
-  const title = member ? roles[role as Member['role']] : invite ? 'Aktifkan akses staf' : 'Masuk staf'
-  const intro = member
-    ? 'Sesi aktif sampai ' +
-      new Date(session.expiresAt).toLocaleTimeString('id-ID', {
-        timeZone: 'Asia/Makassar',
-        hour: '2-digit',
-        minute: '2-digit',
-      }) +
-      ' WITA.'
-    : invite
-      ? 'Pindai kode QR dengan aplikasi autentikator, lalu buat sandi.'
-      : 'Gunakan email dari undangan gerai.'
+  if (member) return <Dashboard key={session.actor.id + '-' + role} access={access} role={role as Member['role']} />
+  const title = invite ? 'Aktifkan akses staf' : 'Masuk staf'
+  const intro = invite
+    ? 'Pindai kode QR dengan aplikasi autentikator, lalu buat sandi.'
+    : 'Gunakan email dari undangan gerai.'
   return (
     <main className="staff" id="utama">
       <Wordmark className="staff-brand" />
-      <AccessLayout title={title} intro={intro} access={access} signedIn={!!member}>
-        {!member ? (
+      <AccessLayout title={title} intro={intro} access={access}>
           <form
             key={title}
             className="fields"
@@ -129,31 +119,6 @@ export default function Staff() {
               Bukan staf? Buka situs pelanggan →
             </a>
           </form>
-        ) : (
-          <>
-            <div className="access-actions">
-              <button
-                disabled={busy}
-                onClick={() =>
-                  access.run(async () => {
-                    await request('staffLogout', undefined, session)
-                    await access.refresh()
-                  })
-                }
-              >
-                Keluar
-              </button>
-            </div>
-            <Operations key={session.actor.id + '-' + role} access={access} />
-            {(role === 'OWNER' || role === 'ADMIN') && (
-              <ManageMenu key={session.actor.id + '-store'} access={access} />
-            )}
-            {(role === 'OWNER' || role === 'ADMIN') && (
-              <Finance key={session.actor.id + '-finance'} access={access} />
-            )}
-            {role === 'OWNER' && <Members key={session.actor.id} access={access} />}
-          </>
-        )}
       </AccessLayout>
     </main>
   )
@@ -174,7 +139,7 @@ function RoleSelect({ role }: { role: Member['role'] }) {
   )
 }
 
-function Members({ access }: { access: Access }) {
+export function Members({ access }: { access: Access }) {
   const { session, busy, setNotice } = access
   const [list, setList] = useState<Member[]>([])
   const [reload, setReload] = useState(0)
@@ -196,35 +161,18 @@ function Members({ access }: { access: Access }) {
     }
   }, [reload])
   return (
-    <>
-      <form
-        className="fields reauth"
-        onSubmit={submit(access, async (data) => {
-          await request(
-            'reauth',
-            { password: String(data.get('password')), code: String(data.get('code')) },
-            session,
-          )
-          setNotice('Identitas dikonfirmasi untuk 5 menit.')
-          document.querySelector<HTMLFormElement>('.staff .reauth')?.reset()
-        })}
-      >
-        <h2>Konfirmasi identitas</h2>
-        <p>
-          Konfirmasi sebelum menyetujui pengembalian, menutup kasus dana, atau mengubah akses staf. Gunakan
-          kode baru setiap kali.
-        </p>
-        <Credentials />
-        <Button type="submit" disabled={busy}>
-          Konfirmasi
-        </Button>
-      </form>
-      <section className="access-list">
+    <div className="split">
+      <div>
+      <section className="access-list panel">
         <h2>Staf gerai</h2>
-        {failed && <p role="alert">Daftar staf belum bisa dimuat.</p>}
-        <button className="back" onClick={() => setReload((n) => n + 1)}>
-          Muat ulang
-        </button>
+        {failed && (
+          <p role="alert">
+            Daftar staf belum bisa dimuat.{' '}
+            <button className="back" onClick={() => setReload((n) => n + 1)}>
+              Muat ulang
+            </button>
+          </p>
+        )}
         {list.map((item) => (
           <details key={item.id + item.version} className="address-line">
             <summary>
@@ -264,8 +212,10 @@ function Members({ access }: { access: Access }) {
           </details>
         ))}
       </section>
+      </div>
+      <aside>
       <form
-        className="fields"
+        className="fields panel"
         onSubmit={submit(access, async (data) => {
           await request(
             'invite',
@@ -286,6 +236,36 @@ function Members({ access }: { access: Access }) {
           Buat undangan
         </Button>
       </form>
-    </>
+      </aside>
+    </div>
+  )
+}
+
+// Money decisions and access changes need a fresh password and code.
+export function Identity({ access }: { access: Access }) {
+  const { session, busy, setNotice } = access
+  return (
+      <form
+        className="fields reauth panel"
+        onSubmit={submit(access, async (data) => {
+          await request(
+            'reauth',
+            { password: String(data.get('password')), code: String(data.get('code')) },
+            session,
+          )
+          setNotice('Identitas dikonfirmasi untuk 5 menit.')
+          document.querySelector<HTMLFormElement>('.reauth')?.reset()
+        })}
+      >
+        <h2>Konfirmasi identitas</h2>
+        <p>
+          Konfirmasi sebelum menyetujui pengembalian, menutup kasus dana, atau mengubah akses staf. Gunakan
+          kode baru setiap kali.
+        </p>
+        <Credentials />
+        <Button type="submit" disabled={busy}>
+          Konfirmasi
+        </Button>
+      </form>
   )
 }

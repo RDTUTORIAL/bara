@@ -10,10 +10,7 @@ export type Quote = Output<'quote'>
 function choices(items: Line[]): Input<'quote'>['items'] {
   return items.map((item) => {
     if (item.recipe) return { slug: 'racik', sizeCm: 28, recipe: item.recipe, qty: item.qty }
-    const slug = item.slug
-    if (slug !== 'margherita' && slug !== 'bianca' && slug !== 'pedas' && slug !== 'matah')
-      throw new Error('Menu tidak tersedia.')
-    return { slug, sizeCm: item.large ? 33 : 28, extras: item.extras, qty: item.qty }
+    return { slug: item.slug, sizeCm: item.large ? 33 : 28, extras: item.extras, qty: item.qty }
   })
 }
 

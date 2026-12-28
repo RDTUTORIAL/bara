@@ -81,16 +81,38 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       from: 'BARA <' + from + '>',
     }
   }
+  let r2: { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; publicUrl: string } | undefined
+  if (mode !== 'test' && env.R2_ACCOUNT_ID) {
+    const { R2_ACCOUNT_ID: account, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = env
+    const publicUrl = URL.parse(env.R2_PUBLIC_URL ?? '')
+    if (
+      !/^[a-f0-9]{32}$/.test(account!) ||
+      !bucket ||
+      !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) ||
+      !accessKeyId ||
+      !/^[a-f0-9]{32}$/.test(accessKeyId) ||
+      !secretAccessKey ||
+      !/^[a-f0-9]{64}$/.test(secretAccessKey) ||
+      publicUrl?.protocol !== 'https:' ||
+      publicUrl.search ||
+      publicUrl.hash
+    )
+      throw invalid()
+    const endpoint = 'https://' + account + '.r2.cloudflarestorage.com'
+    r2 = { endpoint, bucket, accessKeyId, secretAccessKey, publicUrl: publicUrl.href.replace(/\/+$/, '') }
+  }
   const key = mode === 'test' ? randomBytes(32).toString('hex') : env.BARA_FACTOR_KEY
   if (!key || !/^[a-f0-9]{64}$/.test(key)) throw invalid()
   const instance = createHash('sha256').update(databaseUrl).digest('hex').slice(0, 16)
   return {
     midtrans,
     smtp,
+    r2,
     mode,
     databaseUrl,
     port: Number(port),
     factorKey: Buffer.from(key, 'hex'),
+    mediaDir: join(homedir(), '.local', 'state', 'bara', 'media-' + instance),
     mailDir: join(homedir(), '.local', 'state', 'bara', 'mail-' + instance),
     apiHost: domain ? 'api.' + domain : undefined,
     shopOrigin: domain ? 'https://shop.' + domain : 'http://127.0.0.1:5183',

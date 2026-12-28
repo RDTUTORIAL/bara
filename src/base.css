@@ -14,11 +14,15 @@
   --font-sans: 'Manrope', Arial, sans-serif;
 }
 
+/* Above 1920×960 everything grows with the screen, so a TV or a zoomed-out window keeps the same proportions. */
+html {
+  font-size: max(100%, min(100vw / 120, 100svh / 60));
+}
 :root {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --gutter: clamp(1.25rem, 2.22vw, 4rem);
-  --bar: 82px;
+  --bar: 5.125rem;
   --line: #1e1a1733;
   --muted: #695e56;
   font-family: var(--font-sans);
@@ -35,7 +39,7 @@
 }
 :focus-visible {
   outline: 3px solid var(--color-basil);
-  outline-offset: 5px;
+  outline-offset: 0.3125rem;
 }
 :where(button, a, input, select, summary) {
   touch-action: manipulation;
@@ -85,7 +89,7 @@ h3 {
 .wrap {
   padding-inline: var(--gutter);
   margin-inline: auto;
-  max-width: 1920px;
+  max-width: 120rem;
 }
 .section {
   padding-block: clamp(4.5rem, 9vw, 11rem);
@@ -162,7 +166,7 @@ body::after {
   align-items: center;
   justify-content: center;
   padding: 0 1.6rem;
-  min-height: 54px;
+  min-height: 3.375rem;
   background: var(--color-ember);
   color: var(--color-flour);
   border-radius: 100vw;
@@ -214,8 +218,8 @@ body::after {
   }
 }
 .icon-button {
-  width: 44px;
-  height: 44px;
+  width: 2.75rem;
+  height: 2.75rem;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -246,13 +250,13 @@ body::after {
   }
   .cursor span {
     position: absolute;
-    top: -34px;
-    left: -34px;
+    top: -2.125rem;
+    left: -2.125rem;
     display: grid;
     place-items: center;
     border-radius: 50%;
-    width: 68px;
-    height: 68px;
+    width: 4.25rem;
+    height: 4.25rem;
     color: var(--color-flour);
     background: var(--color-ember);
     font-weight: 700;
@@ -288,7 +292,7 @@ body::after {
   position: fixed;
   z-index: 70;
   top: 0;
-  left: 8px;
+  left: 0.5rem;
   transform: translateY(-120%);
   background: var(--color-flour);
   padding: 1em;
@@ -320,26 +324,26 @@ header.clear {
   color: var(--color-flour);
 }
 header.solid {
-  top: 14px;
+  top: 0.875rem;
 }
 .solid .header-inner {
-  height: 54px;
-  max-width: min(94vw, 810px);
-  border-radius: 100px;
-  padding-inline: 8px;
+  height: 3.375rem;
+  max-width: min(94vw, 56rem);
+  border-radius: 6.25rem;
+  padding-inline: 0.5rem;
   background: var(--color-kraft) url(/img/small/texture-kraft.webp) center/cover;
-  box-shadow: 0 8px 22px #34190440;
+  box-shadow: 0 0.5rem 1.375rem #34190440;
 }
 .brand {
   display: grid;
   place-items: center;
-  width: clamp(110px, 11vw, 184px);
-  min-height: 44px;
+  width: clamp(6.875rem, 11vw, 11.5rem);
+  min-height: 2.75rem;
   grid-column: 2;
   grid-row: 1;
 }
 .solid .brand {
-  width: 104px;
+  width: 6.5rem;
 }
 .hamburger {
   grid-column: 1;
@@ -356,14 +360,15 @@ header nav.expanded {
   flex-direction: column;
   padding: 1rem var(--gutter) 1.5rem;
   background: var(--color-cream);
-  border-radius: 24px;
-  box-shadow: 0 8px 32px #27170525;
+  border-radius: 1.5rem;
+  box-shadow: 0 0.5rem 2rem #27170525;
 }
 header nav a {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
+  min-height: 2.875rem;
   font-size: 0.87rem;
   font-weight: 780;
   text-transform: uppercase;
@@ -371,7 +376,7 @@ header nav a {
 }
 header nav a:hover {
   text-decoration: underline;
-  text-underline-offset: 5px;
+  text-underline-offset: 0.3125rem;
 }
 .cart-btn {
   display: flex;
@@ -379,8 +384,8 @@ header nav a:hover {
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  border-radius: 100px;
-  height: 44px;
+  border-radius: 6.25rem;
+  height: 2.75rem;
   padding: 0 0.7rem;
   font-weight: 750;
   font-size: 0.86rem;
@@ -403,10 +408,10 @@ header nav a:hover {
 .count {
   display: grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
+  min-width: 1.5rem;
+  height: 1.5rem;
   padding: 0 0.4em;
-  border-radius: 30px;
+  border-radius: 1.875rem;
   font-weight: 800;
   color: var(--color-ember-dark);
   background: var(--color-flour);
@@ -414,7 +419,7 @@ header nav a:hover {
 }
 @media (min-width: 760px) {
   :root {
-    --bar: 94px;
+    --bar: 5.875rem;
   }
   .hamburger {
     display: none;
@@ -527,8 +532,8 @@ h3,
 .sound {
   display: grid;
   place-items: center;
-  height: 44px;
-  width: 44px;
+  height: 2.75rem;
+  width: 2.75rem;
   border-radius: 100%;
 }
 .sound:is(:hover, [aria-pressed='true']) {
@@ -543,11 +548,11 @@ h3,
 }
 .embers i {
   position: absolute;
-  width: 5px;
-  height: 10px;
+  width: 0.3125rem;
+  height: 0.625rem;
   border-radius: 100% 0;
   background: #ffb041;
-  box-shadow: 0 0 8px 3px #d73a0a;
+  box-shadow: 0 0 0.5rem 3px #d73a0a;
 }
 @media (min-width: 760px) {
   .header-actions {
@@ -565,10 +570,10 @@ h3,
     gap: 0.24rem;
   }
   .header-inner {
-    padding-inline: 8px;
+    padding-inline: 0.5rem;
   }
   .brand,
   .solid .brand {
-    width: 92px;
+    width: 5.75rem;
   }
 }

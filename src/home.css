@@ -54,17 +54,30 @@
   --tone: #385966;
   --ink: #224d74;
 }
+/* Spare tones for pizzas that staff add. */
+.tone-0 {
+  --tone: #6b5526;
+  --ink: #7a5b14;
+}
+.tone-1 {
+  --tone: #7a3b4a;
+  --ink: #8a3348;
+}
+.tone-2 {
+  --tone: #2f5d50;
+  --ink: #2b6a58;
+}
 .paper {
   background: var(--color-cream);
 }
 .hero-heading {
   position: absolute;
-  top: max(82px, 11.5svh);
+  top: max(5.125rem, 11.5svh);
   width: 100%;
   text-align: center;
 }
 .hero-label {
-  font-size: clamp(10px, 0.85vw, 14px);
+  font-size: clamp(0.625rem, 0.85vw, 0.875rem);
   margin-bottom: 0.5em;
 }
 .hero h1 {
@@ -73,10 +86,10 @@
   margin: auto;
   width: 92%;
 }
-.hero h1:not([data-slug='matah']) {
+.hero h1:not([data-length='short']) {
   font-size: clamp(2.4rem, min(10.8vw, 10.9svh), 9rem);
 }
-.hero h1[data-slug='margherita'] {
+.hero h1[data-length^='long'] {
   font-size: clamp(2rem, min(10vw, 9.6svh), 8rem);
 }
 .hero-props {
@@ -104,7 +117,9 @@
   inset-inline: -100%;
   aspect-ratio: 1;
 }
+/* Labels spread evenly over the top of the ring. */
 .orbit {
+  --spread: 24deg;
   width: min(159vw, 88svh);
   top: 38%;
   border: 1px solid #fff7;
@@ -112,43 +127,51 @@
 .orbit button {
   position: absolute;
   width: 22%;
-  height: 44px;
+  height: 2.75rem;
   top: 0;
   left: 39%;
-  transform-origin: 50% calc(var(--radius, min(79.5vw, 44svh)) + 44px);
-  transform: translateY(-44px) rotate(var(--angle));
+  transform-origin: 50% calc(var(--radius, min(79.5vw, 44svh)) + 2.75rem);
+  transform: translateY(-2.75rem) rotate(calc(var(--t) * var(--spread)));
   font-size: clamp(0.6rem, 0.84vw, 0.88rem);
   font-weight: 750;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
-.orbit button:nth-child(1) {
-  --angle: -25deg;
-}
-.orbit button:nth-child(2) {
-  --angle: -7deg;
-}
-.orbit button:nth-child(3) {
-  --angle: 9deg;
-}
-.orbit button:nth-child(4) {
-  --angle: 24deg;
-}
 .orbit button:after {
   content: '';
   position: absolute;
-  width: 12px;
-  height: 12px;
-  bottom: -6px;
-  left: calc(50% - 6px);
+  width: 0.75rem;
+  height: 0.75rem;
+  bottom: -0.375rem;
+  left: calc(50% - 0.375rem);
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 0 4px #fff4;
+  box-shadow: 0 0 0 0.25rem #fff4;
   transform: scale(0);
   transition: transform 0.42s var(--ease);
 }
 .orbit button:is(:hover, [aria-pressed='true']):after {
   transform: scale(1);
+}
+.orbit.dense button {
+  width: 7%;
+  left: 46.5%;
+}
+.orbit.dense span {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.orbit.dense:not(:hover) [aria-pressed='true'] span,
+.orbit.dense button:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+.orbit.dense button:not(:hover, [aria-pressed='true']):after {
+  transform: scale(0.5);
 }
 .pizza-frame {
   top: 45%;
@@ -166,7 +189,7 @@
   border-radius: 50%;
 }
 .hero-pizza {
-  box-shadow: 0 18px 30px #31150355;
+  box-shadow: 0 1.125rem 1.875rem #31150355;
 }
 .carousel :focus-visible,
 header.clear :focus-visible {
@@ -179,8 +202,8 @@ header.clear :focus-visible {
 .preview {
   position: absolute;
   bottom: 3svh;
-  width: 44px;
-  height: 44px;
+  width: 2.75rem;
+  height: 2.75rem;
   pointer-events: auto;
 }
 .previous {
@@ -199,9 +222,9 @@ header.clear :focus-visible {
   background: var(--color-flour);
   color: var(--color-charcoal);
   border-radius: 50%;
-  width: 44px;
-  height: 44px;
-  box-shadow: 0 4px 16px #2417002b;
+  width: 2.75rem;
+  height: 2.75rem;
+  box-shadow: 0 0.25rem 1rem #2417002b;
   transition: transform 0.2s;
 }
 .preview:hover .arrow-ring {
@@ -219,15 +242,15 @@ header.clear :focus-visible {
   display: none;
 }
 .button.order {
-  min-height: 44px;
+  min-height: 2.75rem;
   background: var(--color-flour);
   color: var(--color-charcoal);
   padding: 0 0.9rem;
   text-transform: uppercase;
-  font-size: clamp(10px, 2.75vw, 12px);
+  font-size: clamp(0.625rem, 2.75vw, 0.75rem);
   letter-spacing: 0.045em;
   white-space: nowrap;
-  box-shadow: 0 6px 19px #28190652;
+  box-shadow: 0 0.375rem 1.1875rem #28190652;
 }
 .button.order:hover {
   background: var(--color-cream);
@@ -242,7 +265,7 @@ header.clear :focus-visible {
   justify-content: center;
   flex-direction: column;
   text-align: center;
-  padding: calc(60px + 2svh) 3vw 2svh;
+  padding: calc(3.75rem + 2svh) 3vw 2svh;
   gap: 0.65svh;
 }
 .menu-panel .label {
@@ -273,8 +296,8 @@ header.clear :focus-visible {
   background: radial-gradient(circle, #eadac1 33%, #fcf6e9 49%, #d1bb9f 51%, #fff9e9 55% 68%, #e5cfaf 70%);
   margin: auto;
   box-shadow:
-    0 8px 16px #52280633,
-    0 2px 5px #42200024;
+    0 0.5rem 1rem #52280633,
+    0 2px 0.3125rem #42200024;
 }
 .plate:before,
 .plate:after {
@@ -283,7 +306,7 @@ header.clear :focus-visible {
   border-radius: 50%;
   inset: 5%;
   color: var(--ink);
-  border: clamp(5px, 0.6vw, 12px) dotted;
+  border: clamp(0.3125rem, 0.6vw, 0.75rem) dotted;
   transition: transform 1s var(--ease);
 }
 .plate:after {
@@ -307,7 +330,7 @@ header.clear :focus-visible {
   position: absolute;
   inset: 17%;
   z-index: 1;
-  filter: drop-shadow(2px 4px 3px #220c0455);
+  filter: drop-shadow(2px 0.25rem 3px #220c0455);
 }
 .menu-preview img {
   transition:
@@ -330,7 +353,7 @@ header.clear :focus-visible {
   background: var(--color-flour);
   border-radius: 45%;
   padding: 0.55em;
-  box-shadow: 1px 3px 8px #40150026;
+  box-shadow: 1px 3px 0.5rem #40150026;
   font-size: clamp(0.74rem, 1.19vw, 1.5rem);
   letter-spacing: -0.025em;
 }
@@ -347,7 +370,7 @@ header.clear :focus-visible {
 .menu-row .button {
   font-size: 0.81rem;
   padding: 0 0.7rem;
-  min-height: 44px;
+  min-height: 2.75rem;
   border: none;
   color: var(--color-ember-dark);
 }
@@ -359,15 +382,15 @@ header.clear :focus-visible {
     display: block;
   }
   .hero-heading {
-    top: max(96px, 11.5svh);
+    top: max(6rem, 11.5svh);
   }
   .hero h1 {
     width: 70%;
   }
-  .hero h1:not([data-slug='matah']) {
+  .hero h1:not([data-length='short']) {
     font-size: min(8vw, 12svh);
   }
-  .hero h1[data-slug='margherita'] {
+  .hero h1[data-length^='long'] {
     font-size: min(6.92vw, 11.6svh);
     width: 78%;
   }
@@ -375,18 +398,7 @@ header.clear :focus-visible {
     top: 33%;
     width: min(70vw, 112svh);
     --radius: min(35vw, 56svh);
-  }
-  .orbit button:nth-child(1) {
-    --angle: -43deg;
-  }
-  .orbit button:nth-child(2) {
-    --angle: -16deg;
-  }
-  .orbit button:nth-child(3) {
-    --angle: 14deg;
-  }
-  .orbit button:nth-child(4) {
-    --angle: 42deg;
+    --spread: 43deg;
   }
   .pizza-frame {
     top: 43%;
@@ -394,14 +406,14 @@ header.clear :focus-visible {
   }
   .preview {
     bottom: 19%;
-    height: clamp(68px, 5.42vw, 105px);
-    width: clamp(68px, 5.42vw, 105px);
+    height: clamp(4.25rem, 5.42vw, 6.5625rem);
+    width: clamp(4.25rem, 5.42vw, 6.5625rem);
   }
   .preview img {
     display: block;
     position: absolute;
     inset: 0;
-    filter: drop-shadow(0 4px 7px #29150266);
+    filter: drop-shadow(0 0.25rem 0.4375rem #29150266);
   }
   .previous {
     left: 2.2vw;
@@ -413,14 +425,14 @@ header.clear :focus-visible {
     position: absolute;
     bottom: -10%;
     right: -8%;
-    width: 34px;
-    height: 34px;
+    width: 2.125rem;
+    height: 2.125rem;
   }
   .previous .arrow-ring {
     left: -8%;
   }
   .arrow-ring svg {
-    width: 19px;
+    width: 1.1875rem;
   }
   .preview-name {
     position: absolute;
@@ -463,6 +475,16 @@ header.clear :focus-visible {
     font-size: clamp(1.22rem, 1.85vw, 2.55rem);
   }
 }
+/* 28 characters is the longest name staff can enter. */
+.hero h1[data-length='longest'] {
+  font-size: min(6.2vw, 9svh);
+  width: 94%;
+}
+@media (min-width: 760px) {
+  .hero h1[data-length='longest'] {
+    font-size: min(4.5vw, 10svh);
+  }
+}
 @media (max-height: 730px) and (max-width: 759px) {
   .plate {
     width: min(32vw, 15svh);
@@ -486,7 +508,7 @@ header.clear :focus-visible {
 }
 @media (max-height: 550px) and (orientation: landscape) {
   .hero-heading {
-    top: 68px;
+    top: 4.25rem;
   }
   .hero-label,
   .menu-row p {
@@ -534,12 +556,6 @@ header.clear :focus-visible {
   .orbit button {
     width: 17%;
     left: 41%;
-  }
-  .orbit button:nth-child(1) {
-    --angle: -23deg;
-  }
-  .orbit button:nth-child(4) {
-    --angle: 23deg;
   }
 }
 .depth {
@@ -640,8 +656,8 @@ header.clear :focus-visible {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  border-radius: 100px;
+  min-height: 2.75rem;
+  border-radius: 6.25rem;
   font-size: clamp(0.74rem, 1vw, 0.96rem);
   font-weight: 780;
   padding-inline: clamp(0.52rem, 1.24vw, 1.6rem);
@@ -719,7 +735,7 @@ header.clear :focus-visible {
 @media (max-height: 660px) and (min-width: 760px) {
   .oven-time {
     bottom: 2%;
-    max-width: 175px;
+    max-width: 10.9375rem;
     white-space: normal;
     flex-wrap: wrap;
     gap: 0.12rem 0.3rem;
@@ -728,12 +744,12 @@ header.clear :focus-visible {
 .jump-menu {
   position: absolute;
   left: 50%;
-  top: 96px;
+  top: 6rem;
   translate: -50% 0;
   opacity: 0;
   pointer-events: none;
   padding: 1rem;
-  border-radius: 24px;
+  border-radius: 1.5rem;
 }
 .jump-menu:focus-visible {
   opacity: 1;
@@ -770,13 +786,13 @@ header.clear :focus-visible {
     bottom: 2%;
     left: 1rem;
     translate: 0;
-    max-width: 150px;
+    max-width: 9.375rem;
     white-space: normal;
     flex-wrap: wrap;
     gap: 0.15rem;
   }
   .hero-heading {
-    top: 75px;
+    top: 4.6875rem;
   }
 }
 
@@ -784,7 +800,7 @@ header.clear :focus-visible {
   display: grid;
   gap: 2rem;
   align-items: start;
-  max-width: 1550px;
+  max-width: 96.875rem;
   padding-bottom: 0;
 }
 .faq h2 {
@@ -832,7 +848,7 @@ header.clear :focus-visible {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: 2.75rem;
   width: fit-content;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -841,5 +857,63 @@ header.clear :focus-visible {
 @media (min-width: 900px) {
   .faq {
     grid-template-columns: 1fr 1.35fr;
+  }
+}
+
+/* More than four pizzas: two rows that scroll sideways on phones, up to two full rows from tablets. */
+@media (max-width: 759px), (orientation: landscape) and (max-height: 550px) {
+  .menu-list.several {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: 42%;
+    justify-content: start;
+    align-items: start;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding-block: 0.5rem;
+  }
+  .menu-list.several .menu-row {
+    width: auto;
+    scroll-snap-align: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .menu-list.several {
+    grid-template-rows: auto;
+    grid-auto-columns: 21%;
+  }
+}
+@media (min-width: 760px) and (min-height: 551px) {
+  .menu-list.several {
+    column-gap: 1.6vw;
+    row-gap: 0.4svh;
+  }
+  .menu-list.several .menu-row {
+    width: calc((100% - (var(--cols) - 1) * 1.6vw) / var(--cols) - 0.1px);
+  }
+  .menu-list.several .plate {
+    width: min(76vw / var(--cols), 27svh);
+  }
+  .menu-list.several .menu-row h3 {
+    font-size: clamp(1rem, 1.4vw, 1.9rem);
+  }
+  .menu-list[data-rows='2'] .plate {
+    width: min(70vw / var(--cols), 14.5svh);
+  }
+  .menu-list[data-rows='2'] p {
+    display: none;
+  }
+  .menu-list[data-rows='2'] h3 {
+    margin: 0.35em 0 0;
+  }
+}
+/* A window this short only has room for the name, the pizza and the order button. */
+@media (max-height: 400px) {
+  .orbit,
+  .clock-wrap {
+    display: none;
   }
 }

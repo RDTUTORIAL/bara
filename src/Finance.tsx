@@ -84,12 +84,10 @@ function CaseDecision({ awaitingCourier }: { awaitingCourier: boolean }) {
 export function Finance({ access }: { access: Access }) {
   const { session, busy } = access
   const owner = session?.actor.role === 'OWNER'
-  const [open, setOpen] = useState(false)
   const [revision, reload] = useState(0)
   const [error, setError] = useState(false)
   const [data, setData] = useState<{ cases: Output<'paymentCases'>; refunds: Output<'refunds'> }>()
   useEffect(() => {
-    if (!open) return
     let active = true
     const stop = watchSession(async () => {
       try {
@@ -112,32 +110,26 @@ export function Finance({ access }: { access: Access }) {
       active = false
       stop()
     }
-  }, [open, revision])
+  }, [revision])
   const refresh = () => reload((v) => v + 1)
   return (
-    <section className="access-list finance">
-      <details
-        onToggle={(e) => {
-          if (e.target !== e.currentTarget) return
-          setOpen(e.currentTarget.open)
-          setData(undefined)
-        }}
-      >
-        <summary>Pembayaran dan pengembalian</summary>
-        {open && (
-          <>
-            <p>Midtrans Sandbox · Uang uji</p>
-            {owner && <p>Konfirmasi identitas di bawah sebelum menyetujui atau mencatat bukti.</p>}
-            <button className="back" disabled={busy} onClick={refresh}>
-              Muat ulang transaksi
-            </button>
+    <section className="finance">
+      <div className="dash-head">
+        <div>
+          <h1>Pembayaran</h1>
+          <p>Midtrans Sandbox · Uang uji</p>
+        </div>
+        <button className="back" disabled={busy} onClick={refresh}>
+          Muat ulang
+        </button>
+      </div>
             {error ? (
               <p role="alert">Data transaksi belum bisa dimuat.</p>
             ) : !data ? (
               <p role="status">Memeriksa pembayaran…</p>
             ) : (
-              <>
-                <h3>Pengembalian dana</h3>
+              <div className="panel">
+                <h2>Pengembalian dana</h2>
                 {!data.refunds.items.length && <p>Belum ada pengembalian.</p>}
                 {data.refunds.items.map((r) => (
                   <div className="address-line" key={r.id}>
@@ -186,7 +178,7 @@ export function Finance({ access }: { access: Access }) {
                     )}
                   </div>
                 ))}
-                <h3>Kasus yang perlu diperiksa</h3>
+                <h2>Kasus yang perlu diperiksa</h2>
                 {!data.cases.items.length && <p>Tidak ada kasus terbuka.</p>}
                 {data.cases.items.map((c) => (
                   <details key={c.id} className="address-line">
@@ -226,7 +218,7 @@ export function Finance({ access }: { access: Access }) {
                     )}
                   </details>
                 ))}
-                <h3>Lunas dan menunggu gerai</h3>
+                <h2>Lunas dan menunggu gerai</h2>
                 {!data.refunds.eligible.length && <p>Tidak ada pesanan yang menunggu.</p>}
                 {data.refunds.eligible.map((r) => (
                   <details key={r.attemptId} className="address-line">
@@ -262,11 +254,8 @@ export function Finance({ access }: { access: Access }) {
                     </form>
                   </details>
                 ))}
-              </>
+              </div>
             )}
-          </>
-        )}
-      </details>
     </section>
   )
 }

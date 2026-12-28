@@ -163,6 +163,21 @@ export async function request<K extends Operation>(
   return result
 }
 
+// Photos go up as raw bytes. The server checks, resizes and re-encodes them.
+export async function uploadPhoto(file: File, session?: Session): Promise<Output<'uploadImage'>> {
+  if (!localAccess) throw new AccessError('Unggah foto tidak tersedia di situs demo.')
+  const response = await fetch(apiBase + endpoints.uploadImage[1], {
+    method: 'POST',
+    credentials: 'include',
+    signal: AbortSignal.timeout(90000),
+    headers: { 'Content-Type': file.type, ...(session && { 'X-CSRF-Token': session.csrfToken }) },
+    body: file,
+  })
+  const result = await response.json()
+  if (!response.ok) throw new AccessError(result.message, result.code, '', response.status)
+  return result
+}
+
 export function useAccess() {
   const [session, setSession] = useState<Session>()
   const [busy, setBusy] = useState(false)

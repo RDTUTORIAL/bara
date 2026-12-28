@@ -29,6 +29,8 @@ model Product {
   origins     String[]
   image       String
   active      Boolean         @default(true)
+  position    Int             @default(0)
+  archivedAt  DateTime?       @map("archived_at") @db.Timestamptz(3)
   version     Int             @default(1)
   limits      DailyLimit[]
   variants    Variant[]

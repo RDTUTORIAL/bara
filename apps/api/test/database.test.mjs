@@ -44,6 +44,8 @@ test('a disposable PostgreSQL survives repeated migrations, seed and an outage',
   }
   const config = readConfig(env)
   config.mailDir = mkdtempSync(join(tmpdir(), 'bara-mail-'))
+  config.mediaDir = mkdtempSync(join(tmpdir(), 'bara-media-'))
+  t.after(() => rmSync(config.mediaDir, { recursive: true, force: true }))
   t.after(() => rmSync(config.mailDir, { recursive: true, force: true }))
   let time='17:01'
   const clock = { set(value) { time=value } }

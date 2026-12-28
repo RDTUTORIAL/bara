@@ -6,6 +6,7 @@ import { Midtrans } from './payments/midtrans.js'
 import { Payments } from './payments/controller.js'
 import { Orders } from './orders/controller.js'
 import { Catalog, CLOCK } from './catalog/controller.js'
+import { Media, MediaFiles } from './media.js'
 import { Management } from './catalog/management.js'
 import { Staff } from './access/staff.js'
 import { Accounts } from './access/accounts.js'
@@ -39,7 +40,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, OrderEvents, Accounts, Staff, Catalog, Management, Orders, Payments, Finance, Operations] })
+@Module({ controllers: [HealthController, MediaFiles, OrderEvents, Accounts, Staff, Catalog, Management, Orders, Payments, Finance, Operations] })
 class AppModule {}
 
 export async function createApp(config: Config, now = () => new Date(), transport?: typeof fetch) {
@@ -49,6 +50,7 @@ export async function createApp(config: Config, now = () => new Date(), transpor
       providers: [
         PaymentWorker,
         { provide: Midtrans, useValue: new Midtrans(config, transport) },
+        { provide: Media, useValue: new Media(config, transport) },
         { provide: CLOCK, useValue: now },
         { provide: CONFIG, useValue: config },
         { provide: Database, useFactory: () => new Database(config.databaseUrl) },

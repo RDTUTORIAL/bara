@@ -1,5 +1,5 @@
 .shop.orders {
-  max-width: 1150px;
+  max-width: 71.875rem;
   overflow-wrap: anywhere;
   padding-top: calc(var(--bar) + 1.6rem);
 }
@@ -52,7 +52,7 @@
 .order-slip {
   padding: clamp(1.2rem, 3vw, 2.5rem);
   background: var(--color-flour);
-  border-radius: 26px;
+  border-radius: 1.625rem;
   font-variant-numeric: tabular-nums;
 }
 .order-slip h2 {
@@ -144,7 +144,7 @@
 }
 .pay-action .button {
   max-width: 100%;
-  min-height: 48px;
+  min-height: 3rem;
 }
 .pay-action .error {
   margin-top: 0.75rem;
