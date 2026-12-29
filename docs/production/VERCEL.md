@@ -5,6 +5,7 @@ Satu proyek Vercel melayani semuanya dari satu alamat: `/` untuk pelanggan, `/st
 ## Cara kerja
 
 - `npm run build:vercel` membangun API dan web. `api/index.js` meneruskan permintaan ke `apps/api/src/vercel.ts`.
+- Alamat utama `bara.daniswara.cv`. `BARA_SITE_DOMAIN` harus sama persis dengan alamat ini. `vercel.json` mengalihkan `bara-jade.vercel.app` ke sana. Saat ganti domain, ubah keduanya lalu deploy ulang.
 - `BARA_SITE_DOMAIN` hanya dipasang untuk Production. Deploy Preview tetap menjadi demo tanpa API.
 - Vercel tidak punya proses yang menyala terus. Halaman pesanan membaca ulang setiap 10 detik, tanpa SSE. Tenggat pesanan dan status pembayaran diperiksa sesudah permintaan masuk, serta lewat jadwal 15 menit (`/api/cron`, dilindungi `CRON_SECRET`). Fitur Schedules Vercel masih beta.
 - Batas badan permintaan Vercel 4,5 MB. Browser mengecilkan foto yang lebih besar sebelum mengunggah.

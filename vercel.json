@@ -7,6 +7,14 @@
   "schedules": {
     "payment-checks": { "schedule": "*/15 * * * *", "path": "/api/cron", "requestMethod": "GET" }
   },
+  "redirects": [
+    {
+      "source": "/((?!api/|health/|media/).*)",
+      "has": [{ "type": "host", "value": "bara-jade.vercel.app" }],
+      "destination": "https://bara.daniswara.cv/$1",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/(api|health|media)/(.*)", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
