@@ -200,10 +200,12 @@ export function useAccess() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const revision = useRef(0)
+  const pending = useRef<Promise<Session>>(undefined)
   const refresh = useCallback(async () => {
     const ticket = ++revision.current
     try {
-      const current = await request(staffSite ? 'staffSession' : 'session', undefined)
+      pending.current = request(staffSite ? 'staffSession' : 'session', undefined)
+      const current = await pending.current
       if (ticket === revision.current) {
         setSession((old) => (old?.csrfToken === current.csrfToken ? old : current))
         setError((old) => (old === 'Koneksi terputus. Coba lagi.' ? '' : old))
@@ -240,11 +242,18 @@ export function useAccess() {
       setBusy(false)
     }
   }
+  // A form sent before the first session arrives waits for it.
+  async function ready() {
+    if (session) return session
+    const first = await pending.current
+    setSession(first)
+    return first
+  }
   function replace(next: Session) {
     revision.current++
     setSession(next)
   }
-  return { session, busy, error, notice, setNotice, setError, refresh, replace, run }
+  return { session, busy, error, notice, setNotice, setError, refresh, ready, replace, run }
 }
 
 export type Access = ReturnType<typeof useAccess>

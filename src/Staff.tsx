@@ -37,12 +37,12 @@ export default function Staff() {
           onSubmit={submit(access, async (data) => {
             const email = String(data.get('email')).trim()
             const password = String(data.get('password'))
-            access.replace(await request('staffLogin', { email, password }, session))
+            access.replace(await request('staffLogin', { email, password }, await access.ready()))
           })}
         >
           <Email />
           <Password />
-          <Button type="submit" disabled={busy || !session}>
+          <Button type="submit" disabled={busy}>
             Masuk
           </Button>
         </form>

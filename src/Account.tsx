@@ -19,7 +19,7 @@ export default function Account() {
   async function send(fields: FormData) {
     const email = String(fields.get('email')).trim()
     const password = String(fields.get('password'))
-    access.replace(await request(mode, { email, password }, session))
+    access.replace(await request(mode, { email, password }, await access.ready()))
     setMode('login')
   }
   if (session?.actor.role === 'CUSTOMER') {
@@ -47,7 +47,7 @@ export default function Account() {
       <form className="gate-form" onSubmit={submit(access, send)}>
         <Email />
         <Password fresh={mode === 'register'} />
-        <Button type="submit" disabled={busy || !session}>
+        <Button type="submit" disabled={busy}>
           {modes[mode].label}
         </Button>
       </form>
