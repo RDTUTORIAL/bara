@@ -243,3 +243,5 @@ Bagian ini menggantikan catatan dashboard, antrean fase 6 dan aktivasi staf di a
 - **Menu, jadwal, laporan, tim.** Kartu foto dengan sakelar, batang kuota per jam dengan tombol tambah dan kurang, batang pembagian dana dan pesanan, kartu anggota dengan inisial serta sakelar aktif.
 - **Animasi.** Framer Motion memiliki masuknya kartu pesanan. CSS memiliki api, dialog, batang dan cincin. Semuanya berhenti pada `prefers-reduced-motion`.
 - Teks bantuan dipangkas. Label pembaca layar tetap lengkap. Tidak ada aset atau token warna baru. Ikon digambar sendiri di `src/Icons.tsx`.
+- **Dialog di layar lebar.** Batas lebar isi 90rem tidak berlaku untuk dialog, jadi latar gelap selalu menutup seluruh layar. Pada layar pendek, keterangan peran disembunyikan agar tombol simpan langsung terlihat. Galat di dalam dialog hanya tampil sekali.
+- Angka per hari di Menu dan Jadwal disebut "Kuota" karena itu batas harian, bukan sisa.

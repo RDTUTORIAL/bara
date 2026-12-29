@@ -55,7 +55,7 @@ export function ProductList({ access }: { access: Access }) {
                 </Link>
                 <div>
                   <Link className={'pill' + (quota ? '' : ' hot')} to="/staf/jadwal">
-                    {quota ? 'Stok ' + quota : 'Isi stok'}
+                    {quota ? 'Kuota ' + quota : 'Isi kuota'}
                   </Link>
                   <label className="switch bare">
                     <input

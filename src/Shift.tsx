@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { request, type Access } from './access'
+import { AccessError, request, type Access } from './access'
 import { submit } from './Account'
 import { Icon } from './Icons'
 import { hourLabel, productThumb } from './Menu'
@@ -283,9 +283,9 @@ function ScheduleForm({
       </section>
       <section className="panel">
         <div className="panel-head">
-          <h2>Stok hari ini</h2>
+          <h2>Kuota hari ini</h2>
           <Fill
-            label="Stok untuk semua pizza"
+            label="Kuota untuk semua pizza"
             fill={(n) => setLimits((old) => Object.fromEntries(Object.keys(old).map((k) => [k, n])))}
           />
         </div>
@@ -299,7 +299,7 @@ function ScheduleForm({
                 <b>{name}</b>
                 <Quota
                   name={'limit-' + slug}
-                  label={'stok ' + name}
+                  label={'kuota ' + name}
                   value={limits[slug]}
                   change={(n) => setLimits((old) => ({ ...old, [slug]: n }))}
                 />
@@ -330,6 +330,8 @@ export function Areas({ access }: { access: Access }) {
               className="panel area-row"
               aria-label={z.name}
               onSubmit={submit(access, async (fields) => {
+                if (amount(fields, 'minMinutes') > amount(fields, 'maxMinutes'))
+                  throw new AccessError(z.name + ': waktu tercepat melebihi waktu terlama.')
                 const next = await request(
                   'editZone',
                   {

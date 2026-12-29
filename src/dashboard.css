@@ -214,6 +214,10 @@
   padding-right: 0.25rem;
   background: var(--color-ember-dark);
 }
+/* An open dialog already shows its own error. */
+.dash:has(.dash-dialog[open]) .dash-toast [role='alert'] {
+  display: none;
+}
 @media (max-width: 899px) {
   .dash-side {
     position: sticky;
@@ -713,6 +717,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+.overview-grid > .figures {
+  align-content: space-evenly;
+}
+.overview-grid:has(details[open]) {
   align-items: start;
 }
 .bars {
@@ -1196,8 +1205,15 @@
   margin: 0;
 }
 
+@media (max-height: 46rem) and (min-width: 600px) {
+  .dash .role-cards small {
+    display: none;
+  }
+}
+
 /* Dialogs sit above the page and slide in from the side on a wide screen. */
 .dash-dialog {
+  max-width: none;
   display: grid;
   place-items: center;
   overflow: auto;
@@ -1245,6 +1261,12 @@
   .dash-sheet {
     border-radius: 1.5rem 1.5rem 0 0;
     max-height: 94svh;
+  }
+}
+@media (max-height: 46rem) and (min-width: 600px) {
+  .dash-sheet {
+    gap: 0.75rem;
+    padding-block: 1rem;
   }
 }
 @media (min-width: 600px) {

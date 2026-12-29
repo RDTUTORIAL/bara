@@ -192,7 +192,7 @@ function Card({
           </p>
           {row.attention && (
             <p className="ops-warning">
-              <Icon name="alert" size={18} /> Menunggu {row.attention === 'ESCALATED' ? 5 : 3} menit
+              <Icon name="alert" size={18} /> Menunggu lebih dari {row.attention === 'ESCALATED' ? 5 : 3} menit
             </p>
           )}
         </>
