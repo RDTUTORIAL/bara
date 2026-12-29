@@ -1,0 +1,427 @@
+/* Sign-in pages. --p is the pizza's diameter; the disc and ring share its centre. */
+.gate {
+  --p: calc(var(--u) * 84);
+  --u: min(1vw, 0.62svh);
+  --x: 50vw;
+  --y: calc(var(--u) * 25);
+  --r: calc(var(--u) * 54);
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: clip;
+  background: var(--color-cream);
+}
+.gate-scene {
+  position: relative;
+  height: calc(var(--u) * 80);
+}
+.gate-disc,
+.gate-ring {
+  position: absolute;
+  left: calc(var(--x) - var(--r));
+  top: calc(var(--y) - var(--r));
+  width: calc(var(--r) * 2);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.gate-disc {
+  background: var(--tone);
+}
+.gate-disc:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: url(/embers.svg);
+  opacity: 0.19;
+}
+.gate-ring {
+  scale: 0.88;
+  border: 1px solid #fff7;
+}
+/* The wheel's axle sits off screen, so the second pizza waits out of sight. */
+.gate-wheel {
+  --axle: calc(var(--p) * 0.95);
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--y) - var(--axle));
+  width: 0;
+  height: 0;
+}
+.gate-plate {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.gate-plate + .gate-plate {
+  rotate: 90deg;
+}
+.gate-pizza,
+.gate-prop {
+  position: absolute;
+  max-width: none;
+}
+.gate-pizza {
+  width: var(--p);
+  height: var(--p);
+  left: calc(var(--p) / -2);
+  top: calc(var(--axle) - var(--p) / 2);
+  border-radius: 50%;
+  box-shadow: 0 1.125rem 1.875rem #31150355;
+  animation: gate-turn 140s linear infinite;
+}
+.gate-prop {
+  width: calc(var(--p) * 0.3);
+  left: calc(var(--p) * -0.56);
+  top: calc(var(--axle) + var(--p) * 0.16);
+  filter: drop-shadow(0 0.6rem 0.6rem #31150355);
+}
+.gate-seal {
+  position: absolute;
+  width: calc(var(--p) * 0.27);
+  left: calc(var(--x) + var(--p) * 0.24);
+  top: calc(var(--y) + var(--p) * 0.22);
+  color: var(--color-ember);
+  background: var(--color-flour);
+  border-radius: 50%;
+  rotate: 12deg;
+  box-shadow: 0 0.5rem 1.2rem #31150340;
+}
+@keyframes gate-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.gate-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 27rem);
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 2rem;
+  overflow-wrap: anywhere;
+}
+.gate h1 {
+  font-size: clamp(2.4rem, 11vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.gate-panel > .error,
+.gate-panel > .access-notice:not(:empty) {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: #c8401e1c;
+  font-weight: 700;
+}
+.gate-panel > .access-notice:not(:empty) {
+  background: #3f6b3a1c;
+}
+.gate-panel > .error {
+  animation: gate-shake 0.4s;
+}
+.gate-panel > .button {
+  margin-top: 1rem;
+}
+@keyframes gate-shake {
+  25% {
+    transform: translateX(-0.4rem);
+  }
+  60% {
+    transform: translateX(0.3rem);
+  }
+}
+
+.gate-modes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 1.25rem 0 0;
+  padding: 0.25rem;
+  border-radius: 6.25rem;
+  background: #e6d6bf;
+}
+.gate-modes:before {
+  content: '';
+  position: absolute;
+  inset: 0.25rem 50% 0.25rem 0.25rem;
+  border-radius: inherit;
+  background: var(--color-flour);
+  box-shadow: 0 0.125rem 0.5rem #34190426;
+  transition: transform 0.45s var(--ease);
+}
+.gate-modes:has(label + label :checked):before {
+  transform: translateX(100%);
+}
+.gate-modes label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border-radius: 6.25rem;
+  font-weight: 750;
+}
+.gate-modes input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.gate-modes label:has(:focus-visible) {
+  outline: 3px solid var(--color-basil);
+}
+
+.gate-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.gate-field {
+  position: relative;
+  display: block;
+}
+.gate-field > :is(span, label) {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.gate-field input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 3.5rem;
+  padding: 0 3.25rem;
+  border: 1.5px solid #8a817a;
+  border-radius: 1.125rem;
+  background: var(--color-flour);
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.gate-field input:focus-visible {
+  outline: 3px solid var(--color-basil);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.gate-field > svg {
+  position: absolute;
+  left: 1.1rem;
+  bottom: 1.0625rem;
+  color: var(--color-ember);
+  pointer-events: none;
+}
+.gate-field button {
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.375rem;
+}
+.gate-length {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+.gate-length span {
+  display: flex;
+  gap: 0.3rem;
+}
+.gate-length i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-ash);
+  transition: transform 0.2s;
+}
+.gate-length i.on {
+  border-color: var(--color-basil);
+  background: var(--color-basil);
+  transform: scale(1.15);
+}
+.gate-form > .button {
+  width: 100%;
+  min-height: 3.75rem;
+  font-size: 1.1rem;
+}
+.gate-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin-top: 0.75rem;
+}
+.gate-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-size: 0.925rem;
+  font-weight: 700;
+}
+.gate-links svg {
+  color: var(--color-ember);
+}
+.gate-links a:hover {
+  color: var(--color-ember-dark);
+}
+
+/* Staff: the lit oven in a dark kitchen. */
+.gate-dark {
+  --muted: #cdbfae;
+  color: var(--color-flour);
+  background: #050302;
+}
+.gate-dark .gate-scene {
+  height: min(78vw, 46svh);
+}
+.gate-oven {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: linear-gradient(#000 72%, #0000);
+  mask: linear-gradient(#000 72%, #0000);
+}
+.gate-oven img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gate-oven b {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 60%, #ff7a1a66, #0000 45%);
+  mix-blend-mode: screen;
+  animation: gate-glow 2.6s ease-in-out infinite alternate;
+}
+.gate-oven i {
+  position: absolute;
+  top: 62%;
+  width: 0.25rem;
+  height: 0.4rem;
+  border-radius: 100% 0;
+  background: #ffb041;
+  box-shadow: 0 0 0.5rem 2px #d73a0a;
+  opacity: 0;
+  animation: gate-spark 5s linear infinite;
+}
+@keyframes gate-glow {
+  from {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 0.8;
+  }
+  60% {
+    opacity: 0.5;
+  }
+}
+@keyframes gate-spark {
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: translate(2rem, -48svh) rotate(290deg);
+  }
+}
+.gate-brand {
+  display: block;
+  width: 7.5rem;
+  margin-bottom: 1.5rem;
+  color: var(--color-ember);
+}
+.gate-dark .gate-field input {
+  background: #1e1a17;
+  border-color: #8a817a;
+}
+.gate-dark .gate-field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-flour);
+  box-shadow: inset 0 0 0 4rem #1e1a17;
+}
+.gate-dark :is(.gate-field > svg, .gate-links svg) {
+  color: #f0835f;
+}
+.gate-dark .icon-button:hover {
+  background: #fff2;
+}
+.gate-dark :focus-visible,
+.gate-dark .gate-field input:focus-visible {
+  outline-color: var(--color-kraft);
+}
+.gate-dark .gate-panel > .error {
+  color: #ffc9b8;
+  background: #8e2a1266;
+}
+.gate-dark .gate-links a:hover {
+  color: var(--color-kraft);
+}
+.gate-dark .button.outline {
+  color: inherit;
+  border-color: currentColor;
+}
+
+@media (min-width: 700px) and (min-aspect-ratio: 5/4) {
+  .gate {
+    --p: min(50vw, 112svh);
+    --x: calc(var(--p) * 0.36);
+    --y: 50svh;
+    --r: calc(var(--p) * 0.72);
+    display: grid;
+    grid-template-columns: calc(var(--x) + var(--r)) minmax(0, 1fr);
+  }
+  .gate-scene,
+  .gate-dark .gate-scene {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+  .gate-wheel {
+    left: calc(var(--x) - var(--axle));
+    top: var(--y);
+  }
+  .gate-pizza {
+    left: calc(var(--axle) - var(--p) / 2);
+    top: calc(var(--p) / -2);
+  }
+  .gate-prop {
+    left: calc(var(--axle) + var(--p) * 0.25);
+    top: calc(var(--p) * 0.14);
+  }
+  .gate-seal {
+    width: calc(var(--p) * 0.22);
+    left: calc(var(--x) + var(--p) * 0.38);
+    top: calc(var(--y) - var(--p) * 0.33);
+  }
+  .gate-panel {
+    align-self: center;
+    width: min(100%, clamp(27rem, 27vw, 32rem));
+    padding: calc(var(--bar) + 0.5rem) 1.5rem 1.5rem;
+  }
+  .gate h1 {
+    font-size: clamp(2.4rem, 4.2vw, 3.75rem);
+  }
+  .gate-dark {
+    grid-template-columns: 60% minmax(0, 1fr);
+  }
+  .gate-dark .gate-panel {
+    padding-block: 1.5rem;
+  }
+  .gate-oven {
+    -webkit-mask: linear-gradient(90deg, #000 78%, #0000);
+    mask: linear-gradient(90deg, #000 78%, #0000);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate :is(.gate-pizza, .gate-oven b, .gate-oven i, .error) {
+    animation: none;
+  }
+  .gate-modes:before {
+    transition: none;
+  }
+}

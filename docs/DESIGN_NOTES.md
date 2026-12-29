@@ -213,7 +213,7 @@ Bukti, antrean dan tiket menampilkan status koneksi dalam teks kecil beratribut 
 
 ## Akses yang mudah ditemukan
 
-Ikon akun di header kini berlabel **Masuk**, atau **Akun saya** setelah pelanggan masuk. Menu ponsel memakai label yang sama. Label mengikuti petunjuk di `localStorage`. Hak akses tetap diperiksa server. Di halaman masuk, **Buat akun** memakai tombol garis. Halaman masuk staf menyediakan tautan ke situs pelanggan. Aktivasi staf menampilkan QR hitam di atas putih agar mudah dipindai, dengan kunci manual di sampingnya. Tidak ada animasi atau token visual baru. Build publik tetap tanpa tautan akun.
+Ikon akun di header kini berlabel **Masuk**, atau **Akun saya** setelah pelanggan masuk. Menu ponsel memakai label yang sama. Label mengikuti petunjuk di `localStorage`. Hak akses tetap diperiksa server.  Halaman masuk staf menyediakan tautan ke situs pelanggan. Aktivasi staf menampilkan QR hitam di atas putih agar mudah dipindai, dengan kunci manual di sampingnya. Tidak ada animasi atau token visual baru. Build publik tetap tanpa tautan akun.
 
 ## Ukuran layar dan menu dinamis
 
@@ -245,3 +245,12 @@ Bagian ini menggantikan catatan dashboard, antrean fase 6 dan aktivasi staf di a
 - Teks bantuan dipangkas. Label pembaca layar tetap lengkap. Tidak ada aset atau token warna baru. Ikon digambar sendiri di `src/Icons.tsx`.
 - **Dialog di layar lebar.** Batas lebar isi 90rem tidak berlaku untuk dialog, jadi latar gelap selalu menutup seluruh layar. Pada layar pendek, keterangan peran disembunyikan agar tombol simpan langsung terlihat. Galat di dalam dialog hanya tampil sekali.
 - Angka per hari di Menu dan Jadwal disebut "Kuota" karena itu batas harian, bukan sisa.
+
+## Halaman masuk (29 Desember 2026)
+
+- `/akun` dan `/staf` memakai kerangka `Gate` di `src/Gate.tsx` dan `src/gate.css`: adegan besar di satu sisi, formulir di sisi lain. Pada layar tegak atau sempit, adegan pindah ke atas.
+- Pelanggan melihat pizza besar di atas cakram warna dengan garis orbit dari hero. **Masuk** memakai Margherita hijau, **Akun baru** memakai Matah merah bata. Memilih salah satunya memutar roda pizza dan melebarkan cakram warna. Pemiliknya Framer Motion. Putaran pelan setiap pizza memakai CSS pada elemen `img` di dalamnya.
+- Staf melihat foto oven dengan cahaya api dan percikan CSS pada latar gelap.
+- Syarat sandi tampil sebagai delapan titik yang terisi saat mengetik, dengan teks pendek di sampingnya. Tombol mata menampilkan sandi.
+- Dengan `prefers-reduced-motion`, roda langsung berpindah dan semua animasi CSS berhenti.
+- Tidak ada aset atau token baru.

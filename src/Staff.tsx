@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { request, useAccess, type Access, type Member } from './access'
-import { AccessLayout, Password, submit } from './Account'
 import { Wordmark } from './brand'
 import { Dashboard } from './Dashboard'
 import { Dialog } from './Dialog'
+import { Email, Gate, Oven, Password, submit } from './Gate'
 import { Icon } from './Icons'
 import { Button } from './motion'
 import { Head } from './Shift'
@@ -24,30 +24,34 @@ export default function Staff() {
   if (role && role in roles)
     return <Dashboard key={session.actor.id + '-' + role} access={access} role={role as Role} />
   return (
-    <main className="staff" id="utama">
-      <Wordmark className="staff-brand" />
-      <AccessLayout title="Masuk staf" access={access}>
+    <main id="utama">
+      <Gate
+        dark
+        title="Masuk staf"
+        access={access}
+        scene={<Oven />}
+        above={<Wordmark className="gate-brand" />}
+      >
         <form
-          className="fields"
+          className="gate-form"
           onSubmit={submit(access, async (data) => {
             const email = String(data.get('email')).trim()
             const password = String(data.get('password'))
             access.replace(await request('staffLogin', { email, password }, session))
           })}
         >
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="username" required maxLength={254} />
-          </label>
+          <Email />
           <Password />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || !session}>
             Masuk
           </Button>
-          <a className="back" href="/">
-            Buka situs pelanggan →
-          </a>
         </form>
-      </AccessLayout>
+        <div className="gate-links">
+          <a href="/">
+            <Icon name="outside" size={20} /> Buka situs pelanggan
+          </a>
+        </div>
+      </Gate>
     </main>
   )
 }

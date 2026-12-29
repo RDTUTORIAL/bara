@@ -1,135 +1,65 @@
 import { useMenu } from './Menu'
-import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Seal } from './brand'
+import { Email, Gate, Password, Status, submit, Wheel } from './Gate'
+import { Icon } from './Icons'
 import { Button } from './motion'
-import { staffSite, request, useAccess, type Access, type Address, type Profile } from './access'
-
-export function AccessLayout({
-  title,
-  access,
-  children,
-  intro,
-  signedIn = false,
-}: {
-  title: string
-  access: Access
-  children: ReactNode
-  intro?: string
-  signedIn?: boolean
-}) {
-  return (
-    <div className={'shop wrap access' + (signedIn ? ' signed-in' : '')}>
-      <div className="access-intro">
-        <h1 className="page-title">{title}</h1>
-        {intro && <p>{intro}</p>}
-        {!staffSite && (
-          <Link className="back mt-3" to="/pesanan">
-            Riwayat pesanan →
-          </Link>
-        )}
-        {!signedIn && (
-          <div className="access-art" aria-hidden="true">
-            <img src="/img/small/pizza-matah.webp" width="640" height="640" alt="" />
-            <Seal />
-          </div>
-        )}
-      </div>
-      <div className="access-body" aria-busy={access.busy}>
-        <div aria-live="polite" className="access-notice">
-          {access.notice}
-        </div>
-        {access.error && (
-          <p className="error" role="alert">
-            {access.error}
-          </p>
-        )}
-        {access.session ? (
-          children
-        ) : access.error ? (
-          <button className="button outline" onClick={access.refresh}>
-            Coba lagi
-          </button>
-        ) : (
-          <p role="status">Membuka sesi…</p>
-        )}
-      </div>
-    </div>
-  )
-}
-
-export function Password({ fresh = false }: { fresh?: boolean }) {
-  return (
-    <label>
-      Kata sandi
-      <input
-        type="password"
-        name="password"
-        autoComplete={fresh ? 'new-password' : 'current-password'}
-        minLength={8}
-        maxLength={128}
-        required
-        aria-describedby={fresh ? 'password-hint' : undefined}
-      />
-      {fresh && <small id="password-hint">Minimal 8 karakter.</small>}
-    </label>
-  )
-}
-
-export function submit(access: Access, action: (data: FormData) => Promise<void>) {
-  return (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    void access.run(() => action(fields))
-  }
-}
+import { request, useAccess, type Access, type Address, type Profile } from './access'
 
 const modes = {
-  login: ['Masuk ke BARA', 'Masuk', 'Simpan alamat dan gunakan lagi saat memesan.'],
-  register: ['Buat akun', 'Daftar', 'Cukup email dan sandi. Akun langsung bisa dipakai.'],
+  login: { title: 'Masuk ke BARA', tab: 'Masuk', label: 'Masuk' },
+  register: { title: 'Buat akun', tab: 'Akun baru', label: 'Daftar' },
 }
+type Mode = keyof typeof modes
 export default function Account() {
   const access = useAccess()
   const { session, setError, busy } = access
-  const [mode, setMode] = useState<keyof typeof modes>('login')
-  const [title, label, intro] = modes[mode]
+  const [mode, setMode] = useState<Mode>('login')
   const fromCart = new URLSearchParams(location.search).has('checkout')
   async function send(fields: FormData) {
     const email = String(fields.get('email')).trim()
     const password = String(fields.get('password'))
     access.replace(await request(mode, { email, password }, session))
+    setMode('login')
   }
   if (session?.actor.role === 'CUSTOMER') {
     return <AccountDetails key={session.actor.id} access={access} fromCart={fromCart} />
   }
   return (
-    <AccessLayout title={title} access={access} intro={intro}>
-      <form key={mode} className="fields" onSubmit={submit(access, send)}>
-        <label>
-          Email
-          <input required type="email" name="email" autoComplete="username" maxLength={254} />
-        </label>
+    <Gate title={modes[mode].title} access={access} scene={<Wheel turned={mode === 'register'} />}>
+      <fieldset className="gate-modes" disabled={busy}>
+        <legend className="sr-only">Punya akun?</legend>
+        {(Object.keys(modes) as Mode[]).map((id) => (
+          <label key={id}>
+            <input
+              type="radio"
+              name="mode"
+              checked={mode === id}
+              onChange={() => {
+                setError('')
+                setMode(id)
+              }}
+            />
+            <span>{modes[id].tab}</span>
+          </label>
+        ))}
+      </fieldset>
+      <form className="gate-form" onSubmit={submit(access, send)}>
+        <Email />
         <Password fresh={mode === 'register'} />
-        <Button type="submit" disabled={busy}>
-          {label}
+        <Button type="submit" disabled={busy || !session}>
+          {modes[mode].label}
         </Button>
       </form>
-      <div className="access-actions">
-        <button
-          className="button outline"
-          disabled={busy}
-          onClick={() => {
-            setError('')
-            setMode(mode === 'login' ? 'register' : 'login')
-          }}
-        >
-          {mode === 'login' ? 'Buat akun' : 'Sudah punya akun'}
-        </button>
+      <div className="gate-links">
+        <Link to={fromCart ? '/checkout' : '/#menu'}>
+          <Icon name="pizza" size={20} /> Lanjut sebagai tamu
+        </Link>
+        <Link to="/pesanan">
+          <Icon name="orders" size={20} /> Riwayat pesanan
+        </Link>
       </div>
-      <Link className="back" to={fromCart ? '/checkout' : '/#menu'}>
-        Lanjut sebagai tamu →
-      </Link>
-    </AccessLayout>
+    </Gate>
   )
 }
 
@@ -181,7 +111,16 @@ function AccountDetails({ access, fromCart }: { access: Access; fromCart: boolea
     setNotice('Alamat tersimpan.')
   }
   return (
-    <AccessLayout access={access} title="Akun saya" intro={profile?.email} signedIn>
+    <div className="shop wrap access">
+      <div className="access-intro">
+        <h1 className="page-title">Akun saya</h1>
+        {profile && <p>{profile.email}</p>}
+        <Link className="back mt-3" to="/pesanan">
+          Riwayat pesanan →
+        </Link>
+      </div>
+      <div className="access-body" aria-busy={busy}>
+        <Status access={access} />
       <div className="access-actions">
         <Link to={fromCart ? '/checkout?akun=1' : '/#menu'}>
           {fromCart ? 'Pakai data di checkout' : 'Pilih pizza'}
@@ -315,7 +254,8 @@ function AccountDetails({ access, fromCart }: { access: Access; fromCart: boolea
           </form>
         </>
       )}
-    </AccessLayout>
+      </div>
+    </div>
   )
 }
 

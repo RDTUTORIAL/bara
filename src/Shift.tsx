@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AccessError, request, type Access } from './access'
-import { submit } from './Account'
+import { submit } from './Gate'
 import { Icon } from './Icons'
 import { hourLabel, productThumb } from './Menu'
 import { Button } from './motion'

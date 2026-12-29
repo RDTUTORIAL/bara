@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { request, requestKey, watchSession, type Access } from './access'
-import { submit } from './Account'
+import { submit } from './Gate'
 import type { Output } from '../apps/api/src/access/contracts'
 import { Icon } from './Icons'
 import { rupiah } from './order'
