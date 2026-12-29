@@ -1,4 +1,4 @@
-import { inLane, lanes, type Stage } from './fulfillment'
+import { stepsDone, type Stage } from './fulfillment'
 import { Icon } from './Icons'
 import './track.css'
 
@@ -12,8 +12,7 @@ export function Track({ stage, delivery }: { stage: Stage; delivery: boolean }) 
     delivery ? (['Diantar', 'scooter'] as const) : (['Siap diambil', 'bag'] as const),
     ['Selesai', 'pizza'],
   ] as const
-  const lane = lanes.findIndex((l) => inLane(l, stage))
-  const current = lane < 0 ? steps.length : lane
+  const current = stepsDone(stage)
   return (
     <ol className="track" aria-label="Tahap pesanan">
       {steps.map(([label, icon], i) => (

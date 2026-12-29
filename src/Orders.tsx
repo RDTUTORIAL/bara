@@ -1,13 +1,11 @@
 import { watchOrders } from './live'
-import { shortNumber, stages } from './fulfillment'
+import { shortNumber, stages, stepsDone, today } from './fulfillment'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { Output } from '../apps/api/src/access/contracts'
 import { AccessError, request, requestKey, takeGuestLink, useAccess, orderStream, type Session } from './access'
 import { refreshMenu, windowLabel, wita } from './Menu'
-import { Prices } from './Cart'
 import { pizzaSrc, rupiah } from './order'
-import { Seal } from './brand'
 import { Icon } from './Icons'
 import { Track } from './Track'
 import './orders.css'
@@ -20,6 +18,7 @@ const day = new Intl.DateTimeFormat('id-ID', {
   month: 'long',
   year: 'numeric',
 })
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar' })
 const titles = {
   EXPIRED: 'Waktu pembayaran habis',
   FAILED: 'Pembayaran gagal',
@@ -61,7 +60,7 @@ const events = {
 }
 function paymentNote(order: Order) {
   if (order.checkingPayment)
-    return 'Kami sedang memeriksa transaksi. Jangan bayar lagi. Bukti ini akan diperbarui otomatis.'
+    return 'Kami sedang memeriksa transaksi. Jangan bayar lagi.'
   if (order.fulfillmentStatus === 'COMPLETED' && order.paymentStatus !== 'PAID')
     return order.paymentStatus === 'REVIEW'
       ? 'Pesanan sudah diserahkan. Gerai sedang memeriksa dana. Jangan bayar ulang.'
@@ -75,61 +74,82 @@ function paymentNote(order: Order) {
           : 'Pembayaran belum tersedia. Pesanan ini akan batal otomatis.'
     case 'PAID':
       if (order.fulfillmentStatus === 'READY_FOR_PICKUP')
-        return 'Tunjukkan nomor pesanan ini saat mengambil pizza di BARA.'
-      return order.fulfillmentStatus === 'AWAITING_ACCEPTANCE'
-        ? 'Gerai sebentar lagi mengonfirmasi pesananmu.'
-        : ''
+        return 'Tunjukkan kode ini saat mengambil pizza.'
+      return ''
     case 'REVIEW':
       return (
         (order.fulfillmentStatus === 'CANCELLED' ? 'Pesanan dibatalkan. ' : 'Pesanan ditahan sementara. ') +
         'Gerai sedang memeriksa dana. Jangan bayar ulang.'
       )
     case 'REFUND_PENDING':
-      return 'Pesanan dibatalkan. Simpan nomor pesanan ini sampai pengembalian terkonfirmasi.'
+      return 'Simpan nomor pesanan ini sampai dana kembali.'
     case 'REFUNDED':
-      return 'Pesanan dibatalkan. Pengembalian penuh sudah dikonfirmasi.'
+      return ''
     default:
-      return 'Kuota pizza sudah dilepas. Jika pembayaran masuk, gerai akan memeriksa dan mengembalikan dana.'
+      return 'Sudah terlanjur bayar? Dananya akan dikembalikan.'
   }
 }
 
-// Snap opens straight on the chosen method. The customer can still switch there or here.
-const methods = [
-  { id: 'other-qris', name: 'QRIS', note: 'GoPay, OVO, DANA, m-banking', icon: 'qr' },
-  { id: 'bank-transfer/bca-va', name: 'BCA', note: 'Virtual account', icon: 'bank' },
-  { id: 'bank-transfer/bni-va', name: 'BNI', note: 'Virtual account', icon: 'bank' },
-  { id: 'bank-transfer/bri-va', name: 'BRI', note: 'Virtual account', icon: 'bank' },
-] as const
-
-function Countdown({ from, until }: { from: string; until: string }) {
+function useLeft(from: string, until: string, on: boolean) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
+    if (!on) return
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [on])
   const left = Math.max(0, Date.parse(until) - now)
-  const share = Math.min(1, left / (Date.parse(until) - Date.parse(from)))
   const seconds = Math.floor(left / 1000)
+  return {
+    share: Math.min(1, left / (Date.parse(until) - Date.parse(from))),
+    clock: Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'),
+  }
+}
+
+// The ring empties until the payment deadline, then fills again as the order moves.
+function Dial({ order }: { order: Order }) {
+  const paying = order.allowedActions.includes('OPEN_PAYMENT')
+  const { share, clock } = useLeft(order.createdAt, order.payBy, paying)
+  const cancelled = order.fulfillmentStatus === 'CANCELLED'
+  const ready = order.paymentStatus === 'PAID' && order.fulfillmentStatus === 'READY_FOR_PICKUP'
+  const count = order.items.reduce((sum, item) => sum + item.qty, 0)
+  const slug = order.items[0].slug
   return (
-    <div className="countdown" role="timer" aria-label={'Batas bayar ' + wita(until) + ' WITA'}>
-      <svg viewBox="0 0 44 44" aria-hidden="true">
-        <circle cx="22" cy="22" r="19" />
-        <circle cx="22" cy="22" r="19" pathLength="1" strokeDasharray={share + ' 1'} />
+    <div className={'dial' + (cancelled ? ' off' : paying ? ' paying' : '')}>
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="96" />
+        <circle
+          cx="100"
+          cy="100"
+          r="96"
+          pathLength="1"
+          strokeDasharray={(cancelled ? 0 : paying ? share : stepsDone(order.fulfillmentStatus) / 5) + ' 1'}
+        />
       </svg>
-      <span aria-hidden="true">
-        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-      </span>
+      <picture>
+        <source media="(max-width: 899px)" srcSet={pizzaSrc(slug, 'small')} />
+        <img src={pizzaSrc(slug)} width="1000" height="1000" alt="" />
+      </picture>
+      {count > 1 && <b className="dial-count">{count}×</b>}
+      {paying && (
+        <p className="dial-tag" role="timer" aria-label={'Batas bayar ' + wita(order.payBy) + ' WITA'}>
+          <Icon name="clock" size={22} />
+          <span aria-hidden="true">{clock}</span>
+        </p>
+      )}
+      {ready && <p className="dial-tag pickup-code">{shortNumber(order.number)}</p>}
     </div>
   )
 }
 
+// Midtrans lists every payment method on its own page, so one button is enough here.
 function Pay({ order, session }: { order: Order; session: Session }) {
-  const [method, setMethod] = useState<string>(methods[0].id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const key = useRef('')
-  // Midtrans sends the customer back here before its own confirmation arrives.
-  const returned = new URLSearchParams(useLocation().search).has('transaction_status')
+  // Midtrans can send a paid customer back here before its own confirmation arrives.
+  const returned = ['settlement', 'capture'].includes(
+    new URLSearchParams(useLocation().search).get('transaction_status') ?? '',
+  )
   async function pay() {
     if (busy) return
     setBusy(true)
@@ -152,7 +172,6 @@ function Pay({ order, session }: { order: Order; session: Session }) {
         url.password
       )
         throw new AccessError('Alamat pembayaran tidak valid.')
-      url.hash = '/' + method
       location.assign(url.href)
     } catch (e) {
       setError(problem(e))
@@ -160,57 +179,24 @@ function Pay({ order, session }: { order: Order; session: Session }) {
     }
   }
   return (
-    <form
-      className="pay-card"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void pay()
-      }}
-    >
+    <div className="pay">
       {returned && (
         <p className="pay-check" role="status">
           <span aria-hidden="true" />
-          Memeriksa pembayaranmu. Paling lama sekitar satu menit.
+          Memeriksa pembayaranmu
         </p>
       )}
-      <div className="pay-head">
-        <div>
-          <small>Total bayar</small>
-          <strong>{rupiah(order.total)}</strong>
-        </div>
-        <Countdown from={order.createdAt} until={order.payBy} />
-      </div>
-      <fieldset disabled={busy}>
-        <legend>Bayar pakai</legend>
-        <div className="pay-methods">
-          {methods.map((m) => (
-            <label key={m.id}>
-              <input
-                type="radio"
-                name="method"
-                value={m.id}
-                checked={method === m.id}
-                onChange={() => setMethod(m.id)}
-              />
-              <Icon name={m.icon} size={26} />
-              <span>
-                <b>{m.name}</b>
-                <small>{m.note}</small>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <button className={'button' + (returned ? ' outline' : '')} disabled={busy}>
+      <button className={'button' + (returned ? ' outline' : '')} disabled={busy} onClick={() => void pay()}>
         {busy ? 'Membuka Midtrans…' : returned ? 'Belum bayar? Buka lagi' : 'Bayar sekarang'}
+        {!busy && !returned && <Icon name="arrow" size={20} />}
       </button>
-      <small>Midtrans Sandbox. Tidak ada uang asli yang ditagih.</small>
+      <small>Midtrans Sandbox, bukan uang asli</small>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-    </form>
+    </div>
   )
 }
 function problem(error: unknown) {
@@ -428,27 +414,29 @@ function Receipt({ id, session }: { id: string; session: Session }) {
   if (!order) return <p role="status">Membuka bukti…</p>
   const delivery = order.mode === 'DELIVERY'
   const note = paymentNote(order)
+  const stale = connection === 'Koneksi terputus'
+  const startsAt = new Date(order.startsAt)
   return (
-    <article className="order-grid">
-      <div>
-        <strong className="order-number">{order.number}</strong>
-        {order.readOnly && <span className="order-read">Hanya baca</span>}
+    <article className="order-view">
+      <Dial order={order} />
+      <div className="order-main">
+        <p className="order-number">
+          {order.number}
+          {order.readOnly && <span className="order-read">Hanya baca</span>}
+        </p>
         <h1 className="page-title" aria-live="polite">
           {status(order)}
         </h1>
         <Track stage={order.fulfillmentStatus} delivery={delivery} />
         {note && <p className="orders-note">{note}</p>}
-        {order.paymentStatus === 'PAID' && order.fulfillmentStatus === 'READY_FOR_PICKUP' && (
-          <p className="pickup-code">{shortNumber(order.number)}</p>
-        )}
-        <p className="order-live" role="status">
+        <p className={stale ? 'orders-note' : 'sr-only'} role="status">
           {connection}
         </p>
-        {(connection === 'Koneksi terputus' || connection === 'Pembaruan berkala') && (
-          <>
+        {stale && (
+          <div className="order-stale">
             {lastUpdate}
             {retry}
-          </>
+          </div>
         )}
         {order.additionalRefundStatus && (
           <p className="orders-note" role="status">
@@ -461,74 +449,68 @@ function Receipt({ id, session }: { id: string; session: Session }) {
             }
           </p>
         )}
-        {order.allowedActions.includes('OPEN_PAYMENT') && <Pay key={id} order={order} session={session} />}
-        {order.fulfillmentStatus === 'CANCELLED' &&
-          ['EXPIRED', 'FAILED', 'CANCELLED'].includes(order.paymentStatus) &&
-          !order.readOnly && (
-            <Link className="back" to="/#menu">
-              Pesan ulang
-            </Link>
-          )}
-        <div className="order-where">
-          <Icon name={delivery ? 'scooter' : 'bag'} size={26} />
-          <div>
-            <h2>{delivery ? 'Antar ke ' + order.zoneName : 'Ambil di BARA'}</h2>
-            <p>
-              {day.format(new Date(order.startsAt))} · {windowLabel(order)} WITA
-            </p>
-            {order.contact && (
-              <p className="order-address">
-                {order.contact.name} · {order.contact.phone}
-                {order.address && (
-                  <>
-                    <br />
-                    {order.address}
-                  </>
-                )}
-                {order.note && (
-                  <>
-                    <br />
-                    {order.note}
-                  </>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-      <section className="order-slip">
-        <div className="order-row">
-          <h2>Bukti pesanan</h2>
-          <Seal className="w-16 text-ember -rotate-12" />
-        </div>
-        <ul>
-          {order.items.map((item, index) => (
-            <li key={index} className="order-row">
-              <img src={pizzaSrc(item.slug, 'thumb')} width="256" height="256" alt="" />
+        <section className="order-slip" aria-label="Rincian pesanan">
+          <ul>
+            {order.items.map((item, index) => (
+              <li key={index}>
+                <img src={pizzaSrc(item.slug, 'thumb')} width="256" height="256" alt="" />
+                <div>
+                  <b>
+                    {item.qty > 1 && item.qty + '× '}
+                    {item.name}
+                  </b>
+                  <small>{[item.sizeCm + ' cm', ...item.options.map((o) => o.name)].join(' · ')}</small>
+                </div>
+                <span>{rupiah(item.unitPrice * item.qty)}</span>
+              </li>
+            ))}
+            <li>
+              <span className="slip-icon">
+                <Icon name={delivery ? 'scooter' : 'bag'} size={24} />
+              </span>
               <div>
-                <strong>
-                  {item.qty} × {item.name}
-                </strong>
-                <small>{[item.sizeCm + ' cm', ...item.options.map((o) => o.name)].join(' · ')}</small>
-                {item.qty > 1 && <small>{rupiah(item.unitPrice)} per pizza</small>}
+                <b>{delivery ? 'Antar ke ' + order.zoneName : 'Ambil di BARA'}</b>
+                <small>
+                  {localDay.format(startsAt) !== today() && day.format(startsAt) + ', '}
+                  {windowLabel(order)} WITA
+                </small>
               </div>
-              <strong>{rupiah(item.unitPrice * item.qty)}</strong>
+              <span>{order.deliveryFee ? rupiah(order.deliveryFee) : 'Gratis'}</span>
             </li>
-          ))}
-        </ul>
-        <Prices items={[]} zone="" delivery={delivery} quote={order} />
-        <details>
-          <summary>Riwayat status</summary>
+          </ul>
+          <p className="slip-total">
+            Total <strong>{rupiah(order.total)}</strong>
+          </p>
+          {order.allowedActions.includes('OPEN_PAYMENT') && <Pay key={id} order={order} session={session} />}
+          {order.fulfillmentStatus === 'CANCELLED' &&
+            ['EXPIRED', 'FAILED', 'CANCELLED'].includes(order.paymentStatus) &&
+            !order.readOnly && (
+              <Link className="button" to="/#menu">
+                Pesan lagi
+              </Link>
+            )}
+        </section>
+        <details className="order-more">
+          <summary>Detail</summary>
+          {order.contact && (
+            <p>
+              {[order.contact.name + ' · ' + order.contact.phone, order.address, order.note]
+                .filter(Boolean)
+                .map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
+            </p>
+          )}
           <ol>
             {order.history.map((h) => (
               <li key={h.version}>
-                <time dateTime={h.at}>{wita(h.at)} WITA</time> {events[h.reason]}
+                <time dateTime={h.at}>{wita(h.at)}</time> {events[h.reason]}
               </li>
             ))}
           </ol>
         </details>
-      </section>
-      {order.allowedActions.length > 0 && <Actions order={order} session={session} changed={accept} />}
+        {order.allowedActions.length > 0 && <Actions order={order} session={session} changed={accept} />}
+      </div>
     </article>
   )
 }
@@ -584,43 +566,43 @@ function Actions({
   }
   return (
     <div className="order-actions">
-      {order.allowedActions.includes('SHARE') && (
-        <>
-          <button className="button outline" disabled={busy} onClick={() => void run('link')}>
-            {share ? 'Buat tautan baru' : 'Buat tautan baca'}
+      {confirm ? (
+        <div className="order-confirm">
+          <p>Batalkan pesanan ini?</p>
+          <button className="button" disabled={busy} onClick={() => void run('cancel')}>
+            Ya, batalkan
           </button>
-          {share ? (
-            <div className="fields">
-              <label>
-                Tautan sekali pakai
-                <input readOnly value={url} onFocus={(e) => e.target.select()} />
-              </label>
-              <small>Berlaku sampai {wita(share.expiresAt)} WITA. Tautan baru menggantikan tautan ini.</small>
-              <button className="back" disabled={busy} onClick={() => void run('copy')}>
-                {copied ? 'Tersalin' : 'Salin tautan'}
-              </button>
-            </div>
-          ) : (
-            <small>Penerima hanya bisa melihat bukti tanpa kontak dan alamat.</small>
+          <button className="back" disabled={busy} onClick={() => setConfirm(false)}>
+            Kembali
+          </button>
+        </div>
+      ) : (
+        <div>
+          {order.allowedActions.includes('SHARE') && (
+            <button className="back" disabled={busy} onClick={() => void run('link')}>
+              <Icon name="outside" size={18} />
+              {share ? 'Tautan baru' : 'Bagikan'}
+            </button>
           )}
-        </>
+          {canCancel && (
+            <button className="back" disabled={busy} onClick={() => setConfirm(true)}>
+              Batalkan pesanan
+            </button>
+          )}
+        </div>
       )}
-      {canCancel &&
-        (confirm ? (
-          <div>
-            <p>Batalkan pesanan dan lepaskan jatah pizza?</p>
-            <button className="button" disabled={busy} onClick={() => void run('cancel')}>
-              Ya, batalkan
-            </button>
-            <button className="back ml-4" disabled={busy} onClick={() => setConfirm(false)}>
-              Kembali
-            </button>
-          </div>
-        ) : (
-          <button className="back" disabled={busy} onClick={() => setConfirm(true)}>
-            Batalkan pesanan
+      {share && (
+        <div className="fields">
+          <label>
+            Tautan sekali pakai
+            <input readOnly value={url} onFocus={(e) => e.target.select()} />
+          </label>
+          <button className="button outline" disabled={busy} onClick={() => void run('copy')}>
+            {copied ? 'Tersalin' : 'Salin'}
           </button>
-        ))}
+          <small>Berlaku sampai {wita(share.expiresAt)} WITA. Kontak dan alamat tidak ikut.</small>
+        </div>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

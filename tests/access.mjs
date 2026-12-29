@@ -215,7 +215,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   assert.equal(await buyer.evaluate(() => JSON.parse(localStorage.getItem('bara-cart-v1')).length), 0)
   await buyer.reload()
   await buyer.getByText(committed.number, { exact: true }).waitFor()
-  await buyer.getByRole('button', { name: 'Buat tautan baca' }).click()
+  await buyer.getByRole('button', { name: 'Bagikan' }).click()
   const link = buyer.getByLabel('Tautan sekali pakai')
   await link.waitFor()
   for (const width of [360, 768, 1024, 1440, 1920]) {
@@ -247,7 +247,7 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
   await reader.getByText('Hanya baca', { exact: true }).waitFor()
   assert.doesNotMatch(
     await reader.locator('main').innerText(),
-    /Wayan|Jalan Raya|Batalkan pesanan|Buat tautan|Bayar sekarang/,
+    /Wayan|Jalan Raya|Batalkan pesanan|Bagikan|Bayar sekarang/,
   )
   assert.ok(
     !(await reader.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).includes(
@@ -380,11 +380,8 @@ export async function accessBrowser(t, base, db, config, settle, restart) {
       headers: { location: receipt + '?transaction_status=settlement&status_code=200' },
     })
   })
-  // The chosen bank opens directly in Snap.
-  await buyer.getByRole('radio', { name: /BNI/ }).check()
   await buyer.getByRole('button', { name: 'Bayar sekarang' }).press('Enter')
-  // Chromium carries the fragment through the redirect, so it shows which method was opened.
-  await buyer.waitForURL(/\?transaction_status=settlement&status_code=200#\/bank-transfer\/bni-va$/)
+  await buyer.waitForURL(/\?transaction_status=settlement&status_code=200$/)
   await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
   assert.equal(snapVisits, 1)
   await buyer.getByText(/Memeriksa pembayaranmu/).waitFor()

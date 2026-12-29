@@ -237,7 +237,7 @@ Daftar pizza berupa tabel berfoto. Halaman ubah memakai dua kolom dengan tombol 
 
 Bagian ini menggantikan catatan dashboard, antrean fase 6 dan aktivasi staf di atas bila berbeda.
 
-- **Bukti pesanan.** Lima langkah berikon menunjukkan posisi pesanan. Kartu arang memuat total, cincin hitung mundur dan pilihan QRIS, BCA, BNI atau BRI. Pilihan membuka metode itu langsung di Snap. Setelah kembali, kartu memberi tahu bahwa pembayaran sedang diperiksa. Bila siap diambil, kode lima karakter tampil besar.
+- **Bukti pesanan.** Foto pizza besar dikelilingi cincin. Cincin ember menyusut sampai batas bayar, lalu cincin basil terisi seiring tahap pesanan. Di sebelahnya ada status, lima langkah dan satu struk berisi pizza, pengantaran, total serta satu tombol bayar. Metode pembayaran dipilih di halaman Midtrans. Kontak dan riwayat berada di dalam Detail. Status sambungan hanya terlihat saat terputus. Bila siap diambil, kode lima karakter menempel di foto.
 - **Papan pesanan.** Empat jalur: Belum bayar, Baru, Dapur, Siap. Kartu memakai foto pizza dan satu tombol untuk langkah berikutnya. Rincian terbuka di panel samping. Di ponsel satu jalur tampil per tab. Dapur memakai kartu yang sama dengan tiga jalur.
 - **Ringkasan.** Api menyala saat layanan aktif, garis hari menunjukkan jam berjalan, empat hitungan jalur menuju papan pesanan.
 - **Menu, jadwal, laporan, tim.** Kartu foto dengan sakelar, batang kuota per jam dengan tombol tambah dan kurang, batang pembagian dana dan pesanan, kartu anggota dengan inisial serta sakelar aktif.

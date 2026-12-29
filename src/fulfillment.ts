@@ -21,6 +21,12 @@ export const lanes = [
 ] as const
 export const inLane = (lane: { stages: readonly string[] }, stage: string) => lane.stages.includes(stage)
 
+// Finished steps out of five, shared by the step list and the receipt's ring.
+export function stepsDone(stage: Stage) {
+  const lane = lanes.findIndex((l) => inLane(l, stage))
+  return lane < 0 ? 5 : lane
+}
+
 export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar' }).format(new Date())
 // The full number is 16 characters. Its end is enough to call out at the counter.
 export const shortNumber = (number: string) => '#' + number.slice(-5)

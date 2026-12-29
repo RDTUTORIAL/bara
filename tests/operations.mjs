@@ -22,7 +22,7 @@ export async function operationsBrowser({ oven, buyer, page, config, settle, nex
   )
   await buyer.getByRole('button', { name: 'Bayar sekarang' }).click()
   assert.equal((await response).status(), 200)
-  await buyer.waitForURL(url + '?transaction_status=settlement&status_code=200#/other-qris')
+  await buyer.waitForURL(url + '?transaction_status=settlement&status_code=200')
   await buyer.getByRole('heading', { name: 'Menunggu pembayaran' }).waitFor()
   await buyer.getByText('Terhubung langsung').waitFor()
   await page.getByText('Terhubung langsung').waitFor()

@@ -14,93 +14,14 @@
   margin-bottom: 0.45rem;
 }
 .orders small,
-.order-address,
 .orders-note,
-.order-slip ol {
+.order-more {
   display: block;
   color: var(--muted);
   line-height: 1.6;
 }
 .orders small {
   font-size: 0.88rem;
-}
-.orders-note {
-  margin: 1.1rem 0 2rem;
-  max-width: 56ch;
-}
-.order-grid {
-  display: grid;
-  gap: 1.7rem;
-  align-items: start;
-}
-.order-grid > * {
-  min-width: 0;
-}
-.order-number,
-.order-read {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--color-ember-dark);
-  letter-spacing: 0.04em;
-}
-.order-read {
-  margin-left: 1rem;
-}
-.order-address {
-  margin-top: 0.65rem;
-}
-.order-slip {
-  padding: clamp(1.2rem, 3vw, 2.5rem);
-  background: var(--color-flour);
-  border-radius: 1.625rem;
-  font-variant-numeric: tabular-nums;
-}
-.order-slip h2 {
-  margin: 0;
-}
-.order-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: center;
-}
-.order-row > strong {
-  white-space: nowrap;
-}
-.order-slip ul {
-  margin: 1.35rem 0;
-  border-block: 1px dashed var(--line);
-}
-.order-slip .order-row:is(li) {
-  padding-block: 1rem;
-  font-size: 0.94rem;
-  align-items: baseline;
-}
-.order-slip li + li.order-row {
-  border-top: 1px solid var(--line);
-}
-.order-slip ol {
-  font-size: 0.85rem;
-  margin-top: 1.5rem;
-}
-.order-slip time {
-  margin-right: 0.5rem;
-  font-weight: 700;
-}
-.order-actions,
-.order-actions .fields {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  justify-items: start;
-}
-.order-actions .fields,
-.order-actions label {
-  width: 100%;
-  min-width: 0;
-}
-.order-actions .back {
-  margin-bottom: 0;
 }
 .order-list a {
   display: grid;
@@ -127,189 +48,178 @@
     grid-row: 1;
   }
 }
-@media (min-width: 900px) {
-  .order-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 5vw;
-    grid-template-rows: auto 1fr;
-  }
-  .order-slip {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
+
+.orders-note {
+  max-width: 48ch;
 }
 
-.orders .track {
-  max-width: 34rem;
-  margin: 1.75rem 0;
+/* Receipt: the pizza with its ring, then everything needed to pay or follow the order. */
+.order-view {
+  display: grid;
+  gap: 1.25rem;
 }
-.order-live {
-  margin-bottom: 1.25rem;
-  font-size: 0.875rem;
-  color: var(--muted);
+.order-view > *,
+.order-main > * {
+  min-width: 0;
 }
-.pickup-code {
-  width: fit-content;
-  margin-bottom: 1.5rem;
-  padding: 0.35rem 1.25rem;
-  border-radius: 1rem;
-  font-size: 2.5rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-flour);
-  background: var(--color-basil);
-}
-.order-where {
-  display: flex;
+.order-main {
+  display: grid;
   gap: 1rem;
-  margin-top: 2rem;
+  align-content: start;
 }
-.order-where > svg {
-  flex: none;
+.orders .order-view .page-title {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 3.5rem);
+}
+.order-number {
+  margin-bottom: -0.9rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   color: var(--color-ember-dark);
 }
-.order-slip .order-row:is(li) {
+.order-read {
+  margin-left: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 1rem;
+  letter-spacing: 0;
+  background: #e9ddcb;
+}
+.dial {
+  position: relative;
+  width: min(100%, 12rem);
+  aspect-ratio: 1;
+  margin: 0 auto 0.75rem;
+}
+.dial > svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.dial circle {
+  fill: none;
+  stroke: #e3d5c1;
+  stroke-width: 5;
+}
+.dial circle + circle {
+  stroke: var(--color-basil);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.9s var(--ease);
+}
+.dial.paying circle + circle {
+  stroke: var(--color-ember);
+}
+.dial.off circle + circle {
+  stroke: none;
+}
+.dial img {
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+}
+.dial.off img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.dial-tag {
+  position: absolute;
+  bottom: -0.75rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 2rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-flour);
+  background: var(--color-charcoal);
+  translate: -50%;
+}
+.dial-tag.pickup-code {
+  font-size: 2rem;
+  background: var(--color-basil);
+}
+.dial-count {
+  scale: 0.8;
+  position: absolute;
+  top: 6%;
+  right: 6%;
   display: grid;
-  grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  color: var(--color-flour);
+  background: var(--color-ember);
+}
+.order-slip {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.1rem, 2vw, 1.75rem);
+  border-radius: 1.625rem;
+  background: var(--color-flour);
+  font-variant-numeric: tabular-nums;
+}
+.order-slip ul {
+  display: grid;
+  gap: 1rem;
+}
+.order-slip li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  gap: 0.9rem;
   align-items: center;
 }
 .order-slip li img {
   width: 100%;
   height: auto;
 }
-.order-slip summary {
-  min-height: 2.75rem;
-  align-content: center;
-  margin-top: 0.75rem;
+.order-slip li > :last-child {
   font-weight: 700;
+  white-space: nowrap;
 }
-.order-slip details ol {
-  margin-top: 0.25rem;
-}
-
-/* Payment */
-.pay-card {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 34rem;
-  padding: clamp(1.1rem, 3vw, 1.75rem);
-  border-radius: 1.625rem;
-  color: var(--color-flour);
-  background: var(--color-charcoal);
-}
-.orders .pay-card small {
-  color: #cdc1b4;
-}
-.pay-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.pay-head strong {
-  font-size: clamp(1.9rem, 5vw, 2.6rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-.countdown {
-  position: relative;
+.slip-icon {
   display: grid;
   place-items: center;
-  width: 4.75rem;
-  height: 4.75rem;
-  flex: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--color-ember-dark);
+  background: #f0e4d3;
+}
+.slip-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--line);
+  font-weight: 700;
+}
+.slip-total strong {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
-.countdown svg {
-  position: absolute;
-  inset: 0;
-  rotate: -90deg;
-}
-.countdown circle {
-  fill: none;
-  stroke: #ffffff2b;
-  stroke-width: 3.5;
-}
-.countdown circle + circle {
-  stroke: #f0793f;
-  stroke-linecap: round;
-}
-.pay-card legend {
-  margin-bottom: 0.6rem;
-  font-weight: 750;
-}
-.pay-methods {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.pay-methods label {
-  position: relative;
-  display: grid;
-  gap: 0.45rem;
-  align-content: start;
-  padding: 0.85rem;
-  border: 1px solid #ffffff47;
-  border-radius: 1rem;
-  transition: background-color 0.2s;
-}
-.pay-methods label:first-child {
-  grid-column: 1 / -1;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 0.9rem;
-}
-.pay-methods label:hover {
-  background: #ffffff14;
-}
-.pay-methods input {
-  position: absolute;
-  inset: 0;
+.order-slip .button {
   width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+  gap: 0.6rem;
 }
-.pay-methods b {
-  font-size: 1.0625rem;
-}
-.orders .pay-methods small {
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
-.pay-methods label:has(:checked) {
-  color: var(--color-charcoal);
-  border-color: var(--color-flour);
-  background: var(--color-flour);
-}
-.orders .pay-methods label:has(:checked) small {
-  color: var(--muted);
-}
-.pay-methods label:focus-within {
-  outline: 3px solid #f0a37f;
-  outline-offset: 2px;
-}
-.pay-card .button {
-  width: 100%;
-}
-.pay-card .button.outline {
-  color: var(--color-flour);
-  border-color: var(--color-flour);
-}
-.pay-card .button.outline:hover {
-  color: var(--color-charcoal);
-  background: var(--color-flour);
-}
-.pay-card .error {
-  margin: 0;
-  color: #ffb79c;
+.pay {
+  display: grid;
+  gap: 0.6rem;
+  text-align: center;
 }
 .pay-check {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.75rem;
   font-weight: 700;
 }
@@ -317,13 +227,127 @@
   width: 1.25rem;
   height: 1.25rem;
   flex: none;
-  border: 3px solid #ffffff40;
-  border-top-color: #f0793f;
+  border: 3px solid #c8401e33;
+  border-top-color: var(--color-ember);
   border-radius: 50%;
   animation: checking 0.9s linear infinite;
 }
 @keyframes checking {
   to {
     rotate: 1turn;
+  }
+}
+.order-more summary {
+  min-height: 2.75rem;
+  width: fit-content;
+  align-content: center;
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: var(--color-ember-dark);
+}
+.order-more p span {
+  display: block;
+}
+.order-more ol {
+  margin-top: 0.75rem;
+}
+.order-more time {
+  display: inline-block;
+  min-width: 3.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.order-view .back {
+  margin-bottom: 0;
+}
+.order-actions > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+.order-actions > .order-confirm:first-child {
+  justify-content: start;
+}
+.order-confirm p {
+  width: 100%;
+  font-weight: 700;
+}
+.order-actions .fields {
+  margin-top: 1rem;
+}
+.orders > .back {
+  margin-bottom: 0.5rem;
+}
+@media (min-width: 900px) {
+  .orders > .back {
+    margin-bottom: 1.8rem;
+  }
+  .order-main {
+    gap: 1.25rem;
+  }
+  .order-view {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: clamp(2.5rem, 6vw, 6rem);
+  }
+  .dial {
+    position: sticky;
+    top: calc(var(--bar) + 1.5rem);
+    width: min(100%, 30rem, 100svh - var(--bar) - 6rem);
+    align-self: start;
+  }
+  .dial-count {
+    scale: 1;
+  }
+  .dial-tag {
+    font-size: 2rem;
+  }
+  .dial-tag.pickup-code {
+    font-size: 3rem;
+  }
+}
+@media (max-width: 400px) {
+  .order-slip li {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    gap: 0.65rem;
+  }
+  .order-slip li > :last-child {
+    font-size: 0.875rem;
+  }
+}
+/* A short laptop still shows the pay button without scrolling. */
+@media (min-width: 900px) and (max-height: 46rem) {
+  .orders > .back {
+    margin-bottom: 0.25rem;
+  }
+  .orders .order-view .page-title {
+    font-size: 2.1rem;
+  }
+  .order-main {
+    gap: 0.75rem;
+  }
+  .order-slip,
+  .order-slip ul {
+    gap: 0.6rem;
+  }
+  .order-slip {
+    padding-block: 0.9rem;
+  }
+  .slip-total {
+    padding-top: 0.6rem;
+  }
+  .order-slip li {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  }
+  .order-slip .button {
+    min-height: 2.9rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dial circle,
+  .pay-check span {
+    animation: none;
+    transition: none;
   }
 }
